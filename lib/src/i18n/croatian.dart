@@ -354,7 +354,6 @@ const Map<String, String> croatian = {
   'Who came?': 'Tko je došao?',
   'Confirm': 'Potvrdi',
   'After each training or match, confirm here who came.': 'Nakon svakog treninga ili utakmice ovdje potvrdi tko je došao.',
-  'Members': 'Članovi',
   'Add a member': 'Dodaj člana',
   'Monday': 'Ponedjeljak',
   'Tuesday': 'Utorak',

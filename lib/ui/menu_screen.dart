@@ -32,12 +32,13 @@ web.HTMLElement buildMenuScreen(ViewContext ctx) {
   final area = el('div', cls: 'felga-join menu-add-area');
   late final web.HTMLButtonElement plus;
 
-  // The + shows as an X only while a box is open (not while the choice is).
-  void showX(bool x) {
+  // The + is an X while anything is open under it (the choice too).
+  void showX() {
+    final x = menuAdd != MenuAdd.none;
     plus.classList.toggle('open', x);
     plus
-      ..setAttribute('aria-expanded', '${menuAdd != MenuAdd.none}')
-      ..setAttribute('aria-label', x || menuAdd == MenuAdd.choose ? tr('Close') : tr('Add'));
+      ..setAttribute('aria-expanded', '$x')
+      ..setAttribute('aria-label', x ? tr('Close') : tr('Add'));
   }
 
   late final void Function(MenuAdd what) open;
@@ -54,11 +55,13 @@ web.HTMLElement buildMenuScreen(ViewContext ctx) {
         MenuAdd.none => el('div'),
       };
 
-  // What is under the + changes in its place: a new part glides in where the
-  // old one was (taken away at once, so the two never lie over each other);
+  // What is under the + changes in its place: the first part glides open;
+  // a box picked from it comes in its place at its full size, fading in
+  // (the old one taken away at once, so the two never lie over each other);
   // with nothing new, the old one glides away.
   void show(MenuAdd what, {bool slide = true}) {
     final old = area.firstElementChild;
+    final swap = old != null && what != MenuAdd.none;
     if (old != null) {
       if (slide && what == MenuAdd.none) {
         felgaSlideShut(old as web.HTMLElement);
@@ -69,12 +72,16 @@ web.HTMLElement buildMenuScreen(ViewContext ctx) {
     if (what == MenuAdd.none) return;
     final box = boxFor(what);
     area.append(box);
-    if (slide) felgaSlideOpen(box);
+    if (swap) {
+      box.classList.add('add-fade-in');
+    } else if (slide) {
+      felgaSlideOpen(box);
+    }
   }
 
   open = (MenuAdd what) {
     menuAdd = what;
-    showX(true);
+    showX();
     show(what);
   };
 
@@ -85,13 +92,13 @@ web.HTMLElement buildMenuScreen(ViewContext ctx) {
       attrs: {'aria-expanded': 'false'},
       onPressed: (_) {
         menuAdd = menuAdd == MenuAdd.none ? MenuAdd.choose : MenuAdd.none;
-        showX(false);
+        showX();
         show(menuAdd);
       })
     ..append(svg('svg', cls: 'felga-plus', attrs: {'viewBox': '0 0 24 24', 'aria-hidden': 'true'}, children: [
       svg('path', attrs: {'d': 'M12 3 V21 M3 12 H21'}),
     ]));
-  showX(menuAdd == MenuAdd.plan || menuAdd == MenuAdd.felga);
+  showX();
   if (menuAdd != MenuAdd.none) show(menuAdd, slide: false);
 
   return el('main', cls: 'screen menu', children: [

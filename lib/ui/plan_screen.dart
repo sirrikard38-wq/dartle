@@ -198,6 +198,7 @@ void _openPlan(ViewContext ctx, PlanEntry entry) {
   _bookId = null;
   _planAdd = _PlanAdd.none;
   _openTerms.clear();
+  _addingMember = false;
   ctx.showPage(MenuPage.plan);
 }
 
@@ -399,6 +400,9 @@ _PlanAdd _planAdd = _PlanAdd.none;
 /// The terms whose answers are open (by term key), kept while it is drawn again.
 final Set<String> _openTerms = {};
 
+/// Whether the line for a new member is open (under Attendance).
+bool _addingMember = false;
+
 /// The Plan open: this week's trainings and matches, each with this phone's
 /// answer (Yes / No / Maybe / I come if people are missing) and everyone's;
 /// the trainings of every week; the matches; who came (confirmed after each)
@@ -428,11 +432,13 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
   web.HTMLElement addPart(PlanBook book, DateTime now) {
     final area = el('div', cls: 'felga-join plan-add-area');
     late final web.HTMLButtonElement plus;
-    void showX(bool x) {
+    // An X while anything is open under it (the choice too).
+    void showX() {
+      final x = _planAdd != _PlanAdd.none;
       plus.classList.toggle('open', x);
       plus
-        ..setAttribute('aria-expanded', '${_planAdd != _PlanAdd.none}')
-        ..setAttribute('aria-label', _planAdd == _PlanAdd.none ? tr('Add') : tr('Close'));
+        ..setAttribute('aria-expanded', '$x')
+        ..setAttribute('aria-label', x ? tr('Close') : tr('Add'));
     }
 
     web.HTMLElement trainingBox() {
@@ -492,7 +498,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
     late final void Function(_PlanAdd what, {bool slide}) show;
     void pick(_PlanAdd what) {
       _planAdd = what;
-      showX(true);
+      showX();
       show(what);
     }
 
@@ -510,6 +516,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
     // two never lie over each other); with nothing new, the old one glides away.
     show = (_PlanAdd what, {bool slide = true}) {
       final old = area.firstElementChild;
+      final swap = old != null && what != _PlanAdd.none;
       if (old != null) {
         if (slide && what == _PlanAdd.none) {
           felgaSlideShut(old as web.HTMLElement);
@@ -520,7 +527,11 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
       if (what == _PlanAdd.none) return;
       final box = boxFor(what);
       area.append(box);
-      if (slide) felgaSlideOpen(box);
+      if (swap) {
+        box.classList.add('add-fade-in');
+      } else if (slide) {
+        felgaSlideOpen(box);
+      }
     };
     plus = button('',
         cls: 'menu-plus turning-plus plan-plus',
@@ -528,7 +539,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
         ariaLabel: tr('Add'),
         attrs: {'aria-expanded': 'false'}, onPressed: (_) {
       _planAdd = _planAdd == _PlanAdd.none ? _PlanAdd.choose : _PlanAdd.none;
-      showX(false);
+      showX();
       show(_planAdd);
     })
       ..append(svg('svg', cls: 'felga-plus', attrs: {
@@ -537,7 +548,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
       }, children: [
         svg('path', attrs: {'d': 'M12 3 V21 M3 12 H21'}),
       ]));
-    showX(_planAdd == _PlanAdd.training || _planAdd == _PlanAdd.match);
+    showX();
     if (_planAdd != _PlanAdd.none) show(_planAdd, slide: false);
     return el('div', cls: 'plan-add-part', children: [plus, area]);
   }
@@ -694,56 +705,72 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
         }),
       ]));
     }
-    if (book.came.isNotEmpty) {
+    // Everyone, A to Ž, with how often they came and an X (to throw them
+    // out); under them a + - pressed, the line for a new member glides open.
+    if (book.came.isEmpty && past.isEmpty) {
+      body.append(el('p', cls: 'hint plan-empty', text: tr('After each training or match, confirm here who came.')));
+    }
+    if (byName.isNotEmpty) {
       body.append(el('div', cls: 'felga-grid plan-stats', children: [
         el('span'),
         el('span', cls: 'felga-head', text: tr('Trainings')),
         el('span', cls: 'felga-head', text: tr('Matches')),
-        for (final m in byName) ...[
-          el('span', cls: 'felga-cell name', text: m.name),
-          el('span', cls: 'felga-cell num', text: () {
-            final a = book.attendance(m);
-            return '${a.trainings}/${a.trainingsOf}';
-          }()),
-          el('span', cls: 'felga-cell num', text: () {
-            final a = book.attendance(m);
-            return '${a.matches}/${a.matchesOf}';
-          }()),
-        ],
+        el('span'),
+        for (final m in byName) ...() {
+          final a = book.attendance(m);
+          return [
+            el('span', cls: 'felga-cell name', text: m.name),
+            el('span', cls: 'felga-cell num', text: '${a.trainings}/${a.trainingsOf}'),
+            el('span', cls: 'felga-cell num', text: '${a.matches}/${a.matchesOf}'),
+            _cross(tr('Throw {name} out', {'name': m.name}), () {
+              felgaAsk(tr('Do you want to throw {name} out of the Plan?', {'name': m.name}), () {
+                book.members.removeWhere((x) => x.id == m.id);
+                changed();
+                draw();
+              });
+            }),
+          ];
+        }(),
       ]));
-    } else if (past.isEmpty) {
-      body.append(el('p', cls: 'hint plan-empty', text: tr('After each training or match, confirm here who came.')));
+    }
+    final memberBox = el('div', cls: 'plan-member-box');
+    web.HTMLElement memberLine() {
+      late final ({web.HTMLElement line, web.HTMLInputElement input, void Function() fit}) newName;
+      newName = felgaNameLine(
+        label: tr('Name'),
+        room: () => web.window.innerWidth - 170.0,
+        onConfirm: (typed) {
+          book.add(typed);
+          changed();
+          draw();
+        },
+      );
+      final inner = el('div', cls: 'plan-new-member', children: [el('p', cls: 'hint', text: tr('Add a member')), newName.line]);
+      memberBox.append(inner);
+      newName.fit();
+      return inner;
     }
 
-    // The members.
-    body
-      ..append(felgaArrow())
-      ..append(el('h3', cls: 'felga-title', text: tr('Members')));
-    for (final m in byName) {
-      body.append(el('div', cls: 'plan-line', children: [
-        el('span', cls: 'plan-member', text: m.name),
-        _cross(tr('Throw {name} out', {'name': m.name}), () {
-          felgaAsk(tr('Do you want to throw {name} out of the Plan?', {'name': m.name}), () {
-            book.members.removeWhere((x) => x.id == m.id);
-            changed();
-            draw();
-          });
-        }),
-      ]));
-    }
-    late final ({web.HTMLElement line, web.HTMLInputElement input, void Function() fit}) newName;
-    newName = felgaNameLine(
-      label: tr('Name'),
-      room: () => web.window.innerWidth - 170.0,
-      onConfirm: (typed) {
-        book.add(typed);
-        changed();
-        draw();
-      },
-    );
-    body.append(
-        el('div', cls: 'plan-new-member', children: [el('p', cls: 'hint', text: tr('Add a member')), newName.line]));
-    newName.fit();
+    body.append(el('div', cls: 'plan-member-part', children: [
+      felgaTurningPlus(
+        cls: 'menu-plus plan-plus',
+        focusKey: 'plan-member',
+        open: _addingMember,
+        openLabel: tr('Close'),
+        closedLabel: tr('Add a member'),
+        onToggle: (open) {
+          _addingMember = open;
+          if (open) {
+            felgaSlideOpen(memberLine());
+          } else {
+            final inner = memberBox.firstElementChild;
+            if (inner != null) felgaSlideShut(inner as web.HTMLElement);
+          }
+        },
+      ),
+      memberBox,
+    ]));
+    if (_addingMember) memberLine();
   };
 
   // What another phone changed comes in - checked at once and every 5 s -

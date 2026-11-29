@@ -1886,7 +1886,11 @@ body.money-pad-open { padding-bottom: 240px; }
 .plan-check { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; }
 .plan-check input { width: 18px; height: 18px; accent-color: var(--white); }
 .plan-confirm .plan-add-btn { display: block; margin: 2px auto 4px; }
-.plan-stats { grid-template-columns: minmax(0, auto) minmax(min-content, auto) minmax(min-content, auto); column-gap: clamp(10px, calc((100vw - 300px) / 3), 30px); margin: 4px auto 6px; }
+.plan-stats { grid-template-columns: minmax(0, auto) minmax(min-content, auto) minmax(min-content, auto) auto; column-gap: clamp(8px, calc((100vw - 300px) / 3), 26px); align-items: center; margin: 4px auto 6px; }
+.plan-stats > .felga-reset-x { justify-self: end; }
+.plan-member-part { display: flex; flex-direction: column; align-items: center; margin: 2px 0 0; }
+.plan-member-part > .menu-plus { width: 48px; height: 48px; }
+.plan-member-box { align-self: stretch; }
 .plan-new-member { display: flex; flex-direction: column; align-items: center; margin: 6px 0 0; }
 .plan-new-member .hint { margin: 0 0 4px; }
 /* The Plan's password, under "password" (pressed: copied). */
@@ -1932,3 +1936,8 @@ body.money-pad-open { padding-bottom: 240px; }
 }
 .plan-answers.open { color: var(--fg); }
 .plan-names-word { font-weight: 700; }
+/* A box picked under a + (Add Plan / Add Felgalizacija, Training / Match):
+   there at its full size at once, only fading in. */
+.add-fade-in { animation: add-fade-in 420ms ease-out both; }
+@keyframes add-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .add-fade-in { animation: none; } }
