@@ -31,10 +31,13 @@ bool _adding = false;
 /// fireworks, and fade back. Each press has its own: one pressed while
 /// another still shows does not cut it short.
 class _Flash {
-  _Flash(this.member, this.by);
+  _Flash(this.member, this.by, {this.gold = false});
 
   final FelgaMember member;
   final int by;
+
+  /// The +1 that put [member] first (alone at the top): it flashes gold.
+  final bool gold;
   final DateTime at = DateTime.now();
 
   Duration get age => DateTime.now().difference(at);
@@ -421,6 +424,7 @@ web.HTMLElement buildFelgaScreen(ViewContext ctx) {
   T flash<T extends web.HTMLElement>(T element, _Flash? press) {
     if (press != null) {
       element.classList.add('flash');
+      if (press.gold) element.classList.add('gold');
       element.style.animationDelay = '-${press.age.inMilliseconds}ms';
     }
     return element;
@@ -434,9 +438,13 @@ web.HTMLElement buildFelgaScreen(ViewContext ctx) {
               ? tr('{name}: one point more', {'name': member.name})
               : tr('{name}: one point less', {'name': member.name}),
           onPressed: (_) {
+            // The most felgas of the others: a +1 that goes past it (from a
+            // tie or from behind) puts this name first - in gold.
+            int others() => ledger.members.where((m) => m != member).fold(0, (most, m) => math.max(most, m.points));
             if (!ledger.step(member, by, DateTime.now())) return;
+            final first = by > 0 && member.points > others() && member.points - 1 <= others();
             note(by > 0 ? 'plus' : 'minus', {'member': member.name});
-            _flashes.add(_Flash(member, by));
+            _flashes.add(_Flash(member, by, gold: first));
             changed();
           }),
       _latest((f) => f.member == member && f.by == by));
@@ -628,7 +636,13 @@ web.HTMLElement buildFelgaScreen(ViewContext ctx) {
           el('span', cls: 'felga-head', text: tr('Fine')),
           for (final (place, member) in ledger.byPoints.indexed) ...[
             el('span', cls: 'felga-cell place', text: '${place + 1}.'),
-            el('span', cls: 'felga-cell name', text: member.name, attrs: {'data-row': 'o:${member.name}'}),
+            // First (and every name level with it): a small crown over the name.
+            el('span', cls: 'felga-cell name', attrs: {'data-row': 'o:${member.name}'}, children: [
+              el('span', cls: 'felga-leader-name', children: [
+                textNode(member.name),
+                if (member.points > 0 && member.points == ledger.byPoints.first.points) _crown(),
+              ]),
+            ]),
             flash(
                 el('span', cls: 'felga-cell num felgas', attrs: {'data-row': 'o:${member.name}'}, children: [
                   el('span', children: [
@@ -2176,6 +2190,13 @@ void _goInFireworks(web.HTMLElement line, void Function() gone) {
     }
   });
 }
+
+/// A small gold crown (over the name at the top of the felgas).
+web.HTMLElement _crown() => el('span', cls: 'felga-crown', attrs: {'aria-label': tr('First'), 'role': 'img'}, children: [
+      svg('svg', attrs: {'viewBox': '0 0 24 16', 'aria-hidden': 'true'}, children: [
+        svg('path', attrs: {'d': 'M2 15 L3.5 4 L8.5 9 L12 1.5 L15.5 9 L20.5 4 L22 15 Z'}),
+      ]),
+    ]);
 
 /// Fireworks: 36 sparks flying out of the flash, not in a perfect circle - a
 /// third of them go out to 0.8 cm from the middle, a third to 0.9 cm, a third
