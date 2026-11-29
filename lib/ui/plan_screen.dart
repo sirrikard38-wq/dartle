@@ -651,33 +651,6 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
       ]));
     }
 
-    // The matches to come, each with an X (when there are any).
-    final today = planDate(now);
-    final matches = [
-      for (final m in book.matches)
-        if (m.date.compareTo(today) >= 0) m
-    ]..sort((a, b) => '${a.date} ${a.time}'.compareTo('${b.date} ${b.time}'));
-    if (matches.isNotEmpty) {
-      body
-        ..append(felgaArrow())
-        ..append(el('h3', cls: 'felga-title', text: tr('Matches')));
-    }
-    for (final match in matches) {
-      final parts = match.date.split('-');
-      final start = DateTime(int.parse(parts[0]), int.parse(parts[1]), int.parse(parts[2]),
-          int.parse(match.time.split(':')[0]), int.parse(match.time.split(':')[1]));
-      body.append(el('div', cls: 'plan-line', children: [
-        el('span', text: _when(start)),
-        _cross(tr('Delete this match'), () {
-          felgaAsk(tr('Delete the match of {when}?', {'when': _when(start)}), () {
-            book.matches.removeWhere((m) => m.id == match.id);
-            changed();
-            draw();
-          });
-        }),
-      ]));
-    }
-
     // Who came: the terms of the last 3 weeks not confirmed yet, then everyone's count.
     body
       ..append(felgaArrow())
@@ -771,6 +744,33 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
       memberBox,
     ]));
     if (_addingMember) memberLine();
+
+    // The matches to come, each with an X (when there are any).
+    final today = planDate(now);
+    final matches = [
+      for (final m in book.matches)
+        if (m.date.compareTo(today) >= 0) m
+    ]..sort((a, b) => '${a.date} ${a.time}'.compareTo('${b.date} ${b.time}'));
+    if (matches.isNotEmpty) {
+      body
+        ..append(felgaArrow())
+        ..append(el('h3', cls: 'felga-title', text: tr('Matches')));
+    }
+    for (final match in matches) {
+      final parts = match.date.split('-');
+      final start = DateTime(int.parse(parts[0]), int.parse(parts[1]), int.parse(parts[2]),
+          int.parse(match.time.split(':')[0]), int.parse(match.time.split(':')[1]));
+      body.append(el('div', cls: 'plan-line', children: [
+        el('span', text: _when(start)),
+        _cross(tr('Delete this match'), () {
+          felgaAsk(tr('Delete the match of {when}?', {'when': _when(start)}), () {
+            book.matches.removeWhere((m) => m.id == match.id);
+            changed();
+            draw();
+          });
+        }),
+      ]));
+    }
   };
 
   // What another phone changed comes in - checked at once and every 5 s -
