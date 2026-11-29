@@ -649,7 +649,7 @@ web.HTMLElement buildFelgaScreen(ViewContext ctx) {
                     textNode('${member.points}'),
                     // Every press still showing has its own fireworks.
                     for (final press in _live())
-                      if (press.member == member) _sparks(inward: press.by < 0, age: press.age),
+                      if (press.member == member) _sparks(inward: press.by < 0, stars: press.gold, age: press.age),
                   ]),
                 ]),
                 _latest((f) => f.member == member)),
@@ -2203,16 +2203,30 @@ web.HTMLElement _crown() => el('span', cls: 'felga-crown', attrs: {'aria-label':
 /// to 1 cm (1 cm is 37.8 CSS pixels), their directions a little uneven too.
 /// For a -1 ([inward]) they run backwards: they appear out there, smoothly,
 /// and fly into the box.
-web.HTMLElement _sparks({bool inward = false, Duration age = Duration.zero}) => el('span',
+///
+/// [stars]: the +1 that puts a name first - 14 small gold stars instead,
+/// turning as they fly out a little further.
+web.HTMLElement _sparks({bool inward = false, bool stars = false, Duration age = Duration.zero}) => stars
+    ? el('span', cls: 'felga-burst stars', attrs: {
+        'aria-hidden': 'true',
+        'style': 'animation-delay: -${age.inMilliseconds}ms'
+      }, children: [
+        for (var i = 0; i < 14; i++)
+          el('i', attrs: {
+            'style': '--a: ${(i * 360 / 14).round() + const [0, 6, -5][i % 3]}deg; '
+                '--d: ${const [36.0, 44.0, 40.0][i % 3]}px; --s: ${const [1.0, 0.75, 0.9][i % 3]}',
+          }),
+      ])
+    : el('span',
         cls: 'felga-burst${inward ? ' inward' : ''}',
         attrs: {'aria-hidden': 'true', 'style': 'animation-delay: -${age.inMilliseconds}ms'},
         children: [
-      for (var i = 0; i < 36; i++)
-        el('i', attrs: {
-          'style': '--a: ${i * 10 + const [0, 4, -3][i % 3]}deg; '
-              '--d: ${const [30.2, 37.8, 34.0][i % 3]}px',
-        }),
-    ]);
+          for (var i = 0; i < 36; i++)
+            el('i', attrs: {
+              'style': '--a: ${i * 10 + const [0, 4, -3][i % 3]}deg; '
+                  '--d: ${const [30.2, 37.8, 34.0][i % 3]}px',
+            }),
+        ]);
 
 /// A very long grey arrow across the screen (5 mm from each edge): the
 /// feathers on the left, the point on the right. It parts the sections.
