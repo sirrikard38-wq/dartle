@@ -6,6 +6,7 @@ import 'package:web/web.dart' as web;
 import '../dartle.dart';
 import 'dom.dart';
 import 'felga_screen.dart';
+import 'menu_add.dart';
 import 'online_setup.dart';
 import 'view_context.dart';
 
@@ -229,7 +230,7 @@ Future<void> _join(ViewContext ctx, String password) async {
     final copy = FelgaCopy(
         name: online.name, book: online.book, rev: online.rev, baseName: online.name, baseBook: online.book, at: at);
     _keepCopy(entry, copy.withNow(book: book.toJson()));
-    _menuOpen = false;
+    menuAdd = MenuAdd.none;
     _openPlan(ctx, entry);
   }
 
@@ -254,7 +255,7 @@ Future<void> _join(ViewContext ctx, String password) async {
 
 // -------------------------------------------------------------------- menu
 
-bool _menuOpen = false;
+
 
 /// Whether this phone has a training or match in the next 7 days of [entry]
 /// it has not answered yet (its button then glows).
@@ -266,92 +267,15 @@ bool _needsVote(PlanEntry entry, String player) {
   return book.terms(now, now.add(const Duration(days: 7))).any((t) => book.voteOf(t.key, mine.id) == null);
 }
 
-/// The menu's buttons for Plan: one for each ("Plan" and its name) - with
-/// none yet, "Add new Plan" - then a + that opens: the name of a new one, or
-/// the password of one to join.
+/// The menu's buttons for Plan: one for each ("Plan" and its name); one with
+/// a training or match this week this phone has not answered glows. The
+/// menu's one + adds one ([planNewPanel]).
 List<web.HTMLElement> buildPlanButtons(ViewContext ctx) {
   final list = planList();
   final player = ctx.game.playerName;
   for (final entry in list) {
     _sync(entry, player); // what the others voted, for the glow
   }
-  web.HTMLElement lines(String name, [web.HTMLElement? under]) => el('span', cls: 'felga-btn-lines', children: [
-        el('span', cls: 'felga-btn-word', text: tr('Plan')),
-        if (under != null) under else if (name.isNotEmpty) el('span', cls: 'felga-btn-name', text: name),
-      ]);
-  final panel = el('div', cls: 'felga-join');
-
-  void fillPanel({bool slide = false}) {
-    late final ({web.HTMLElement line, web.HTMLInputElement input, void Function() fit}) name;
-    name = felgaNameLine(
-      label: tr('Name of the Plan'),
-      room: () => ((name.input.closest('.felga-naming') as web.HTMLElement?)?.clientWidth ?? 0) - 120.0,
-      onConfirm: (typed) {
-        final entry = PlanEntry(PlanBook.newId(), typed, felgaNewPassword());
-        final book = PlanBook(password: entry.password)..add(player);
-        _write(entry.storageKey, book.toJson());
-        _saveList([...planList(), entry]);
-        _menuOpen = false;
-        ctx.rerender();
-        ctx.toast(tr('New Plan created'));
-        Timer(const Duration(milliseconds: 600), () => _sync(entry, player));
-      },
-    );
-    final password = el('input', cls: 'felga-name-input felga-pass-input', attrs: {
-      'type': 'text',
-      'maxlength': '10',
-      'autocomplete': 'off',
-      'autocapitalize': 'off',
-      'autocorrect': 'off',
-      'spellcheck': 'false',
-      'enterkeyhint': 'go',
-      'aria-label': tr('Password'),
-    }) as web.HTMLInputElement;
-    password.onKeyDown.listen((event) {
-      if (event.key != 'Enter') return;
-      event.preventDefault();
-      final typed = password.value.trim();
-      if (typed.isEmpty) return;
-      final mine = planList().where((e) => e.password == typed).firstOrNull;
-      if (mine != null) {
-        ctx.toast(mine.name.isEmpty
-            ? tr('Plan already added.')
-            : tr('Plan already added, it is {name}', {'name': mine.name}));
-        return;
-      }
-      password.blur();
-      _join(ctx, typed);
-    });
-    final inner = el('div', cls: 'felga-join-inner', children: [
-      el('div', cls: 'menu-btn felga-btn felga-naming', children: [lines('', name.line)]),
-      el('p', cls: 'felga-or', text: tr('Or')),
-      el('p', cls: 'felga-join-question', text: tr('Do you have a password to join?')),
-      password,
-    ]);
-    panel
-      ..textContent = ''
-      ..append(inner);
-    name.fit();
-    if (slide) felgaSlideOpen(inner);
-  }
-
-  final plus = felgaTurningPlus(
-    cls: 'menu-plus',
-    focusKey: 'plan-add',
-    open: _menuOpen,
-    openLabel: tr('Close'),
-    closedLabel: tr('Add a Plan'),
-    onToggle: (open) {
-      _menuOpen = open;
-      if (open) {
-        fillPanel(slide: true);
-      } else {
-        final inner = panel.firstElementChild;
-        if (inner != null) felgaSlideShut(inner as web.HTMLElement);
-      }
-    },
-  );
-  if (_menuOpen) fillPanel();
 
   web.HTMLButtonElement planButton(PlanEntry entry) {
     late final web.HTMLButtonElement pressed;
@@ -360,19 +284,72 @@ List<web.HTMLElement> buildPlanButtons(ViewContext ctx) {
         focusKey: 'plan-${entry.id}',
         ariaLabel: entry.name.isEmpty ? tr('Plan') : '${tr('Plan')} ${entry.name}',
         onPressed: (_) => pressThen(pressed, () {
-              _menuOpen = false;
+              menuAdd = MenuAdd.none;
               _openPlan(ctx, entry);
             }))
-      ..append(lines(entry.name));
+      ..append(_planLines(entry.name));
     return pressed;
   }
 
-  return [
-    for (final entry in list) planButton(entry),
-    if (list.isEmpty) button(tr('Add new Plan'), cls: 'felga-add-words', onPressed: (_) => plus.click()),
-    plus,
-    panel,
-  ];
+  return [for (final entry in list) planButton(entry)];
+}
+
+web.HTMLElement _planLines(String name, [web.HTMLElement? under]) => el('span', cls: 'felga-btn-lines', children: [
+      el('span', cls: 'felga-btn-word', text: tr('Plan')),
+      if (under != null) under else if (name.isNotEmpty) el('span', cls: 'felga-btn-name', text: name),
+    ]);
+
+/// The box for a new Plan, under the menu's +: its name typed on a line (the
+/// dart or Enter makes it), then "Or", "Do you have a password to join?" and
+/// a box for it.
+web.HTMLElement planNewPanel(ViewContext ctx) {
+  final player = ctx.game.playerName;
+  late final ({web.HTMLElement line, web.HTMLInputElement input, void Function() fit}) name;
+  name = felgaNameLine(
+    label: tr('Name of the Plan'),
+    room: () => ((name.input.closest('.felga-naming') as web.HTMLElement?)?.clientWidth ?? 0) - 120.0,
+    onConfirm: (typed) {
+      final entry = PlanEntry(PlanBook.newId(), typed, felgaNewPassword());
+      final book = PlanBook(password: entry.password)..add(player);
+      _write(entry.storageKey, book.toJson());
+      _saveList([...planList(), entry]);
+      menuAdd = MenuAdd.none;
+      ctx.rerender();
+      ctx.toast(tr('New Plan created'));
+      Timer(const Duration(milliseconds: 600), () => _sync(entry, player));
+    },
+  );
+  final password = el('input', cls: 'felga-name-input felga-pass-input', attrs: {
+    'type': 'text',
+    'maxlength': '10',
+    'autocomplete': 'off',
+    'autocapitalize': 'off',
+    'autocorrect': 'off',
+    'spellcheck': 'false',
+    'enterkeyhint': 'go',
+    'aria-label': tr('Password'),
+  }) as web.HTMLInputElement;
+  password.onKeyDown.listen((event) {
+    if (event.key != 'Enter') return;
+    event.preventDefault();
+    final typed = password.value.trim();
+    if (typed.isEmpty) return;
+    final mine = planList().where((e) => e.password == typed).firstOrNull;
+    if (mine != null) {
+      ctx.toast(mine.name.isEmpty ? tr('Plan already added.') : tr('Plan already added, it is {name}', {'name': mine.name}));
+      return;
+    }
+    password.blur();
+    _join(ctx, typed);
+  });
+  final inner = el('div', cls: 'felga-join-inner', children: [
+    el('div', cls: 'menu-btn felga-btn felga-naming', children: [_planLines('', name.line)]),
+    el('p', cls: 'felga-or', text: tr('Or')),
+    el('p', cls: 'felga-join-question', text: tr('Do you have a password to join?')),
+    password,
+  ]);
+  Timer.run(name.fit);
+  return inner;
 }
 
 // -------------------------------------------------------------------- page
@@ -409,9 +386,6 @@ String _voteWord(PlanVote vote) => switch (vote) {
       PlanVote.maybe => tr('Maybe'),
       PlanVote.ifNeeded => tr('I come if people are missing'),
     };
-
-/// The terms whose names are open (by term key), kept while it is drawn again.
-final Set<String> _openTerms = {};
 
 /// The Plan open: this week's trainings and matches, each with this phone's
 /// answer (Yes / No / Maybe / I come if people are missing) and everyone's;
@@ -467,32 +441,6 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
         ]));
       } else {
         card.append(el('p', cls: 'hint', text: tr('Only members can answer.')));
-      }
-      // Everyone's answers: the counts, and the names behind them.
-      final byVote = {for (final v in PlanVote.values) v: <String>[]};
-      final none = <String>[];
-      for (final m in book.members) {
-        final v = book.voteOf(term.key, m.id);
-        if (v == null) {
-          none.add(m.name);
-        } else {
-          byVote[v]!.add(m.name);
-        }
-      }
-      final open = _openTerms.contains(term.key);
-      card.append(button(
-          [for (final v in PlanVote.values) '${_voteWord(v)} ${byVote[v]!.length}', '${tr('No answer')} ${none.length}']
-              .join(' · '),
-          cls: 'plan-counts', attrs: {'aria-expanded': '$open'}, onPressed: (_) {
-        if (!_openTerms.remove(term.key)) _openTerms.add(term.key);
-        draw();
-      }));
-      if (open) {
-        card.append(el('div', cls: 'plan-names', children: [
-          for (final v in PlanVote.values)
-            if (byVote[v]!.isNotEmpty) el('p', text: '${_voteWord(v)}: ${byVote[v]!.join(', ')}'),
-          if (none.isNotEmpty) el('p', cls: 'plan-none', text: '${tr('No answer')}: ${none.join(', ')}'),
-        ]));
       }
       body.append(card);
     }
@@ -565,9 +513,10 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
         }),
       ]));
     }
-    final date = el('input', cls: 'plan-input', attrs: {'type': 'date', 'value': today, 'min': today, 'aria-label': tr('Date')})
+    final next = nextMatch(book, now);
+    final date = el('input', cls: 'plan-input', attrs: {'type': 'date', 'value': next.date, 'min': today, 'aria-label': tr('Date')})
         as web.HTMLInputElement;
-    final matchTime = el('input', cls: 'plan-input', attrs: {'type': 'time', 'value': '18:00', 'aria-label': tr('Time')})
+    final matchTime = el('input', cls: 'plan-input', attrs: {'type': 'time', 'value': next.time, 'aria-label': tr('Time')})
         as web.HTMLInputElement;
     body.append(el('div', cls: 'plan-add', children: [
       el('div', cls: 'plan-add-row', children: [date, matchTime]),

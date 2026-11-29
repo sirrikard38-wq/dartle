@@ -9,6 +9,7 @@ import 'dart_icon.dart';
 import 'dart_shot_timing.dart';
 import 'dom.dart';
 import 'keyboard.dart';
+import 'menu_add.dart';
 import 'modal.dart';
 import 'online_setup.dart';
 import 'swipes.dart';
@@ -308,7 +309,7 @@ Future<void> _joinOnline(ViewContext ctx, String password) async {
     // What changed (a name now this phone's, or a new one) goes online when
     // it opens.
     _keepCopy(entry, copy.withNow(book: book.toJson()));
-    _menuAdding = false;
+    menuAdd = MenuAdd.none;
     openFelga(ctx, entry);
   }
 
@@ -1348,8 +1349,8 @@ void openFelga(ViewContext ctx, FelgaEntry entry) {
   ctx.showPage(MenuPage.felga);
 }
 
-/// The menu's + is open (an X): the boxes under it are there.
-bool _menuAdding = false;
+
+
 
 /// A + that turns into an X (over a second) when pressed, and back.
 web.HTMLButtonElement _turningPlus({
@@ -1381,120 +1382,15 @@ web.HTMLButtonElement _turningPlus({
 }
 
 /// The menu's buttons for Felgalizacija: one for each (the word, and under it
-/// the name its maker gave it, the two in the middle one under the other) -
-/// with none yet, "Add new Felgalizacija" instead - then a +. Pressed, the + turns into an X and under it come the word with a
-/// line under it, the cursor on it and the keyboard up - the name of a new
-/// one is just typed, Enter makes it - and "Do you have a password to join?"
-/// with a box for it. The X takes them away.
+/// the name its maker gave it, the two in the middle one under the other).
+/// The menu's one + adds one ([felgaNewPanel]).
 List<web.HTMLElement> buildFelgaButtons(ViewContext ctx) {
   final list = felgaList();
-  web.HTMLElement lines(String name, [web.HTMLElement? under]) => el('span', cls: 'felga-btn-lines', children: [
-        el('span', cls: 'felga-btn-word', text: 'Felgalizacija'),
-        if (under != null) under else if (name.isNotEmpty) el('span', cls: 'felga-btn-name', text: name),
-      ]);
-
-  final panel = el('div', cls: 'felga-join');
-
-  void fillPanel({required bool focus, bool slide = false}) {
-    late final _NameLine name;
-    name = _nameLine(
-      label: tr('Name of the Felgalizacija'),
-      // The whole name always seen, the dart right of it in the button too.
-      room: () => ((name.input.closest('.felga-naming') as web.HTMLElement?)?.clientWidth ?? 0) - 120.0,
-      onConfirm: (typed) {
-        final entry = FelgaEntry('${DateTime.now().millisecondsSinceEpoch}', typed, _newPassword());
-        // Its maker is its first member.
-        try {
-          web.window.localStorage.setItem(entry.storageKey, (FelgaLedger()..add(ctx.game.playerName)).toJson());
-        } on Object {
-          // Kept for this visit only.
-        }
-        _saveList([...felgaList(), entry]);
-        _menuAdding = false;
-        ctx.rerender();
-        // For 4 s it can be undone: as if it had never been made.
-        _undoBar(tr('New Felgalizacija created'), lasts: const Duration(seconds: 4), () {
-          _saveList([for (final e in felgaList()) if (e.id != entry.id) e]);
-          try {
-            web.window.localStorage.removeItem(entry.storageKey);
-          } on Object {
-            // Nothing was kept.
-          }
-          ctx.rerender();
-        });
-        // Not undone: online at once, so its password lets others in.
-        Timer(const Duration(milliseconds: 4500), () {
-          if (felgaList().any((e) => e.id == entry.id)) _sync(entry);
-        });
-      },
-    );
-
-    final password = el('input', cls: 'felga-name-input felga-pass-input', attrs: {
-      'type': 'text',
-      'maxlength': '10',
-      'autocomplete': 'off',
-      'autocapitalize': 'off',
-      'autocorrect': 'off',
-      'spellcheck': 'false',
-      'enterkeyhint': 'go',
-      'aria-label': tr('Password'),
-    }) as web.HTMLInputElement;
-    password.onKeyDown.listen((event) {
-      if (event.key != 'Enter') return;
-      event.preventDefault();
-      final typed = password.value.trim();
-      if (typed.isEmpty) return;
-      final mine = felgaList().where((e) => e.password == typed).firstOrNull;
-      // Already on this phone: only said which one it is (its button is
-      // right above).
-      if (mine != null) {
-        ctx.toast(mine.name.isEmpty
-            ? tr('Felgalizacija already added.')
-            : tr('Felgalizacija already added, it is {name}', {'name': mine.name}));
-        return;
-      }
-      // Not on this phone: looked for online.
-      password.blur();
-      _joinOnline(ctx, typed);
-    });
-
-    final inner = el('div', cls: 'felga-join-inner', children: [
-      el('div', cls: 'menu-btn felga-btn felga-naming', children: [lines('', name.line)]),
-      el('p', cls: 'felga-or', text: tr('Or')),
-      el('p', cls: 'felga-join-question', text: tr('Do you have a password to join?')),
-      password,
-    ]);
-    panel
-      ..textContent = ''
-      ..append(inner);
-    name.fit();
-    if (slide) _slideOpen(inner);
-    // At once, still in the press: so the phone's keyboard comes up.
-    if (focus) name.input.focus();
-  }
-
-  final plus = _turningPlus(
-    cls: 'menu-plus',
-    focusKey: 'felga-add',
-    open: _menuAdding,
-    openLabel: tr('Close'),
-    closedLabel: tr('Add a Felgalizacija'),
-    onToggle: (open) {
-      _menuAdding = open;
-      if (open) {
-        fillPanel(focus: false, slide: true);
-      } else {
-        final inner = panel.firstElementChild;
-        if (inner != null) _slideShut(inner as web.HTMLElement);
-      }
-    },
-  );
-  if (_menuAdding) fillPanel(focus: false);
   // One this phone was taken out of (on another phone) leaves the menu; one
   // it left with no connection is left online now.
   _playerName = ctx.game.playerName;
   _retryLeaves();
-  _checkTakenOut(ctx, () => plus.isConnected);
+  _checkTakenOut(ctx, () => web.document.querySelector('.screen.menu') != null);
 
   // Goes down and up (quickly) before its Felgalizacija opens.
   web.HTMLButtonElement felgaButton(FelgaEntry entry) {
@@ -1504,20 +1400,96 @@ List<web.HTMLElement> buildFelgaButtons(ViewContext ctx) {
         focusKey: 'felga-${entry.id}',
         ariaLabel: entry.name.isEmpty ? 'Felgalizacija' : 'Felgalizacija ${entry.name}',
         onPressed: (_) => pressThen(pressed, () {
-              _menuAdding = false;
+              menuAdd = MenuAdd.none;
               openFelga(ctx, entry);
             }))
-      ..append(lines(entry.name));
+      ..append(_felgaLines(entry.name));
     return pressed;
   }
 
-  return [
-    for (final entry in list) felgaButton(entry),
-    // None yet: no Felgalizacija button, only these words over the +.
-    if (list.isEmpty) button(tr('Add new Felgalizacija'), cls: 'felga-add-words', onPressed: (_) => plus.click()),
-    plus,
-    panel,
-  ];
+  return [for (final entry in list) felgaButton(entry)];
+}
+
+web.HTMLElement _felgaLines(String name, [web.HTMLElement? under]) => el('span', cls: 'felga-btn-lines', children: [
+      el('span', cls: 'felga-btn-word', text: 'Felgalizacija'),
+      if (under != null) under else if (name.isNotEmpty) el('span', cls: 'felga-btn-name', text: name),
+    ]);
+
+/// The box for a new Felgalizacija, under the menu's +: the word with a line
+/// under it - the name of a new one is typed there, the dart (or Enter) makes
+/// it - then "Or", "Do you have a password to join?" and a box for it.
+web.HTMLElement felgaNewPanel(ViewContext ctx) {
+  late final _NameLine name;
+  name = _nameLine(
+    label: tr('Name of the Felgalizacija'),
+    // The whole name always seen, the dart right of it in the button too.
+    room: () => ((name.input.closest('.felga-naming') as web.HTMLElement?)?.clientWidth ?? 0) - 120.0,
+    onConfirm: (typed) {
+      final entry = FelgaEntry('${DateTime.now().millisecondsSinceEpoch}', typed, _newPassword());
+      // Its maker is its first member.
+      try {
+        web.window.localStorage.setItem(entry.storageKey, (FelgaLedger()..add(ctx.game.playerName)).toJson());
+      } on Object {
+        // Kept for this visit only.
+      }
+      _saveList([...felgaList(), entry]);
+      menuAdd = MenuAdd.none;
+      ctx.rerender();
+      // For 4 s it can be undone: as if it had never been made.
+      _undoBar(tr('New Felgalizacija created'), lasts: const Duration(seconds: 4), () {
+        _saveList([for (final e in felgaList()) if (e.id != entry.id) e]);
+        try {
+          web.window.localStorage.removeItem(entry.storageKey);
+        } on Object {
+          // Nothing was kept.
+        }
+        ctx.rerender();
+      });
+      // Not undone: online at once, so its password lets others in.
+      Timer(const Duration(milliseconds: 4500), () {
+        if (felgaList().any((e) => e.id == entry.id)) _sync(entry);
+      });
+    },
+  );
+
+  final password = el('input', cls: 'felga-name-input felga-pass-input', attrs: {
+    'type': 'text',
+    'maxlength': '10',
+    'autocomplete': 'off',
+    'autocapitalize': 'off',
+    'autocorrect': 'off',
+    'spellcheck': 'false',
+    'enterkeyhint': 'go',
+    'aria-label': tr('Password'),
+  }) as web.HTMLInputElement;
+  password.onKeyDown.listen((event) {
+    if (event.key != 'Enter') return;
+    event.preventDefault();
+    final typed = password.value.trim();
+    if (typed.isEmpty) return;
+    final mine = felgaList().where((e) => e.password == typed).firstOrNull;
+    // Already on this phone: only said which one it is (its button is
+    // right above).
+    if (mine != null) {
+      ctx.toast(mine.name.isEmpty
+          ? tr('Felgalizacija already added.')
+          : tr('Felgalizacija already added, it is {name}', {'name': mine.name}));
+      return;
+    }
+    // Not on this phone: looked for online.
+    password.blur();
+    _joinOnline(ctx, typed);
+  });
+
+  final inner = el('div', cls: 'felga-join-inner', children: [
+    el('div', cls: 'menu-btn felga-btn felga-naming', children: [_felgaLines('', name.line)]),
+    el('p', cls: 'felga-or', text: tr('Or')),
+    el('p', cls: 'felga-join-question', text: tr('Do you have a password to join?')),
+    password,
+  ]);
+  // Sized once it is on the page.
+  Timer.run(name.fit);
+  return inner;
 }
 
 /// At the top: on the left "password" in small grey letters with a +; on the

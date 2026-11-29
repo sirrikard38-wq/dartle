@@ -1914,3 +1914,7 @@ body.money-pad-open { padding-bottom: 240px; }
   65% { opacity: 1; }
   100% { opacity: 0; transform: rotate(var(--a)) translateX(var(--d)) rotate(180deg) scale(calc(var(--s) * 0.9)); }
 }
+/* The menu's one +: pressed, "Add Plan" and "Add Felgalizacija" one under
+   the other under it. */
+.menu-add-choice { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 2px 0 6px; }
+.menu-add-choice .felga-add-words { min-height: 40px; }

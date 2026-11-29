@@ -77,4 +77,18 @@ void main() {
     expect(await findFelga(online, 'P1'), isNull);
     expect(planKind.key('P1'), isNot(felgaKey('P1')));
   });
+
+  test('a new match starts on Friday at 19:00, then a week after the last one', () {
+    // Sunday 29.11.2026, no match yet: Friday 4.12. at 19:00.
+    expect(nextMatch(PlanBook(), DateTime(2026, 11, 29, 10)), (date: '2026-12-04', time: '19:00'));
+    // On a Friday: that Friday.
+    expect(nextMatch(PlanBook(), DateTime(2026, 12, 4, 9)).date, '2026-12-04');
+    final p = PlanBook()..matches.add(PlanMatch(id: 'a', date: '2026-12-04', time: '19:00'));
+    // Before it and after it: Friday 11.12.
+    expect(nextMatch(p, DateTime(2026, 12, 1)), (date: '2026-12-11', time: '19:00'));
+    expect(nextMatch(p, DateTime(2026, 12, 5)), (date: '2026-12-11', time: '19:00'));
+    // Weeks later: the next of those Fridays from today on, at its time.
+    p.matches.add(PlanMatch(id: 'b', date: '2026-12-11', time: '20:30'));
+    expect(nextMatch(p, DateTime(2027, 1, 3)), (date: '2027-01-08', time: '20:30'));
+  });
 }

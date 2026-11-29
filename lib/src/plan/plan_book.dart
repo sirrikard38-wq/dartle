@@ -279,6 +279,28 @@ class PlanBook {
   }
 }
 
+/// Where the box for a new match starts: a week after the latest match, on
+/// the same day and at the same time, from today on (one on Friday 4.12. at
+/// 19:00 makes it Friday 11.12. at 19:00) - with none yet, the next Friday
+/// (today, if it is one) at 19:00.
+({String date, String time}) nextMatch(PlanBook book, DateTime now) {
+  final today = DateTime(now.year, now.month, now.day);
+  if (book.matches.isEmpty) {
+    var day = today;
+    while (day.weekday != DateTime.friday) {
+      day = DateTime(day.year, day.month, day.day + 1);
+    }
+    return (date: planDate(day), time: '19:00');
+  }
+  final latest = book.matches.reduce((a, b) => '${a.date} ${a.time}'.compareTo('${b.date} ${b.time}') >= 0 ? a : b);
+  final parts = latest.date.split('-').map(int.parse).toList();
+  var day = DateTime(parts[0], parts[1], parts[2] + 7);
+  while (day.isBefore(today)) {
+    day = DateTime(day.year, day.month, day.day + 7);
+  }
+  return (date: planDate(day), time: latest.time);
+}
+
 /// A Plan, shared online the way a Felgalizacija is (its own password keys).
 const SharedKind planKind = SharedKind(salt: 'dartle-plan', merge: _mergePlan, passwordOf: _planPassword);
 

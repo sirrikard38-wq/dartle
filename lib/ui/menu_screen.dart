@@ -3,12 +3,15 @@ import 'package:web/web.dart' as web;
 import '../dartle.dart';
 import 'dom.dart';
 import 'felga_screen.dart';
+import 'menu_add.dart';
 import 'plan_screen.dart';
 import 'view_context.dart';
 
 /// Main menu: Start (straight into Checkout calculator, the one game left, on
-/// Practice), Favorites, each Plan and a + for another, each Felgalizacija
-/// and a + for another.
+/// Practice), Favorites, each Plan, each Felgalizacija, and one + at the
+/// foot: pressed, "Add Plan" and "Add Felgalizacija" come out under it; one
+/// of them pressed, the + turns into an X and its box comes in their place (a
+/// new name, or a password to join). The X takes it away.
 web.HTMLElement buildMenuScreen(ViewContext ctx) {
   final game = ctx.game;
 
@@ -26,6 +29,71 @@ web.HTMLElement buildMenuScreen(ViewContext ctx) {
       focusKey: 'favorites',
       onPressed: (_) => pressThen(favorites, () => ctx.showPage(MenuPage.favorites)));
 
+  final area = el('div', cls: 'felga-join menu-add-area');
+  late final web.HTMLButtonElement plus;
+
+  // The + shows as an X only while a box is open (not while the choice is).
+  void showX(bool x) {
+    plus.classList.toggle('open', x);
+    plus
+      ..setAttribute('aria-expanded', '${menuAdd != MenuAdd.none}')
+      ..setAttribute('aria-label', x || menuAdd == MenuAdd.choose ? tr('Close') : tr('Add'));
+  }
+
+  late final void Function(MenuAdd what) open;
+  web.HTMLElement choice() => el('div', cls: 'menu-add-choice', children: [
+        button(tr('Add Plan'), cls: 'felga-add-words', focusKey: 'add-plan', onPressed: (_) => open(MenuAdd.plan)),
+        button(tr('Add Felgalizacija'), cls: 'felga-add-words', focusKey: 'add-felga',
+            onPressed: (_) => open(MenuAdd.felga)),
+      ]);
+
+  web.HTMLElement boxFor(MenuAdd what) => switch (what) {
+        MenuAdd.choose => choice(),
+        MenuAdd.plan => planNewPanel(ctx),
+        MenuAdd.felga => felgaNewPanel(ctx),
+        MenuAdd.none => el('div'),
+      };
+
+  // What is under the + changes in its place: a new part glides in where the
+  // old one was (taken away at once, so the two never lie over each other);
+  // with nothing new, the old one glides away.
+  void show(MenuAdd what, {bool slide = true}) {
+    final old = area.firstElementChild;
+    if (old != null) {
+      if (slide && what == MenuAdd.none) {
+        felgaSlideShut(old as web.HTMLElement);
+      } else {
+        old.remove();
+      }
+    }
+    if (what == MenuAdd.none) return;
+    final box = boxFor(what);
+    area.append(box);
+    if (slide) felgaSlideOpen(box);
+  }
+
+  open = (MenuAdd what) {
+    menuAdd = what;
+    showX(true);
+    show(what);
+  };
+
+  plus = button('',
+      cls: 'menu-plus turning-plus',
+      focusKey: 'menu-add',
+      ariaLabel: tr('Add'),
+      attrs: {'aria-expanded': 'false'},
+      onPressed: (_) {
+        menuAdd = menuAdd == MenuAdd.none ? MenuAdd.choose : MenuAdd.none;
+        showX(false);
+        show(menuAdd);
+      })
+    ..append(svg('svg', cls: 'felga-plus', attrs: {'viewBox': '0 0 24 24', 'aria-hidden': 'true'}, children: [
+      svg('path', attrs: {'d': 'M12 3 V21 M3 12 H21'}),
+    ]));
+  showX(menuAdd == MenuAdd.plan || menuAdd == MenuAdd.felga);
+  if (menuAdd != MenuAdd.none) show(menuAdd, slide: false);
+
   return el('main', cls: 'screen menu', children: [
     el('div', cls: 'play-area', children: [
       el('p', cls: 'greeting', text: tr('Hi, {name}', {'name': game.playerName})),
@@ -36,6 +104,8 @@ web.HTMLElement buildMenuScreen(ViewContext ctx) {
         ...buildPlanButtons(ctx),
         // The clubs' own pages: names, points and money.
         ...buildFelgaButtons(ctx),
+        plus,
+        area,
       ]),
     ]),
   ]);
