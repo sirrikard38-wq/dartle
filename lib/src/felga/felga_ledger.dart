@@ -432,6 +432,10 @@ class FelgaLedger {
   /// debts keep the order they were added in).
   List<FelgaMember> get byDebt => _sortedBy(debtCents);
 
+  /// The members by name, A to Ž (as Croatian sorts them: č and ć after c,
+  /// š after s ...).
+  List<FelgaMember> get byName => [...members]..sort((a, b) => nameOrder(a.name, b.name));
+
   List<FelgaMember> _sortedBy(int Function(FelgaMember member) value) {
     final indexed = [for (var i = 0; i < members.length; i++) (i, members[i])];
     indexed.sort((a, b) {
@@ -543,6 +547,19 @@ class FelgaLedger {
       return FelgaLedger();
     }
   }
+}
+
+/// [a] before [b] (below zero), A to Ž, small and capital letters alike, as
+/// Croatian sorts them: c, č, ć, d, dž, đ ... s, š ... z, ž.
+int nameOrder(String a, String b) {
+  String key(String name) {
+    const after = {'č': 'c~1', 'ć': 'c~2', 'đ': 'd~2', 'š': 's~1', 'ž': 'z~1'};
+    final lower = name.trim().toLowerCase().replaceAll('dž', 'd~1');
+    return [for (final c in lower.split('')) after[c] ?? c].join();
+  }
+
+  final byKey = key(a).compareTo(key(b));
+  return byKey != 0 ? byKey : a.compareTo(b);
 }
 
 /// Euros as written in Croatia: a dot for thousands, a comma for decimals, no

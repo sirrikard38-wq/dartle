@@ -674,7 +674,7 @@ web.HTMLElement buildFelgaScreen(ViewContext ctx) {
     fill(namesPart, [
       if (anyone)
         el('div', cls: 'felga-names', children: [
-          for (final member in ledger.members) ...[
+          for (final member in ledger.byName) ...[
             el('span'),
             step(member, -1),
             el('span', cls: 'felga-name-cell', children: [
@@ -713,7 +713,7 @@ web.HTMLElement buildFelgaScreen(ViewContext ctx) {
           el('span'),
           el('span', cls: 'felga-head', text: tr('Owed')),
           el('span', cls: 'felga-head', text: tr('Paid')),
-          for (final member in ledger.byDebt) ...[
+          for (final member in ledger.byName) ...[
             el('span', cls: 'felga-cell name', text: member.name, attrs: {'data-row': 'p:${member.name}'}),
             moneyBox(tr('{name} paid', {'name': member.name}), (cents) {
               member.paidCents += cents;

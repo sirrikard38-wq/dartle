@@ -1857,8 +1857,6 @@ body.money-pad-open { padding-bottom: 240px; }
 .plan-term { border: 1px solid var(--line-strong); border-radius: 14px; padding: 10px 12px 8px; margin: 0 0 10px; }
 .plan-term.match { border-color: var(--white); }
 .plan-when { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 8px; font-weight: 700; }
-.plan-kind { color: var(--muted); font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700; }
-.plan-term.match .plan-kind { color: var(--white); }
 .plan-votes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .plan-vote {
   min-height: 38px; padding: 4px 8px; border: 1px solid var(--line-strong); border-radius: 19px; background: none;
@@ -1866,10 +1864,6 @@ body.money-pad-open { padding-bottom: 240px; }
 }
 .plan-vote:last-child { grid-column: 1 / -1; }
 .plan-vote.on { background: var(--white); border-color: var(--white); color: var(--ink); font-weight: 700; }
-.plan-counts {
-  display: block; width: 100%; margin: 8px 0 0; padding: 4px 0; border: 0; background: none; color: var(--muted);
-  font: inherit; font-size: 0.8rem; text-align: left; line-height: 1.35; cursor: pointer; text-decoration: underline;
-}
 .plan-names { margin: 4px 0 2px; font-size: 0.85rem; line-height: 1.4; overflow-wrap: break-word; }
 .plan-names p { margin: 2px 0; }
 .plan-none { color: var(--muted); }
@@ -1918,3 +1912,23 @@ body.money-pad-open { padding-bottom: 240px; }
    the other under it. */
 .menu-add-choice { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 2px 0 6px; }
 .menu-add-choice .felga-add-words { min-height: 40px; }
+/* Plan: the + under "This week" - pressed, "Training" and "Match" under it;
+   one picked, the + an X and its box in their place. */
+.plan-body > .plan-week-title { margin-top: 2px; }
+.plan-add-part { display: flex; flex-direction: column; align-items: center; margin: -6px 0 8px; }
+.plan-add-part > .menu-plus { width: 48px; height: 48px; }
+.plan-add-area { align-self: stretch; }
+.plan-add-area .plan-add { margin: 0 0 6px; }
+/* A card's title: Match or Training, the day and time under it. */
+.plan-term-title { margin: 0 0 2px; font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700; color: var(--muted); }
+.plan-term.match .plan-term-title { color: var(--white); }
+.plan-term .plan-when { display: block; }
+/* Answers: at the card's foot, in the middle of its right half. */
+.plan-answers-line { display: grid; grid-template-columns: 1fr 1fr; margin: 14px 0 0; }
+.plan-answers {
+  grid-column: 2; justify-self: center; min-height: 32px; padding: 4px 10px; border: 0; background: none;
+  color: var(--muted); font: inherit; font-size: 0.85rem; cursor: pointer; text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.plan-answers.open { color: var(--fg); }
+.plan-names-word { font-weight: 700; }

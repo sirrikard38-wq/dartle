@@ -2,6 +2,25 @@ import 'package:dartle/dartle.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('names go A to Ž the Croatian way: C, Č, Ć, D, Dž, Đ, S, Š, Z, Ž', () {
+    final names = [
+      'Željko',
+      'Šime',
+      'Ćiro',
+      'Đuro',
+      'Zoran',
+      'Dario',
+      'Džemo',
+      'Čedo',
+      'Ivan',
+      'Sanja',
+      'ana',
+      'Cvita'
+    ];
+    expect(names..sort(nameOrder),
+        ['ana', 'Cvita', 'Čedo', 'Ćiro', 'Dario', 'Džemo', 'Đuro', 'Ivan', 'Sanja', 'Šime', 'Zoran', 'Željko']);
+  });
+
   test('points cost 0,50 € each; the list goes from the most points down', () {
     final ledger = FelgaLedger()
       ..add('Riko')
@@ -119,7 +138,8 @@ void main() {
     expect(ledger.leftCents, 0);
     expect(ledger.members.map((m) => m.name), ['Riko', 'Miha', 'Sin'], reason: 'the names stay');
     expect(ledger.history, isEmpty, reason: 'the days are gone');
-    String totals(FelgaPeriod p) => p.totals.map((t) => '${t.name} ${t.felgas} ${t.owedCents} ${t.paidCents}').join(', ');
+    String totals(FelgaPeriod p) =>
+        p.totals.map((t) => '${t.name} ${t.felgas} ${t.owedCents} ${t.paidCents}').join(', ');
     final kept = ledger.periods.single;
     expect('${kept.from} - ${kept.to}', '23.11.2026 - 24.11.2026');
     expect(totals(kept), 'Riko 3 50 100, Miha 0 0 0, Sin 0 0 0', reason: 'felgas, still owed, paid');

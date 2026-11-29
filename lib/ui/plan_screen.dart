@@ -64,8 +64,11 @@ List<PlanEntry> planList() {
   }
 }
 
-void _saveList(List<PlanEntry> list) =>
-    _write(_listKey, jsonEncode([for (final e in list) {'id': e.id, 'name': e.name, 'password': e.password}]));
+void _saveList(List<PlanEntry> list) => _write(
+    _listKey,
+    jsonEncode([
+      for (final e in list) {'id': e.id, 'name': e.name, 'password': e.password}
+    ]));
 
 PlanEntry? get _open {
   String? id;
@@ -193,6 +196,8 @@ void _openPlan(ViewContext ctx, PlanEntry entry) {
   }
   _book = null;
   _bookId = null;
+  _planAdd = _PlanAdd.none;
+  _openTerms.clear();
   ctx.showPage(MenuPage.plan);
 }
 
@@ -254,8 +259,6 @@ Future<void> _join(ViewContext ctx, String password) async {
 }
 
 // -------------------------------------------------------------------- menu
-
-
 
 /// Whether this phone has a training or match in the next 7 days of [entry]
 /// it has not answered yet (its button then glows).
@@ -336,7 +339,8 @@ web.HTMLElement planNewPanel(ViewContext ctx) {
     if (typed.isEmpty) return;
     final mine = planList().where((e) => e.password == typed).firstOrNull;
     if (mine != null) {
-      ctx.toast(mine.name.isEmpty ? tr('Plan already added.') : tr('Plan already added, it is {name}', {'name': mine.name}));
+      ctx.toast(
+          mine.name.isEmpty ? tr('Plan already added.') : tr('Plan already added, it is {name}', {'name': mine.name}));
       return;
     }
     password.blur();
@@ -387,6 +391,14 @@ String _voteWord(PlanVote vote) => switch (vote) {
       PlanVote.ifNeeded => tr('I come if people are missing'),
     };
 
+/// What the + under "This week" has open.
+enum _PlanAdd { none, choose, training, match }
+
+_PlanAdd _planAdd = _PlanAdd.none;
+
+/// The terms whose answers are open (by term key), kept while it is drawn again.
+final Set<String> _openTerms = {};
+
 /// The Plan open: this week's trainings and matches, each with this phone's
 /// answer (Yes / No / Maybe / I come if people are missing) and everyone's;
 /// the trainings of every week; the matches; who came (confirmed after each)
@@ -408,32 +420,155 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
   }
 
   late final void Function() draw;
+
+  // Under "This week": a + - pressed, "Training" and "Match" come out under
+  // it; one of them pressed, the + turns into an X and its box comes in
+  // their place (a day and a time / a date and a time, then Add). The X
+  // takes it away.
+  web.HTMLElement addPart(PlanBook book, DateTime now) {
+    final area = el('div', cls: 'felga-join plan-add-area');
+    late final web.HTMLButtonElement plus;
+    void showX(bool x) {
+      plus.classList.toggle('open', x);
+      plus
+        ..setAttribute('aria-expanded', '${_planAdd != _PlanAdd.none}')
+        ..setAttribute('aria-label', _planAdd == _PlanAdd.none ? tr('Add') : tr('Close'));
+    }
+
+    web.HTMLElement trainingBox() {
+      var day = DateTime.tuesday;
+      final time = el('input', cls: 'plan-input', attrs: {'type': 'time', 'value': '19:00', 'aria-label': tr('Time')})
+          as web.HTMLInputElement;
+      final days = el('div', cls: 'chips plan-days');
+      void drawDays() {
+        days.textContent = '';
+        for (var d = 1; d <= 7; d++) {
+          final value = d;
+          days.append(
+              button(_dayShort(d), cls: 'chip${d == day ? ' selected' : ''}', ariaLabel: _dayName(d), onPressed: (_) {
+            day = value;
+            drawDays();
+          }));
+        }
+      }
+
+      drawDays();
+      return el('div', cls: 'plan-add', children: [
+        days,
+        el('div', cls: 'plan-add-row', children: [
+          time,
+          button(tr('Add training'), cls: 'cta plan-add-btn', onPressed: (_) {
+            if (time.value.isEmpty) return;
+            book.slots.add(PlanSlot(id: PlanBook.newId(), weekday: day, time: time.value));
+            _planAdd = _PlanAdd.none;
+            changed();
+            draw();
+          }),
+        ]),
+      ]);
+    }
+
+    web.HTMLElement matchBox() {
+      final next = nextMatch(book, now);
+      final date = el('input',
+              cls: 'plan-input',
+              attrs: {'type': 'date', 'value': next.date, 'min': planDate(now), 'aria-label': tr('Date')})
+          as web.HTMLInputElement;
+      final matchTime =
+          el('input', cls: 'plan-input', attrs: {'type': 'time', 'value': next.time, 'aria-label': tr('Time')})
+              as web.HTMLInputElement;
+      return el('div', cls: 'plan-add', children: [
+        el('div', cls: 'plan-add-row', children: [date, matchTime]),
+        button(tr('Add match'), cls: 'cta plan-add-btn', onPressed: (_) {
+          if (date.value.isEmpty || matchTime.value.isEmpty) return;
+          book.matches.add(PlanMatch(id: PlanBook.newId(), date: date.value, time: matchTime.value));
+          _planAdd = _PlanAdd.none;
+          changed();
+          draw();
+        }),
+      ]);
+    }
+
+    late final void Function(_PlanAdd what, {bool slide}) show;
+    void pick(_PlanAdd what) {
+      _planAdd = what;
+      showX(true);
+      show(what);
+    }
+
+    web.HTMLElement boxFor(_PlanAdd what) => switch (what) {
+          _PlanAdd.choose => el('div', cls: 'menu-add-choice', children: [
+              button(tr('Training'), cls: 'felga-add-words', onPressed: (_) => pick(_PlanAdd.training)),
+              button(tr('Match'), cls: 'felga-add-words', onPressed: (_) => pick(_PlanAdd.match)),
+            ]),
+          _PlanAdd.training => trainingBox(),
+          _PlanAdd.match => matchBox(),
+          _PlanAdd.none => el('div'),
+        };
+
+    // A new part comes in where the old one was (taken away at once, so the
+    // two never lie over each other); with nothing new, the old one glides away.
+    show = (_PlanAdd what, {bool slide = true}) {
+      final old = area.firstElementChild;
+      if (old != null) {
+        if (slide && what == _PlanAdd.none) {
+          felgaSlideShut(old as web.HTMLElement);
+        } else {
+          old.remove();
+        }
+      }
+      if (what == _PlanAdd.none) return;
+      final box = boxFor(what);
+      area.append(box);
+      if (slide) felgaSlideOpen(box);
+    };
+    plus = button('',
+        cls: 'menu-plus turning-plus plan-plus',
+        focusKey: 'plan-add',
+        ariaLabel: tr('Add'),
+        attrs: {'aria-expanded': 'false'}, onPressed: (_) {
+      _planAdd = _planAdd == _PlanAdd.none ? _PlanAdd.choose : _PlanAdd.none;
+      showX(false);
+      show(_planAdd);
+    })
+      ..append(svg('svg', cls: 'felga-plus', attrs: {
+        'viewBox': '0 0 24 24',
+        'aria-hidden': 'true'
+      }, children: [
+        svg('path', attrs: {'d': 'M12 3 V21 M3 12 H21'}),
+      ]));
+    showX(_planAdd == _PlanAdd.training || _planAdd == _PlanAdd.match);
+    if (_planAdd != _PlanAdd.none) show(_planAdd, slide: false);
+    return el('div', cls: 'plan-add-part', children: [plus, area]);
+  }
+
   draw = () {
     final book = _bookOf(entry);
     final mine = _mine(book, _player);
     final now = DateTime.now();
+    final byName = [...book.members]..sort((a, b) => nameOrder(a.name, b.name));
     body.textContent = '';
 
-    // This week.
+    // This week: its title, under it the + (Training / Match), then each
+    // training and match of the next 7 days.
     final terms = book.terms(now, now.add(const Duration(days: 7)));
     body
-      ..append(felgaArrow())
-      ..append(el('h3', cls: 'felga-title', text: tr('This week')));
+      ..append(el('h3', cls: 'felga-title plan-week-title', text: tr('This week')))
+      ..append(addPart(book, now));
     if (terms.isEmpty) {
       body.append(el('p', cls: 'hint plan-empty', text: tr('No training or match in the next 7 days.')));
     }
     for (final term in terms) {
-      final card = el('div', cls: 'plan-term${term.match ? ' match' : ''}');
-      card.append(el('p', cls: 'plan-when', children: [
-        el('span', cls: 'plan-kind', text: term.match ? tr('Match') : tr('Training')),
-        el('span', text: _when(term.start)),
-      ]));
+      final card = el('div', cls: 'plan-term${term.match ? ' match' : ''}', children: [
+        el('p', cls: 'plan-term-title', text: term.match ? tr('Match') : tr('Training')),
+        el('p', cls: 'plan-when', text: _when(term.start)),
+      ]);
       if (mine != null) {
         final my = book.voteOf(term.key, mine.id);
         card.append(el('div', cls: 'plan-votes', children: [
           for (final vote in PlanVote.values)
-            button(_voteWord(vote), cls: 'plan-vote${my == vote ? ' on' : ''}', attrs: {'aria-pressed': '${my == vote}'},
-                onPressed: (_) {
+            button(_voteWord(vote),
+                cls: 'plan-vote${my == vote ? ' on' : ''}', attrs: {'aria-pressed': '${my == vote}'}, onPressed: (_) {
               book.vote(term.key, mine.id, vote);
               changed();
               draw();
@@ -442,19 +577,61 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
       } else {
         card.append(el('p', cls: 'hint', text: tr('Only members can answer.')));
       }
+      // Answers, at the foot in the middle of the right half: pressed, who
+      // answered what, and who has not answered yet.
+      final open = _openTerms.contains(term.key);
+      final names = el('div', cls: 'plan-names');
+      if (open) {
+        final byVote = {for (final v in PlanVote.values) v: <String>[]};
+        final none = <String>[];
+        for (final m in byName) {
+          final v = book.voteOf(term.key, m.id);
+          if (v == null) {
+            none.add(m.name);
+          } else {
+            byVote[v]!.add(m.name);
+          }
+        }
+        for (final v in PlanVote.values) {
+          if (byVote[v]!.isNotEmpty) {
+            names.append(el('p', children: [
+              el('span', cls: 'plan-names-word', text: '${_voteWord(v)}: '),
+              el('span', text: byVote[v]!.join(', ')),
+            ]));
+          }
+        }
+        if (none.isNotEmpty) {
+          names.append(el('p', cls: 'plan-none', children: [
+            el('span', cls: 'plan-names-word', text: '${tr('No answer')}: '),
+            el('span', text: none.join(', ')),
+          ]));
+        }
+      }
+      card.append(el('div', cls: 'plan-answers-line', children: [
+        button(tr('Answers'), cls: 'plan-answers${open ? ' open' : ''}', attrs: {'aria-expanded': '$open'},
+            onPressed: (_) {
+          if (!_openTerms.remove(term.key)) _openTerms.add(term.key);
+          draw();
+        }),
+      ]));
+      if (open) card.append(names);
       body.append(card);
     }
 
-    // The trainings of every week.
-    body
-      ..append(felgaArrow())
-      ..append(el('h3', cls: 'felga-title', text: tr('Trainings every week')));
-    final slots = [...book.slots]..sort((a, b) => a.weekday != b.weekday ? a.weekday - b.weekday : a.time.compareTo(b.time));
+    // The trainings of every week, each with an X (when there are any).
+    final slots = [...book.slots]
+      ..sort((a, b) => a.weekday != b.weekday ? a.weekday - b.weekday : a.time.compareTo(b.time));
+    if (slots.isNotEmpty) {
+      body
+        ..append(felgaArrow())
+        ..append(el('h3', cls: 'felga-title', text: tr('Trainings')));
+    }
     for (final slot in slots) {
       body.append(el('div', cls: 'plan-line', children: [
         el('span', text: '${_dayName(slot.weekday)} · ${slot.time}'),
         _cross(tr('Delete this training'), () {
-          felgaAsk(tr('Delete the training on {day} at {time}?', {'day': _dayName(slot.weekday), 'time': slot.time}), () {
+          felgaAsk(tr('Delete the training on {day} at {time}?', {'day': _dayName(slot.weekday), 'time': slot.time}),
+              () {
             book.slots.removeWhere((s) => s.id == slot.id);
             changed();
             draw();
@@ -462,42 +639,18 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
         }),
       ]));
     }
-    var day = DateTime.tuesday;
-    final time = el('input', cls: 'plan-input', attrs: {'type': 'time', 'value': '19:00', 'aria-label': tr('Time')})
-        as web.HTMLInputElement;
-    final days = el('div', cls: 'chips plan-days');
-    void drawDays() {
-      days.textContent = '';
-      for (var d = 1; d <= 7; d++) {
-        final value = d;
-        days.append(button(_dayShort(d), cls: 'chip${d == day ? ' selected' : ''}', ariaLabel: _dayName(d), onPressed: (_) {
-          day = value;
-          drawDays();
-        }));
-      }
-    }
 
-    drawDays();
-    body.append(el('div', cls: 'plan-add', children: [
-      days,
-      el('div', cls: 'plan-add-row', children: [
-        time,
-        button(tr('Add training'), cls: 'cta plan-add-btn', onPressed: (_) {
-          if (time.value.isEmpty) return;
-          book.slots.add(PlanSlot(id: PlanBook.newId(), weekday: day, time: time.value));
-          changed();
-          draw();
-        }),
-      ]),
-    ]));
-
-    // The matches to come.
-    body
-      ..append(felgaArrow())
-      ..append(el('h3', cls: 'felga-title', text: tr('Matches')));
+    // The matches to come, each with an X (when there are any).
     final today = planDate(now);
-    final matches = [for (final m in book.matches) if (m.date.compareTo(today) >= 0) m]
-      ..sort((a, b) => '${a.date} ${a.time}'.compareTo('${b.date} ${b.time}'));
+    final matches = [
+      for (final m in book.matches)
+        if (m.date.compareTo(today) >= 0) m
+    ]..sort((a, b) => '${a.date} ${a.time}'.compareTo('${b.date} ${b.time}'));
+    if (matches.isNotEmpty) {
+      body
+        ..append(felgaArrow())
+        ..append(el('h3', cls: 'felga-title', text: tr('Matches')));
+    }
     for (final match in matches) {
       final parts = match.date.split('-');
       final start = DateTime(int.parse(parts[0]), int.parse(parts[1]), int.parse(parts[2]),
@@ -513,20 +666,6 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
         }),
       ]));
     }
-    final next = nextMatch(book, now);
-    final date = el('input', cls: 'plan-input', attrs: {'type': 'date', 'value': next.date, 'min': today, 'aria-label': tr('Date')})
-        as web.HTMLInputElement;
-    final matchTime = el('input', cls: 'plan-input', attrs: {'type': 'time', 'value': next.time, 'aria-label': tr('Time')})
-        as web.HTMLInputElement;
-    body.append(el('div', cls: 'plan-add', children: [
-      el('div', cls: 'plan-add-row', children: [date, matchTime]),
-      button(tr('Add match'), cls: 'cta plan-add-btn', onPressed: (_) {
-        if (date.value.isEmpty || matchTime.value.isEmpty) return;
-        book.matches.add(PlanMatch(id: PlanBook.newId(), date: date.value, time: matchTime.value));
-        changed();
-        draw();
-      }),
-    ]));
 
     // Who came: the terms of the last 3 weeks not confirmed yet, then everyone's count.
     body
@@ -542,13 +681,11 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
           if (book.voteOf(term.key, m.id) == PlanVote.yes) m.id,
       };
       body.append(el('div', cls: 'plan-term plan-confirm', children: [
-        el('p', cls: 'plan-when', children: [
-          el('span', cls: 'plan-kind', text: term.match ? tr('Match') : tr('Training')),
-          el('span', text: _when(term.start)),
-        ]),
+        el('p', cls: 'plan-term-title', text: term.match ? tr('Match') : tr('Training')),
+        el('p', cls: 'plan-when', text: _when(term.start)),
         el('p', cls: 'hint', text: tr('Who came?')),
         el('div', cls: 'plan-checks', children: [
-          for (final m in book.members) _check(m.name, came.contains(m.id), (on) => on ? came.add(m.id) : came.remove(m.id)),
+          for (final m in byName) _check(m.name, came.contains(m.id), (on) => on ? came.add(m.id) : came.remove(m.id)),
         ]),
         button(tr('Confirm'), cls: 'cta plan-add-btn', onPressed: (_) {
           book.confirm(term.key, came);
@@ -562,7 +699,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
         el('span'),
         el('span', cls: 'felga-head', text: tr('Trainings')),
         el('span', cls: 'felga-head', text: tr('Matches')),
-        for (final m in book.members) ...[
+        for (final m in byName) ...[
           el('span', cls: 'felga-cell name', text: m.name),
           el('span', cls: 'felga-cell num', text: () {
             final a = book.attendance(m);
@@ -582,7 +719,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
     body
       ..append(felgaArrow())
       ..append(el('h3', cls: 'felga-title', text: tr('Members')));
-    for (final m in book.members) {
+    for (final m in byName) {
       body.append(el('div', cls: 'plan-line', children: [
         el('span', cls: 'plan-member', text: m.name),
         _cross(tr('Throw {name} out', {'name': m.name}), () {
@@ -604,7 +741,8 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
         draw();
       },
     );
-    body.append(el('div', cls: 'plan-new-member', children: [el('p', cls: 'hint', text: tr('Add a member')), newName.line]));
+    body.append(
+        el('div', cls: 'plan-new-member', children: [el('p', cls: 'hint', text: tr('Add a member')), newName.line]));
     newName.fit();
   };
 
@@ -740,7 +878,10 @@ Future<String?> _changePassword(ViewContext ctx, String id) async {
 /// Leaves [entry]: off this phone; online this phone's name goes out.
 void _leave(ViewContext ctx, PlanEntry entry) {
   final copy = _copyOf(entry);
-  _saveList([for (final e in planList()) if (e.id != entry.id) e]);
+  _saveList([
+    for (final e in planList())
+      if (e.id != entry.id) e
+  ]);
   _write(entry.storageKey, null);
   _write(_syncKey(entry.id), null);
   _book = null;
@@ -766,7 +907,10 @@ void _leave(ViewContext ctx, PlanEntry entry) {
 
 web.HTMLButtonElement _cross(String label, void Function() onPressed) =>
     button('', cls: 'felga-reset-x', ariaLabel: label, onPressed: (_) => onPressed())
-      ..append(svg('svg', attrs: {'viewBox': '0 0 24 24', 'aria-hidden': 'true'}, children: [
+      ..append(svg('svg', attrs: {
+        'viewBox': '0 0 24 24',
+        'aria-hidden': 'true'
+      }, children: [
         svg('path', attrs: {'d': 'M6 6 L18 18 M18 6 L6 18'}),
       ]));
 
