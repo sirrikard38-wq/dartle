@@ -8,6 +8,7 @@ import 'dart_shot.dart';
 import 'dom.dart';
 import 'favorites_ui.dart';
 import 'felga_screen.dart';
+import 'plan_screen.dart';
 import 'footer.dart';
 import 'game_screen.dart';
 import 'install.dart';
@@ -139,6 +140,7 @@ class DartleApp {
           MenuPage.home => buildMenuScreen(_ctx),
           MenuPage.favorites => buildFavoritesScreen(_ctx),
           MenuPage.tutorial => buildTutorialScreen(_ctx),
+          MenuPage.plan => buildPlanScreen(_ctx),
           MenuPage.felga => buildFelgaScreen(_ctx),
         },
     };

@@ -1,0 +1,288 @@
+import 'dart:convert';
+import 'dart:math' as math;
+
+import '../felga/felga_online.dart';
+
+/// An answer to "Will you come?": Yes, No, Maybe, or "I come if people are
+/// missing".
+enum PlanVote {
+  yes('y'),
+  no('n'),
+  maybe('m'),
+  ifNeeded('i');
+
+  const PlanVote(this.code);
+  final String code;
+
+  static PlanVote? fromCode(String? code) => values.where((v) => v.code == code).firstOrNull;
+}
+
+/// One person of a Plan: a name of their own choosing, and the account (the
+/// device's online sign-in) it belongs to once someone has said "that is me".
+class PlanMember {
+  PlanMember({required this.id, required this.name, this.uid});
+
+  /// Never changes (a new name keeps the votes).
+  final String id;
+  String name;
+  String? uid;
+}
+
+/// A training every week: on [weekday] (1 Monday ... 7 Sunday) at [time]
+/// ("19:00"), from [since] (the day it was added: none before it).
+class PlanSlot {
+  PlanSlot({required this.id, required this.weekday, required this.time, String? since})
+      : since = since ?? planDate(DateTime.now());
+
+  final String id;
+  final int weekday;
+  final String time;
+  final String since;
+}
+
+/// A match on [date] ("2026-12-05") at [time].
+class PlanMatch {
+  PlanMatch({required this.id, required this.date, required this.time});
+
+  final String id;
+  final String date;
+  final String time;
+}
+
+/// A mark someone made, and when (the later of two marks wins).
+class PlanMark {
+  PlanMark(this.value, this.at);
+
+  final String value;
+  final int at;
+}
+
+/// One training or match on a day: what is voted on and what is confirmed.
+class PlanTerm {
+  PlanTerm({required this.key, required this.match, required this.start});
+
+  /// `t:slot-id:yyyy-mm-dd` for a training, `m:match-id` for a match.
+  final String key;
+  final bool match;
+  final DateTime start;
+}
+
+/// "2026-12-05".
+String planDate(DateTime day) =>
+    '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
+
+DateTime? _readDate(String date, String time) {
+  final d = date.split('-').map(int.tryParse).toList();
+  final t = time.split(':').map(int.tryParse).toList();
+  if (d.length != 3 || d.contains(null) || t.length != 2 || t.contains(null)) return null;
+  return DateTime(d[0]!, d[1]!, d[2]!, t[0]!, t[1]!);
+}
+
+/// A Plan: its members, the trainings of every week, the matches, everyone's
+/// vote on each training and match, and who came (confirmed after it).
+class PlanBook {
+  PlanBook({
+    this.password,
+    List<PlanMember>? members,
+    List<PlanSlot>? slots,
+    List<PlanMatch>? matches,
+    Map<String, Map<String, PlanMark>>? votes,
+    Map<String, Map<String, PlanMark>>? came,
+  })  : members = members ?? [],
+        slots = slots ?? [],
+        matches = matches ?? [],
+        votes = votes ?? {},
+        came = came ?? {};
+
+  /// The password to join it now (every member's phone learns a new one).
+  String? password;
+  final List<PlanMember> members;
+  final List<PlanSlot> slots;
+  final List<PlanMatch> matches;
+
+  /// By term key, by member id: their vote ([PlanVote.code]).
+  final Map<String, Map<String, PlanMark>> votes;
+
+  /// By term key, by member id: "y" came, "n" did not (confirmed after it).
+  final Map<String, Map<String, PlanMark>> came;
+
+  static String newId() =>
+      '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}${math.Random().nextInt(1 << 30).toRadixString(36)}';
+
+  PlanMember? memberOf(String uid) => members.where((m) => m.uid == uid).firstOrNull;
+  PlanMember? member(String id) => members.where((m) => m.id == id).firstOrNull;
+  List<PlanMember> get unsynced => [for (final m in members) if (m.uid == null) m];
+
+  PlanMember add(String name, {String? uid}) {
+    final member = PlanMember(id: newId(), name: name.trim(), uid: uid);
+    members.add(member);
+    return member;
+  }
+
+  /// The trainings and matches from [from] to [to], the soonest first.
+  List<PlanTerm> terms(DateTime from, DateTime to) {
+    final out = <PlanTerm>[];
+    for (var day = DateTime(from.year, from.month, from.day); !day.isAfter(to); day = day.add(const Duration(days: 1))) {
+      for (final slot in slots) {
+        if (slot.weekday != day.weekday || planDate(day).compareTo(slot.since) < 0) continue;
+        final start = _readDate(planDate(day), slot.time);
+        if (start != null && !start.isBefore(from) && !start.isAfter(to)) {
+          out.add(PlanTerm(key: 't:${slot.id}:${planDate(day)}', match: false, start: start));
+        }
+      }
+    }
+    for (final m in matches) {
+      final start = _readDate(m.date, m.time);
+      if (start != null && !start.isBefore(from) && !start.isAfter(to)) {
+        out.add(PlanTerm(key: 'm:${m.id}', match: true, start: start));
+      }
+    }
+    return out..sort((a, b) => a.start.compareTo(b.start));
+  }
+
+  PlanVote? voteOf(String term, String memberId) => PlanVote.fromCode(votes[term]?[memberId]?.value);
+
+  void vote(String term, String memberId, PlanVote vote) =>
+      (votes[term] ??= {})[memberId] = PlanMark(vote.code, DateTime.now().millisecondsSinceEpoch);
+
+  /// Confirmed who came to [term] ([who]: member ids that came).
+  bool confirmed(String term) => came[term]?.isNotEmpty ?? false;
+
+  void confirm(String term, Set<String> who) {
+    final at = DateTime.now().millisecondsSinceEpoch;
+    came[term] = {for (final m in members) m.id: PlanMark(who.contains(m.id) ? 'y' : 'n', at)};
+  }
+
+  bool cameTo(String term, String memberId) => came[term]?[memberId]?.value == 'y';
+
+  /// [member]'s confirmed terms: how many trainings and matches they came to,
+  /// of how many were confirmed while they were a member.
+  ({int trainings, int trainingsOf, int matches, int matchesOf}) attendance(PlanMember member) {
+    var t = 0, tOf = 0, m = 0, mOf = 0;
+    for (final MapEntry(key: term, value: marks) in came.entries) {
+      final mark = marks[member.id];
+      if (mark == null) continue;
+      final isMatch = term.startsWith('m:');
+      if (isMatch) {
+        mOf++;
+        if (mark.value == 'y') m++;
+      } else {
+        tOf++;
+        if (mark.value == 'y') t++;
+      }
+    }
+    return (trainings: t, trainingsOf: tOf, matches: m, matchesOf: mOf);
+  }
+
+  String toJson() => jsonEncode({
+        'kind': 'plan',
+        if (password != null) 'pass': password,
+        'members': [
+          for (final m in members) {'id': m.id, 'name': m.name, if (m.uid != null) 'uid': m.uid},
+        ],
+        'slots': [
+          for (final s in slots) {'id': s.id, 'day': s.weekday, 'time': s.time, 'since': s.since},
+        ],
+        'matches': [
+          for (final m in matches) {'id': m.id, 'date': m.date, 'time': m.time},
+        ],
+        'votes': _marksJson(votes),
+        'came': _marksJson(came),
+      });
+
+  static Map<String, Object?> _marksJson(Map<String, Map<String, PlanMark>> marks) => {
+        for (final MapEntry(key: term, value: byMember) in marks.entries)
+          term: {for (final MapEntry(key: id, value: mark) in byMember.entries) id: [mark.value, mark.at]},
+      };
+
+  static Map<String, Map<String, PlanMark>> _readMarks(Object? json) {
+    final out = <String, Map<String, PlanMark>>{};
+    if (json is! Map) return out;
+    json.forEach((term, byMember) {
+      if (byMember is! Map) return;
+      out['$term'] = {
+        for (final MapEntry(key: id, value: mark) in byMember.entries)
+          if (mark is List && mark.length == 2) '$id': PlanMark('${mark[0]}', (mark[1] as num).toInt()),
+      };
+    });
+    return out;
+  }
+
+  static PlanBook fromJson(String? text) {
+    if (text == null) return PlanBook();
+    try {
+      final data = jsonDecode(text) as Map<String, Object?>;
+      return PlanBook(
+        password: data['pass'] as String?,
+        members: [
+          for (final m in (data['members'] as List<Object?>? ?? const []).cast<Map<String, Object?>>())
+            PlanMember(id: m['id'] as String, name: m['name'] as String? ?? '', uid: m['uid'] as String?),
+        ],
+        slots: [
+          for (final s in (data['slots'] as List<Object?>? ?? const []).cast<Map<String, Object?>>())
+            PlanSlot(
+                id: s['id'] as String,
+                weekday: (s['day'] as num).toInt(),
+                time: s['time'] as String,
+                since: s['since'] as String? ?? '2000-01-01'),
+        ],
+        matches: [
+          for (final m in (data['matches'] as List<Object?>? ?? const []).cast<Map<String, Object?>>())
+            PlanMatch(id: m['id'] as String, date: m['date'] as String, time: m['time'] as String),
+        ],
+        votes: _readMarks(data['votes']),
+        came: _readMarks(data['came']),
+      );
+    } on Object {
+      return PlanBook();
+    }
+  }
+
+  /// Two phones changed the same Plan: [theirs] is what is online, [mine]
+  /// what this phone made of [base]. What [mine] added, took out or changed
+  /// (members, trainings, matches) is put on [theirs]; of two votes or
+  /// confirmations of the same person the later one is kept.
+  static PlanBook merged(PlanBook base, PlanBook mine, PlanBook theirs) {
+    final out = fromJson(theirs.toJson());
+    void items<T>(List<T> Function(PlanBook b) of, String Function(T x) id, bool Function(T a, T b) same) {
+      final b = {for (final x in of(base)) id(x): x};
+      final m = {for (final x in of(mine)) id(x): x};
+      final o = of(out);
+      o.removeWhere((x) => b.containsKey(id(x)) && !m.containsKey(id(x))); // taken out here
+      for (final x in of(mine)) {
+        final i = o.indexWhere((y) => id(y) == id(x));
+        if (!b.containsKey(id(x))) {
+          if (i < 0) o.add(x); // added here
+        } else if (!same(b[id(x)] as T, x) && i >= 0) {
+          o[i] = x; // changed here
+        }
+      }
+    }
+
+    items<PlanMember>((b) => b.members, (x) => x.id, (a, b) => a.name == b.name && a.uid == b.uid);
+    items<PlanSlot>((b) => b.slots, (x) => x.id, (a, b) => a.weekday == b.weekday && a.time == b.time);
+    items<PlanMatch>((b) => b.matches, (x) => x.id, (a, b) => a.date == b.date && a.time == b.time);
+    void marks(Map<String, Map<String, PlanMark>> Function(PlanBook b) of) {
+      for (final MapEntry(key: term, value: byMember) in of(mine).entries) {
+        final there = of(out)[term] ??= {};
+        byMember.forEach((id, mark) {
+          final now = there[id];
+          if (now == null || mark.at > now.at) there[id] = mark;
+        });
+      }
+    }
+
+    marks((b) => b.votes);
+    marks((b) => b.came);
+    if (mine.password != base.password) out.password = mine.password;
+    return out;
+  }
+}
+
+/// A Plan, shared online the way a Felgalizacija is (its own password keys).
+const SharedKind planKind = SharedKind(salt: 'dartle-plan', merge: _mergePlan, passwordOf: _planPassword);
+
+String _mergePlan(String base, String mine, String theirs) =>
+    PlanBook.merged(PlanBook.fromJson(base), PlanBook.fromJson(mine), PlanBook.fromJson(theirs)).toJson();
+
+String? _planPassword(String book) => PlanBook.fromJson(book).password;

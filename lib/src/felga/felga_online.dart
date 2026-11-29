@@ -15,7 +15,29 @@ import 'felga_ledger.dart';
 ///
 /// (A Felgalizacija that went online before addresses lies at the place of
 /// its password itself; the first phone with this version moves it.)
-String felgaKey(String password) => sha256Hex(utf8.encode('dartle-felga:$password'));
+String felgaKey(String password) => felgaKind.key(password);
+
+/// What kind of book is shared through the same online place (a
+/// Felgalizacija, a Plan): where its password's note lies ([key]: SHA-256 of
+/// the password with the kind's [salt]), how two copies of it are put
+/// together ([merge]) and the password it holds ([passwordOf]).
+class SharedKind {
+  const SharedKind({required this.salt, required this.merge, required this.passwordOf});
+
+  final String salt;
+  final String Function(String base, String mine, String theirs) merge;
+  final String? Function(String book) passwordOf;
+
+  String key(String password) => sha256Hex(utf8.encode('$salt:$password'));
+}
+
+/// A Felgalizacija.
+const SharedKind felgaKind = SharedKind(salt: 'dartle-felga', merge: _mergeFelga, passwordOf: _felgaPassword);
+
+String _mergeFelga(String base, String mine, String theirs) =>
+    FelgaLedger.merged(FelgaLedger.fromJson(base), FelgaLedger.fromJson(mine), FelgaLedger.fromJson(theirs)).toJson();
+
+String? _felgaPassword(String book) => FelgaLedger.fromJson(book).password;
 
 /// A new address: 64 random hex digits.
 String newFelgaAddress([math.Random? random]) {
@@ -101,7 +123,7 @@ class FelgaCopy {
   FelgaCopy sentAs(int rev) => FelgaCopy(name: name, book: book, rev: rev, baseName: name, baseBook: book, at: at);
 
   /// [theirs] taken in: what changed here since the last match put on top of it.
-  FelgaCopy on(RemoteFelga theirs) {
+  FelgaCopy on(RemoteFelga theirs, {SharedKind kind = felgaKind}) {
     final base = baseBook;
     final String book;
     if (rev == 0 || base == null) {
@@ -109,8 +131,7 @@ class FelgaCopy {
     } else if (this.book == base) {
       book = theirs.book;
     } else {
-      book = FelgaLedger.merged(FelgaLedger.fromJson(base), FelgaLedger.fromJson(this.book), FelgaLedger.fromJson(theirs.book))
-          .toJson();
+      book = kind.merge(base, this.book, theirs.book);
     }
     return FelgaCopy(
       name: name != baseName && rev != 0 ? name : theirs.name,
@@ -153,7 +174,7 @@ bool felgaTakenOut(String before, String now, String me) =>
 /// comes in, what is new here goes up (put on top of the newest one, never
 /// over it). A new one goes online as it is. Throws when the online place
 /// cannot be reached; the answer is what this phone should keep.
-Future<FelgaCopy> syncFelga(FelgaRemote remote, String key, FelgaCopy mine) async {
+Future<FelgaCopy> syncFelga(FelgaRemote remote, String key, FelgaCopy mine, {SharedKind kind = felgaKind}) async {
   var copy = mine;
   for (var attempt = 0; attempt < 3; attempt++) {
     final theirs = await remote.fetch(key);
@@ -162,7 +183,7 @@ Future<FelgaCopy> syncFelga(FelgaRemote remote, String key, FelgaCopy mine) asyn
       return copy; // refused with nothing there: not set up online
     }
     if (theirs.isNote) return copy; // not a Felgalizacija: never written over
-    if (theirs.rev != copy.rev) copy = copy.on(theirs);
+    if (theirs.rev != copy.rev) copy = copy.on(theirs, kind: kind);
     if (!copy.changed) return copy;
     final next = theirs.rev + 1;
     if (await remote.push(key, RemoteFelga(copy.name, copy.book, next))) return copy.sentAs(next);
@@ -174,15 +195,16 @@ Future<FelgaCopy> syncFelga(FelgaRemote remote, String key, FelgaCopy mine) asyn
 /// Where [password] leads: the Felgalizacija and its address; null when it
 /// leads nowhere (none has it, or it was changed). One from before addresses
 /// is at the place of the password itself.
-Future<({String at, RemoteFelga felga})?> findFelga(FelgaRemote remote, String password) async {
-  final key = felgaKey(password);
+Future<({String at, RemoteFelga felga})?> findFelga(FelgaRemote remote, String password,
+    {SharedKind kind = felgaKind}) async {
+  final key = kind.key(password);
   final there = await remote.fetch(key);
   if (there == null || there.closed) return null;
   final at = there.pointsTo;
   final felga = at == null ? there : await remote.fetch(at);
   if (felga == null || felga.isNote) return null;
   // Its password now is another: this one leads nowhere.
-  final now = FelgaLedger.fromJson(felga.book).password;
+  final now = kind.passwordOf(felga.book);
   if (now != null && now != password) return null;
   return (at: at ?? key, felga: felga);
 }
@@ -191,16 +213,19 @@ Future<({String at, RemoteFelga felga})?> findFelga(FelgaRemote remote, String p
 /// at the place of [password] that leads to it; one from before addresses
 /// moved there the same way (what is at the old place taken in first). One
 /// already at an address is just brought together with what is there.
-Future<FelgaCopy> putOnline(FelgaRemote remote, String password, FelgaCopy mine, {String? address}) async {
+Future<FelgaCopy> putOnline(FelgaRemote remote, String password, FelgaCopy mine,
+    {String? address, SharedKind kind = felgaKind}) async {
   final at = mine.at;
-  if (at != null) return syncFelga(remote, at, mine);
-  final key = felgaKey(password);
+  if (at != null) return syncFelga(remote, at, mine, kind: kind);
+  final key = kind.key(password);
   var copy = mine;
   if (copy.rev != 0) {
     // At the place of its password: moved on by another phone, or here to move.
     final there = await remote.fetch(key);
-    if (there != null && there.pointsTo != null) return syncFelga(remote, there.pointsTo!, copy.movedTo(there.pointsTo!, rev: -1));
-    copy = await syncFelga(remote, key, copy);
+    if (there != null && there.pointsTo != null) {
+      return syncFelga(remote, there.pointsTo!, copy.movedTo(there.pointsTo!, rev: -1), kind: kind);
+    }
+    copy = await syncFelga(remote, key, copy, kind: kind);
   }
   final to = address ?? newFelgaAddress();
   if (!await remote.push(to, RemoteFelga(copy.name, copy.book, 1))) return mine;
@@ -213,9 +238,10 @@ Future<FelgaCopy> putOnline(FelgaRemote remote, String password, FelgaCopy mine,
 /// [password] of the Felgalizacija at [at] becomes [next]: a note for [next]
 /// that leads there, and the note of [password] closed. False (nothing
 /// changed) when it cannot be done.
-Future<bool> movePassword(FelgaRemote remote, String at, String name, String password, String next) async {
-  if (!await remote.push(felgaKey(next), RemoteFelga.note(name, at, 1))) return false;
-  final key = felgaKey(password);
+Future<bool> movePassword(FelgaRemote remote, String at, String name, String password, String next,
+    {SharedKind kind = felgaKind}) async {
+  if (!await remote.push(kind.key(next), RemoteFelga.note(name, at, 1))) return false;
+  final key = kind.key(password);
   for (var attempt = 0; attempt < 3; attempt++) {
     final old = await remote.fetch(key);
     if (old == null || old.pointsTo != at) return true; // nothing of it to close

@@ -3,10 +3,12 @@ import 'package:web/web.dart' as web;
 import '../dartle.dart';
 import 'dom.dart';
 import 'felga_screen.dart';
+import 'plan_screen.dart';
 import 'view_context.dart';
 
 /// Main menu: Start (straight into Checkout calculator, the one game left, on
-/// Practice), Favorites, each Felgalizacija and a + for another.
+/// Practice), Favorites, each Plan and a + for another, each Felgalizacija
+/// and a + for another.
 web.HTMLElement buildMenuScreen(ViewContext ctx) {
   final game = ctx.game;
 
@@ -30,6 +32,8 @@ web.HTMLElement buildMenuScreen(ViewContext ctx) {
       el('div', cls: 'menu-list', children: [
         start,
         favorites,
+        // When the team trains and plays, who comes and who came.
+        ...buildPlanButtons(ctx),
         // The clubs' own pages: names, points and money.
         ...buildFelgaButtons(ctx),
       ]),

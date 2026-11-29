@@ -2222,3 +2222,36 @@ web.HTMLElement _arrow() => el('div', cls: 'felga-arrow', attrs: {'aria-hidden':
       ]),
       el('span', cls: 'arrow-shaft'),
     ]);
+
+// ------------------------------------------------- shared with the Plan page
+
+/// The pieces of this page the Plan page is made of too, so both look and
+/// move alike.
+web.HTMLElement felgaArrow() => _arrow();
+
+web.HTMLButtonElement felgaTurningPlus({
+  required String cls,
+  required String focusKey,
+  required bool open,
+  required String openLabel,
+  required String closedLabel,
+  required void Function(bool open) onToggle,
+}) =>
+    _turningPlus(
+        cls: cls, focusKey: focusKey, open: open, openLabel: openLabel, closedLabel: closedLabel, onToggle: onToggle);
+
+({web.HTMLElement line, web.HTMLInputElement input, void Function() fit}) felgaNameLine({
+  required String label,
+  required void Function(String name) onConfirm,
+  double Function()? room,
+  String value = '',
+}) =>
+    _nameLine(label: label, onConfirm: onConfirm, room: room, value: value);
+
+void felgaSlideOpen(web.HTMLElement box) => _slideOpen(box);
+void felgaSlideShut(web.HTMLElement box) => _slideShut(box);
+void felgaAsk(String question, void Function() yes) => _ask(question, yes);
+void felgaChoose(String question, List<(String, void Function())> answers, {bool secondLast = false, bool stacked = false}) =>
+    _choose(question, answers, secondLast: secondLast, stacked: stacked);
+void felgaCopyText(String text) => _copy(text);
+String felgaNewPassword() => _newPassword();

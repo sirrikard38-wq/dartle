@@ -1,0 +1,80 @@
+import 'package:dartle/dartle.dart';
+import 'package:test/test.dart';
+
+void main() {
+  PlanBook plan() {
+    final p = PlanBook(password: 'P1');
+    p.add('Riko', uid: 'a');
+    p.add('Tin');
+    p.slots
+      ..add(PlanSlot(id: 'tue', weekday: DateTime.tuesday, time: '19:00', since: '2026-11-01'))
+      ..add(PlanSlot(id: 'thu', weekday: DateTime.thursday, time: '19:30', since: '2026-11-01'));
+    p.matches.add(PlanMatch(id: 'm1', date: '2026-12-05', time: '18:00'));
+    return p;
+  }
+
+  test('the terms of a week: every training of the schedule and the match, soonest first', () {
+    // Monday 30.11.2026 to Sunday 6.12.2026.
+    final terms = plan().terms(DateTime(2026, 11, 30), DateTime(2026, 12, 6, 23, 59));
+    expect(terms.map((t) => t.key), ['t:tue:2026-12-01', 't:thu:2026-12-03', 'm:m1']);
+    expect(terms.last.match, isTrue);
+    expect(terms.first.start, DateTime(2026, 12, 1, 19));
+    // From Wednesday on: Tuesday's training is gone.
+    expect(plan().terms(DateTime(2026, 12, 2), DateTime(2026, 12, 8, 23, 59)).map((t) => t.key),
+        ['t:thu:2026-12-03', 'm:m1', 't:tue:2026-12-08']);
+  });
+
+  test('a training added this week has no days before it', () {
+    final p = PlanBook()..slots.add(PlanSlot(id: 'mon', weekday: DateTime.monday, time: '19:00', since: '2026-11-29'));
+    expect(p.terms(DateTime(2026, 11, 1), DateTime(2026, 12, 7, 23, 59)).map((t) => t.key), ['t:mon:2026-11-30', 't:mon:2026-12-07']);
+  });
+
+  test('votes and who came are saved and read back', () {
+    final p = plan();
+    final riko = p.members.first, tin = p.members.last;
+    p.vote('t:tue:2026-12-01', riko.id, PlanVote.yes);
+    p.vote('t:tue:2026-12-01', tin.id, PlanVote.ifNeeded);
+    p.confirm('t:tue:2026-12-01', {riko.id});
+    p.confirm('m:m1', {riko.id, tin.id});
+    final back = PlanBook.fromJson(p.toJson());
+    expect(back.voteOf('t:tue:2026-12-01', riko.id), PlanVote.yes);
+    expect(back.voteOf('t:tue:2026-12-01', tin.id), PlanVote.ifNeeded);
+    expect(back.voteOf('t:thu:2026-12-03', tin.id), isNull);
+    expect(back.attendance(back.member(riko.id)!), (trainings: 1, trainingsOf: 1, matches: 1, matchesOf: 1));
+    expect(back.attendance(back.member(tin.id)!), (trainings: 0, trainingsOf: 1, matches: 1, matchesOf: 1));
+    expect(back.password, 'P1');
+    expect(back.slots.map((s) => '${s.weekday} ${s.time}'), ['2 19:00', '4 19:30']);
+  });
+
+  test('two phones at once: every vote kept (the later of the same person), additions and removals', () async {
+    final base = plan();
+    final riko = base.members.first.id, tin = base.members.last.id;
+    final a = PlanBook.fromJson(base.toJson())..vote('m:m1', riko, PlanVote.yes);
+    a.slots.removeWhere((s) => s.id == 'thu');
+    await Future<void>.delayed(const Duration(milliseconds: 2));
+    final b = PlanBook.fromJson(base.toJson())..vote('m:m1', tin, PlanVote.maybe);
+    b.add('Mihovil');
+    final online = PlanBook.merged(base, b, base); // b first online
+    final out = PlanBook.merged(base, a, online);
+    expect(out.voteOf('m:m1', riko), PlanVote.yes);
+    expect(out.voteOf('m:m1', tin), PlanVote.maybe);
+    expect(out.slots.map((s) => s.id), ['tue']);
+    expect(out.members.map((m) => m.name), ['Riko', 'Tin', 'Mihovil']);
+    // The same person on two phones: the later vote wins.
+    final late = PlanBook.fromJson(out.toJson());
+    await Future<void>.delayed(const Duration(milliseconds: 2));
+    late.vote('m:m1', riko, PlanVote.no);
+    expect(PlanBook.merged(out, late, out).voteOf('m:m1', riko), PlanVote.no);
+  });
+
+  test('shared online with its own password keys, apart from Felgalizacija', () async {
+    final online = StorageFelgaRemote(InMemoryStorageService(), uid: 'x');
+    final copy = FelgaCopy(name: 'Ekipa', book: plan().toJson());
+    final sent = await putOnline(online, 'P1', copy, address: 'C' * 64, kind: planKind);
+    expect(sent.at, 'C' * 64);
+    expect((await findFelga(online, 'P1', kind: planKind))!.at, 'C' * 64);
+    // The same password does not find it as a Felgalizacija.
+    expect(await findFelga(online, 'P1'), isNull);
+    expect(planKind.key('P1'), isNot(felgaKey('P1')));
+  });
+}
