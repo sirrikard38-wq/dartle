@@ -1951,3 +1951,31 @@ body.money-pad-open { padding-bottom: 240px; }
   margin-right: auto; color: var(--muted); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700;
 }
 .plan-history.match .plan-history-kind { color: var(--white); }
+/* A card's head in the middle: Match / Training, the day and time, the
+   address (pressed: the boxes to change them glide open under it). */
+.plan-term-head {
+  display: block; width: 100%; margin: 0 0 8px; padding: 0; border: 0; background: none; color: inherit;
+  font: inherit; text-align: center; cursor: pointer;
+}
+.plan-term-head > span { display: block; overflow-wrap: break-word; }
+.plan-term-head .plan-when { margin: 0; }
+.plan-place-line { margin: 2px 0 0; color: var(--muted); font-size: 0.85rem; line-height: 1.3; }
+.plan-place-line.empty { text-decoration: underline; text-underline-offset: 3px; font-size: 0.8rem; }
+.plan-term > .plan-term-title, .plan-term > .plan-when { text-align: center; }
+.plan-edit { margin: 0 0 10px; }
+.plan-edit-hint { margin: 0; text-align: center; font-size: 0.8rem; }
+.plan-place { width: min(100%, 280px); box-sizing: border-box; }
+.plan-place::placeholder { color: var(--muted); }
+/* The trainings of every week: the address under the day and time. */
+.plan-slot { display: flex; flex-direction: column; min-width: 0; }
+.plan-slot-place { color: var(--muted); font-size: 0.85rem; overflow-wrap: break-word; }
+/* Members: a name is pressed (to type it anew) and the X shows only while
+   the + under them is open - then every name is underlined. */
+.plan-name { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: default; overflow-wrap: break-word; }
+.plan-stats.editing .plan-name { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.plan-stats:not(.editing) > .felga-reset-x { visibility: hidden; }
+.plan-rename {
+  width: 100%; min-width: 0; box-sizing: border-box; padding: 2px 6px; border: 1px solid var(--line-strong); border-radius: 8px;
+  background: #111; color: var(--fg); font: inherit; font-weight: 700; outline: none;
+}
+.plan-rename:focus { border-color: var(--fg); }

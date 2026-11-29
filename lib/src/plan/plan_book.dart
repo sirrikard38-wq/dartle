@@ -29,24 +29,27 @@ class PlanMember {
 }
 
 /// A training every week: on [weekday] (1 Monday ... 7 Sunday) at [time]
-/// ("19:00"), from [since] (the day it was added: none before it).
+/// ("19:00") at [place] (an address, or none), from [since] (the day it was
+/// added: none before it).
 class PlanSlot {
-  PlanSlot({required this.id, required this.weekday, required this.time, String? since})
+  PlanSlot({required this.id, required this.weekday, required this.time, this.place = '', String? since})
       : since = since ?? planDate(DateTime.now());
 
   final String id;
-  final int weekday;
-  final String time;
+  int weekday;
+  String time;
+  String place;
   final String since;
 }
 
-/// A match on [date] ("2026-12-05") at [time].
+/// A match on [date] ("2026-12-05") at [time] at [place] (an address, or none).
 class PlanMatch {
-  PlanMatch({required this.id, required this.date, required this.time});
+  PlanMatch({required this.id, required this.date, required this.time, this.place = ''});
 
   final String id;
-  final String date;
-  final String time;
+  String date;
+  String time;
+  String place;
 }
 
 /// A mark someone made, and when (the later of two marks wins).
@@ -159,6 +162,16 @@ class PlanBook {
     came[term] = {for (final m in members) m.id: PlanMark(who.contains(m.id) ? 'y' : 'n', at)};
   }
 
+  /// The weekly training [term] is one of, or null.
+  PlanSlot? slotOf(PlanTerm term) =>
+      term.match ? null : slots.where((s) => term.key.startsWith('t:${s.id}:')).firstOrNull;
+
+  /// The match [term] is, or null.
+  PlanMatch? matchOf(PlanTerm term) => term.match ? matches.where((m) => term.key == 'm:${m.id}').firstOrNull : null;
+
+  /// Where [term] is: its match's or its training's address ('' when none).
+  String placeOf(PlanTerm term) => matchOf(term)?.place ?? slotOf(term)?.place ?? '';
+
   /// The one training or match [key] stands for (a training no longer held
   /// keeps its day, at its old time if known); null when nothing tells.
   PlanTerm? termOf(String key) {
@@ -221,10 +234,11 @@ class PlanBook {
           for (final m in members) {'id': m.id, 'name': m.name, if (m.uid != null) 'uid': m.uid},
         ],
         'slots': [
-          for (final s in slots) {'id': s.id, 'day': s.weekday, 'time': s.time, 'since': s.since},
+          for (final s in slots)
+            {'id': s.id, 'day': s.weekday, 'time': s.time, if (s.place.isNotEmpty) 'place': s.place, 'since': s.since},
         ],
         'matches': [
-          for (final m in matches) {'id': m.id, 'date': m.date, 'time': m.time},
+          for (final m in matches) {'id': m.id, 'date': m.date, 'time': m.time, if (m.place.isNotEmpty) 'place': m.place},
         ],
         'votes': _marksJson(votes),
         'came': _marksJson(came),
@@ -265,11 +279,16 @@ class PlanBook {
                 id: s['id'] as String,
                 weekday: (s['day'] as num).toInt(),
                 time: s['time'] as String,
+                place: s['place'] as String? ?? '',
                 since: s['since'] as String? ?? '2000-01-01'),
         ],
         matches: [
           for (final m in (data['matches'] as List<Object?>? ?? const []).cast<Map<String, Object?>>())
-            PlanMatch(id: m['id'] as String, date: m['date'] as String, time: m['time'] as String),
+            PlanMatch(
+                id: m['id'] as String,
+                date: m['date'] as String,
+                time: m['time'] as String,
+                place: m['place'] as String? ?? ''),
         ],
         votes: _readMarks(data['votes']),
         came: _readMarks(data['came']),
@@ -303,8 +322,8 @@ class PlanBook {
     }
 
     items<PlanMember>((b) => b.members, (x) => x.id, (a, b) => a.name == b.name && a.uid == b.uid);
-    items<PlanSlot>((b) => b.slots, (x) => x.id, (a, b) => a.weekday == b.weekday && a.time == b.time);
-    items<PlanMatch>((b) => b.matches, (x) => x.id, (a, b) => a.date == b.date && a.time == b.time);
+    items<PlanSlot>((b) => b.slots, (x) => x.id, (a, b) => a.weekday == b.weekday && a.time == b.time && a.place == b.place);
+    items<PlanMatch>((b) => b.matches, (x) => x.id, (a, b) => a.date == b.date && a.time == b.time && a.place == b.place);
     void marks(Map<String, Map<String, PlanMark>> Function(PlanBook b) of) {
       for (final MapEntry(key: term, value: byMember) in of(mine).entries) {
         final there = of(out)[term] ??= {};

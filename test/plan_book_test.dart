@@ -102,6 +102,27 @@ void main() {
     expect(merged.attendance(riko).trainingsOf, 0);
   });
 
+  test('a training and a match keep their address; one changed on a phone is changed on every one', () {
+    final p = plan();
+    p.slots.first.place = 'Dvorana Gripe, Split';
+    p.matches.first.place = 'Caffe Bar Strijela';
+    final back = PlanBook.fromJson(p.toJson());
+    final tue = back.terms(DateTime(2026, 12, 1), DateTime(2026, 12, 1, 23, 59)).single;
+    final match = back.terms(DateTime(2026, 12, 5), DateTime(2026, 12, 5, 23, 59)).single;
+    expect(back.placeOf(tue), 'Dvorana Gripe, Split');
+    expect(back.placeOf(match), 'Caffe Bar Strijela');
+    expect(back.slotOf(tue)?.id, 'tue');
+    expect(back.matchOf(match)?.id, 'm1');
+    // Changed here (the match a day later, somewhere else): the change goes online.
+    final mine = PlanBook.fromJson(p.toJson());
+    mine.matches.first
+      ..date = '2026-12-06'
+      ..place = 'Pub Meta';
+    final merged = PlanBook.merged(PlanBook.fromJson(p.toJson()), mine, PlanBook.fromJson(p.toJson()));
+    expect(merged.matches.first.date, '2026-12-06');
+    expect(merged.matches.first.place, 'Pub Meta');
+  });
+
   test('a new match starts on Friday at 19:00, then a week after the last one', () {
     // Sunday 29.11.2026, no match yet: Friday 4.12. at 19:00.
     expect(nextMatch(PlanBook(), DateTime(2026, 11, 29, 10)), (date: '2026-12-04', time: '19:00'));
