@@ -385,6 +385,9 @@ String _two(int n) => n.toString().padLeft(2, '0');
 String _when(DateTime start) => '${_dayName(start.weekday)} ${_two(start.day)}.${_two(start.month)}. · '
     '${_two(start.hour)}:${_two(start.minute)}';
 
+/// "Tuesday 24.11.".
+String _day(DateTime start) => '${_dayName(start.weekday)} ${_two(start.day)}.${_two(start.month)}.';
+
 String _voteWord(PlanVote vote) => switch (vote) {
       PlanVote.yes => tr('Yes'),
       PlanVote.no => tr('No'),
@@ -618,7 +621,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
           ]));
         }
       }
-      card.append(el('div', cls: 'plan-answers-line', children: [
+      card.append(el('div', cls: 'plan-corner', children: [
         button(tr('Answers'), cls: 'plan-answers${open ? ' open' : ''}', attrs: {'aria-expanded': '$open'},
             onPressed: (_) {
           if (!_openTerms.remove(term.key)) _openTerms.add(term.key);
@@ -657,7 +660,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
       ..append(el('h3', cls: 'felga-title', text: tr('Attendance')));
     final past = [
       for (final t in book.terms(now.subtract(const Duration(days: 21)), now))
-        if (!book.confirmed(t.key)) t,
+        if (!book.confirmed(t.key) && !book.removed.contains(t.key)) t,
     ].reversed;
     for (final term in past) {
       final came = {
@@ -671,11 +674,13 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
         el('div', cls: 'plan-checks', children: [
           for (final m in byName) _check(m.name, came.contains(m.id), (on) => on ? came.add(m.id) : came.remove(m.id)),
         ]),
-        button(tr('Confirm'), cls: 'cta plan-add-btn', onPressed: (_) {
-          book.confirm(term.key, came);
-          changed();
-          draw();
-        }),
+        el('div', cls: 'plan-corner', children: [
+          button(tr('Confirm'), cls: 'cta plan-add-btn', onPressed: (_) {
+            book.confirm(term.key, came);
+            changed();
+            draw();
+          }),
+        ]),
       ]));
     }
     // Everyone, A to Ž, with how often they came and an X (to throw them
@@ -745,26 +750,26 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
     ]));
     if (_addingMember) memberLine();
 
-    // The matches to come, each with an X (when there are any).
-    final today = planDate(now);
-    final matches = [
-      for (final m in book.matches)
-        if (m.date.compareTo(today) >= 0) m
-    ]..sort((a, b) => '${a.date} ${a.time}'.compareTo('${b.date} ${b.time}'));
-    if (matches.isNotEmpty) {
+    // History: each training and match that was, the latest first - its
+    // day, Training or Match, and an X (to take it out of the history and
+    // the counts).
+    final history = book.history(now);
+    if (history.isNotEmpty) {
       body
         ..append(felgaArrow())
-        ..append(el('h3', cls: 'felga-title', text: tr('Matches')));
+        ..append(el('h3', cls: 'felga-title', text: tr('History')));
     }
-    for (final match in matches) {
-      final parts = match.date.split('-');
-      final start = DateTime(int.parse(parts[0]), int.parse(parts[1]), int.parse(parts[2]),
-          int.parse(match.time.split(':')[0]), int.parse(match.time.split(':')[1]));
-      body.append(el('div', cls: 'plan-line', children: [
-        el('span', text: _when(start)),
-        _cross(tr('Delete this match'), () {
-          felgaAsk(tr('Delete the match of {when}?', {'when': _when(start)}), () {
-            book.matches.removeWhere((m) => m.id == match.id);
+    for (final term in history) {
+      final day = _day(term.start);
+      body.append(el('div', cls: 'plan-line plan-history${term.match ? ' match' : ''}', children: [
+        el('span', cls: 'plan-history-day', text: day),
+        el('span', cls: 'plan-history-kind', text: term.match ? tr('Match') : tr('Training')),
+        _cross(term.match ? tr('Delete this match from the history') : tr('Delete this training from the history'), () {
+          felgaAsk(
+              term.match
+                  ? tr('Delete the match of {day} from the history?', {'day': day})
+                  : tr('Delete the training of {day} from the history?', {'day': day}), () {
+            book.removed.add(term.key);
             changed();
             draw();
           });

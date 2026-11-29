@@ -78,6 +78,30 @@ void main() {
     expect(planKind.key('P1'), isNot(felgaKey('P1')));
   });
 
+  test('the history: what was, the latest first; one taken out stays out, everywhere, and is not counted', () {
+    final p = plan();
+    final riko = p.members.first;
+    // Sunday 6.12.2026 at 20:00: the trainings from 3.11. on and the match of 5.12.
+    final now = DateTime(2026, 12, 6, 20);
+    final keys = p.history(now).map((t) => t.key).toList();
+    expect(keys.take(3), ['m:m1', 't:thu:2026-12-03', 't:tue:2026-12-01']);
+    expect(keys.last, 't:tue:2026-11-03');
+    // Confirmed, then the training no longer held: still in the history, on its day.
+    p.confirm('t:thu:2026-12-03', {riko.id});
+    p.slots.removeWhere((s) => s.id == 'thu');
+    final thu = p.history(now).firstWhere((t) => t.key == 't:thu:2026-12-03');
+    expect(thu.start, DateTime(2026, 12, 3));
+    expect(thu.match, isFalse);
+    expect(p.attendance(riko).trainings, 1);
+    // Taken out: gone from the history and the counts, also after a merge.
+    final base = PlanBook.fromJson(p.toJson());
+    final mine = PlanBook.fromJson(p.toJson())..removed.add('t:thu:2026-12-03');
+    final theirs = PlanBook.fromJson(p.toJson());
+    final merged = PlanBook.fromJson(PlanBook.merged(base, mine, theirs).toJson());
+    expect(merged.history(now).map((t) => t.key), isNot(contains('t:thu:2026-12-03')));
+    expect(merged.attendance(riko).trainingsOf, 0);
+  });
+
   test('a new match starts on Friday at 19:00, then a week after the last one', () {
     // Sunday 29.11.2026, no match yet: Friday 4.12. at 19:00.
     expect(nextMatch(PlanBook(), DateTime(2026, 11, 29, 10)), (date: '2026-12-04', time: '19:00'));

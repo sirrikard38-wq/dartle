@@ -88,11 +88,13 @@ class PlanBook {
     List<PlanMatch>? matches,
     Map<String, Map<String, PlanMark>>? votes,
     Map<String, Map<String, PlanMark>>? came,
+    Set<String>? removed,
   })  : members = members ?? [],
         slots = slots ?? [],
         matches = matches ?? [],
         votes = votes ?? {},
-        came = came ?? {};
+        came = came ?? {},
+        removed = removed ?? {};
 
   /// The password to join it now (every member's phone learns a new one).
   String? password;
@@ -105,6 +107,10 @@ class PlanBook {
 
   /// By term key, by member id: "y" came, "n" did not (confirmed after it).
   final Map<String, Map<String, PlanMark>> came;
+
+  /// Trainings and matches someone took out of the history (term keys): not
+  /// counted, not asked about any more.
+  final Set<String> removed;
 
   static String newId() =>
       '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}${math.Random().nextInt(1 << 30).toRadixString(36)}';
@@ -153,6 +159,39 @@ class PlanBook {
     came[term] = {for (final m in members) m.id: PlanMark(who.contains(m.id) ? 'y' : 'n', at)};
   }
 
+  /// The one training or match [key] stands for (a training no longer held
+  /// keeps its day, at its old time if known); null when nothing tells.
+  PlanTerm? termOf(String key) {
+    if (key.startsWith('m:')) {
+      final m = matches.where((m) => 'm:${m.id}' == key).firstOrNull;
+      final start = m == null ? null : _readDate(m.date, m.time);
+      return start == null ? null : PlanTerm(key: key, match: true, start: start);
+    }
+    final parts = key.split(':');
+    if (parts.length != 3 || parts[0] != 't') return null;
+    final slot = slots.where((s) => s.id == parts[1]).firstOrNull;
+    final start = _readDate(parts[2], slot?.time ?? '00:00');
+    return start == null ? null : PlanTerm(key: key, match: false, start: start);
+  }
+
+  /// The trainings and matches that were, the latest first: each one held
+  /// before [now] (of the last year), and each one confirmed (even of a
+  /// training no longer held) - none taken out of it.
+  List<PlanTerm> history(DateTime now) {
+    final out = <String, PlanTerm>{};
+    final yearAgo = DateTime(now.year - 1, now.month, now.day);
+    for (final t in terms(yearAgo, now)) {
+      if (t.start.isBefore(now)) out[t.key] = t;
+    }
+    for (final key in came.keys) {
+      if (out.containsKey(key) || !confirmed(key)) continue;
+      final t = termOf(key);
+      if (t != null && t.start.isBefore(now)) out[key] = t;
+    }
+    out.removeWhere((key, _) => removed.contains(key));
+    return out.values.toList()..sort((a, b) => b.start.compareTo(a.start));
+  }
+
   bool cameTo(String term, String memberId) => came[term]?[memberId]?.value == 'y';
 
   /// [member]'s confirmed terms: how many trainings and matches they came to,
@@ -160,6 +199,7 @@ class PlanBook {
   ({int trainings, int trainingsOf, int matches, int matchesOf}) attendance(PlanMember member) {
     var t = 0, tOf = 0, m = 0, mOf = 0;
     for (final MapEntry(key: term, value: marks) in came.entries) {
+      if (removed.contains(term)) continue;
       final mark = marks[member.id];
       if (mark == null) continue;
       final isMatch = term.startsWith('m:');
@@ -188,6 +228,7 @@ class PlanBook {
         ],
         'votes': _marksJson(votes),
         'came': _marksJson(came),
+        if (removed.isNotEmpty) 'removed': [...removed],
       });
 
   static Map<String, Object?> _marksJson(Map<String, Map<String, PlanMark>> marks) => {
@@ -232,6 +273,7 @@ class PlanBook {
         ],
         votes: _readMarks(data['votes']),
         came: _readMarks(data['came']),
+        removed: {for (final key in data['removed'] as List<Object?>? ?? const []) '$key'},
       );
     } on Object {
       return PlanBook();
@@ -241,7 +283,8 @@ class PlanBook {
   /// Two phones changed the same Plan: [theirs] is what is online, [mine]
   /// what this phone made of [base]. What [mine] added, took out or changed
   /// (members, trainings, matches) is put on [theirs]; of two votes or
-  /// confirmations of the same person the later one is kept.
+  /// confirmations of the same person the later one is kept; what either
+  /// took out of the history stays out.
   static PlanBook merged(PlanBook base, PlanBook mine, PlanBook theirs) {
     final out = fromJson(theirs.toJson());
     void items<T>(List<T> Function(PlanBook b) of, String Function(T x) id, bool Function(T a, T b) same) {
@@ -274,6 +317,7 @@ class PlanBook {
 
     marks((b) => b.votes);
     marks((b) => b.came);
+    out.removed.addAll(mine.removed); // once out of the history, out on every phone
     if (mine.password != base.password) out.password = mine.password;
     return out;
   }
