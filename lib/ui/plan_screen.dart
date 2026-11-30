@@ -396,6 +396,7 @@ String _voteWord(PlanVote vote) => switch (vote) {
       PlanVote.yes => tr('Yes'),
       PlanVote.no => tr('No'),
       PlanVote.maybe => tr('Maybe'),
+      PlanVote.ifNeeded => tr('I come if people are missing'),
     };
 
 /// The order this phone put the cards of "This week" in ([planOrderId]s).
@@ -429,7 +430,8 @@ final Set<String> _openHistory = {};
 final Set<String> _fixingHistory = {};
 
 /// The Plan open: this week's trainings and matches, each with this phone's
-/// answer (Yes / No / Maybe) and everyone's - held long, they jiggle and can
+/// answer (Yes / No / Maybe, and to a match I come if people are missing)
+/// and everyone's - held long, they jiggle and can
 /// be put in another order;
 /// the trainings of every week; the matches; who came (confirmed after each)
 /// and how often everyone came; the members; Leave Plan.
@@ -570,7 +572,20 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
     body.textContent = '';
 
     // The boxes to change a match (date, time, address) or a training of
-    // every week (day, time, address), then Save.
+    // every week (day, time, address), then Save; under it, small, Delete
+    // (asked first).
+    web.HTMLElement deleteLink(String word, String question, void Function() delete) =>
+        el('div', cls: 'plan-delete-row', children: [
+          button(word, cls: 'felga-change-pass plan-delete', onPressed: (_) {
+            felgaAsk(question, () {
+              delete();
+              _editingTerm = null;
+              changed();
+              draw();
+            });
+          }),
+        ]);
+
     web.HTMLElement editor(PlanTerm term) {
       final match = book.matchOf(term);
       final slot = book.slotOf(term);
@@ -589,6 +604,8 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
             changed();
             draw();
           }),
+          deleteLink(tr('Delete match'), tr('Delete the match of {day}?', {'day': _day(term.start)}),
+              () => book.matches.removeWhere((m) => m.id == match.id)),
         ]);
       }
       if (slot != null) {
@@ -608,6 +625,11 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
             changed();
             draw();
           }),
+          deleteLink(
+              tr('Delete training'),
+              tr('Delete the training on {day} at {time}? It is gone from every week.',
+                  {'day': _dayName(slot.weekday), 'time': slot.time}),
+              () => book.slots.removeWhere((s) => s.id == slot.id)),
         ]);
       }
       return el('div');
@@ -662,10 +684,11 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
         editBox.append(inner);
         if (_slideEdit) felgaSlideOpen(inner);
       }
+      final answers = PlanVote.to(match: term.match);
       if (mine != null) {
         final my = book.voteOf(term.key, mine.id);
-        card.append(el('div', cls: 'plan-votes', children: [
-          for (final vote in PlanVote.values)
+        card.append(el('div', cls: 'plan-votes${answers.length > 3 ? ' four' : ''}', children: [
+          for (final vote in answers)
             button(_voteWord(vote),
                 cls: 'plan-vote${my == vote ? ' on' : ''}', attrs: {'aria-pressed': '${my == vote}'}, onPressed: (_) {
               book.vote(term.key, mine.id, vote);
@@ -681,17 +704,17 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
       final open = _openTerms.contains(term.key);
       final names = el('div', cls: 'plan-names');
       if (open) {
-        final byVote = {for (final v in PlanVote.values) v: <String>[]};
+        final byVote = {for (final v in answers) v: <String>[]};
         final none = <String>[];
         for (final m in byName) {
           final v = book.voteOf(term.key, m.id);
-          if (v == null) {
+          if (v == null || !answers.contains(v)) {
             none.add(m.name);
           } else {
             byVote[v]!.add(m.name);
           }
         }
-        for (final v in PlanVote.values) {
+        for (final v in answers) {
           if (byVote[v]!.isNotEmpty) {
             names.append(el('p', children: [
               el('span', cls: 'plan-names-word', text: '${_voteWord(v)}: '),
@@ -715,31 +738,6 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
       ]));
       if (open) card.append(names);
       week.append(card);
-    }
-
-    // The trainings of every week, each with an X (when there are any).
-    final slots = [...book.slots]
-      ..sort((a, b) => a.weekday != b.weekday ? a.weekday - b.weekday : a.time.compareTo(b.time));
-    if (slots.isNotEmpty) {
-      body
-        ..append(felgaArrow())
-        ..append(el('h3', cls: 'felga-title', text: tr('Trainings')));
-    }
-    for (final slot in slots) {
-      body.append(el('div', cls: 'plan-line', children: [
-        el('span', cls: 'plan-slot', children: [
-          el('span', text: '${_dayName(slot.weekday)} · ${slot.time}'),
-          if (slot.place.isNotEmpty) el('span', cls: 'plan-slot-place', text: slot.place),
-        ]),
-        _cross(tr('Delete this training'), () {
-          felgaAsk(tr('Delete the training on {day} at {time}?', {'day': _dayName(slot.weekday), 'time': slot.time}),
-              () {
-            book.slots.removeWhere((s) => s.id == slot.id);
-            changed();
-            draw();
-          });
-        }),
-      ]));
     }
 
     // Attendance: how often everyone came (who came to each training and
@@ -957,9 +955,12 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
 
       web.HTMLElement details() {
         final place = book.placeOf(term);
-        final time = '${_two(term.start.hour)}:${_two(term.start.minute)}';
+        final time = term.match || book.slotOf(term) != null
+            ? '${_two(term.start.hour)}:${_two(term.start.minute)}'
+            : '';
+        final when = [if (time.isNotEmpty) time, if (place.isNotEmpty) place].join(' · ');
         final inner = el('div', cls: 'plan-history-detail', children: [
-          el('p', cls: 'plan-history-when', text: place.isEmpty ? time : '$time · $place'),
+          if (when.isNotEmpty) el('p', cls: 'plan-history-when', text: when),
         ]);
         if (confirmed && !_fixingHistory.contains(term.key)) {
           final came = [

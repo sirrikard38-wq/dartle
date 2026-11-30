@@ -1961,9 +1961,6 @@ body.money-pad-open { padding-bottom: 240px; }
 .plan-edit-hint { margin: 0; text-align: center; font-size: 0.8rem; }
 .plan-place { width: min(100%, 280px); box-sizing: border-box; }
 .plan-place::placeholder { color: var(--muted); }
-/* The trainings of every week: the address under the day and time. */
-.plan-slot { display: flex; flex-direction: column; min-width: 0; }
-.plan-slot-place { color: var(--muted); font-size: 0.85rem; overflow-wrap: break-word; }
 /* Members: a name is pressed (to type it anew) and the X shows only while
    the + under them is open - then every name is underlined. */
 .plan-name { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: default; overflow-wrap: break-word; }
@@ -2022,3 +2019,8 @@ body.money-pad-open { padding-bottom: 240px; }
 .plan-history-detail .hint { margin: 0 0 6px; text-align: left; }
 .plan-history-detail .plan-corner { margin: 6px -8px -2px 0; }
 .plan-history-detail .plan-add-btn { margin: 0 8px 4px 0; }
+/* Under Save, small and grey: Delete (the match, or the training of every week). */
+.plan-delete-row { display: flex; justify-content: center; }
+.plan-delete { margin: 0; }
+/* A match's fourth answer (I come if people are missing) on a row of its own. */
+.plan-votes.four .plan-vote:last-child { grid-column: 1 / -1; }

@@ -34,12 +34,16 @@ void main() {
     final riko = p.members.first, tin = p.members.last;
     p.vote('t:tue:2026-12-01', riko.id, PlanVote.yes);
     p.vote('t:tue:2026-12-01', tin.id, PlanVote.maybe);
+    p.vote('m:m1', tin.id, PlanVote.ifNeeded);
     p.confirm('t:tue:2026-12-01', {riko.id});
     p.confirm('m:m1', {riko.id, tin.id});
     final back = PlanBook.fromJson(p.toJson());
     expect(back.voteOf('t:tue:2026-12-01', riko.id), PlanVote.yes);
     expect(back.voteOf('t:tue:2026-12-01', tin.id), PlanVote.maybe);
     expect(back.voteOf('t:thu:2026-12-03', tin.id), isNull);
+    expect(back.voteOf('m:m1', tin.id), PlanVote.ifNeeded);
+    expect(PlanVote.to(match: true), contains(PlanVote.ifNeeded));
+    expect(PlanVote.to(match: false), isNot(contains(PlanVote.ifNeeded)));
     expect(back.attendance(back.member(riko.id)!), (trainings: 1, trainingsOf: 1, matches: 1, matchesOf: 1));
     expect(back.attendance(back.member(tin.id)!), (trainings: 0, trainingsOf: 1, matches: 1, matchesOf: 1));
     expect(back.password, 'P1');

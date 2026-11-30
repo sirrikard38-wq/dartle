@@ -3,15 +3,20 @@ import 'dart:math' as math;
 
 import '../felga/felga_online.dart';
 
-/// An answer to "Will you come?": Yes, No or Maybe. (An old "I come if people
-/// are missing" reads as no answer.)
+/// An answer to "Will you come?": Yes, No, Maybe - and, to a match, "I come
+/// if people are missing".
 enum PlanVote {
   yes('y'),
   no('n'),
-  maybe('m');
+  maybe('m'),
+  ifNeeded('i');
 
   const PlanVote(this.code);
   final String code;
+
+  /// The answers there are to a match, or to a training (an old "I come if
+  /// people are missing" to a training reads as no answer).
+  static List<PlanVote> to({required bool match}) => match ? values : const [yes, no, maybe];
 
   static PlanVote? fromCode(String? code) => values.where((v) => v.code == code).firstOrNull;
 }
