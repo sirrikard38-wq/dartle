@@ -1844,10 +1844,15 @@ body.money-pad-open { padding-bottom: 240px; }
   align-self: center; margin: 0 0 6px; font-size: 1.1rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
   text-align: center; overflow-wrap: break-word; max-width: 100%;
 }
-.plan-settings-line { display: flex; align-items: center; gap: 6px; }
-.plan-settings-box { width: 100%; }
-.plan-settings { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0 4px; }
-.plan-settings .hint { margin: 6px 0 0; font-size: 0.8rem; }
+/* Its settings as a Felgalizacija's: "settings +", then "change name +" and
+   "password +" under it (the password under that), each + under the one of
+   settings; the new name's line under the top, in the middle. */
+.plan-top .felga-password {
+  display: block; margin: 2px 0 0; padding: 2px 0; border: 0; border-radius: 0; background: none; color: var(--white);
+  font-family: inherit; font-size: 0.75rem; letter-spacing: 0.06em; cursor: pointer;
+}
+.plan-top > .felga-rename-box { align-self: stretch; }
+.plan-top .felga-settings { gap: 4px; }
 .plan-body { width: calc(100% - 10mm); display: flex; flex-direction: column; align-items: stretch; }
 .plan-body > .felga-arrow { align-self: stretch; }
 .plan-body > .felga-title { margin-top: 4px; }
@@ -1862,7 +1867,6 @@ body.money-pad-open { padding-bottom: 240px; }
   min-height: 38px; padding: 4px 8px; border: 1px solid var(--line-strong); border-radius: 19px; background: none;
   color: var(--fg); font: inherit; font-size: 0.9rem; cursor: pointer; overflow-wrap: break-word; line-height: 1.2;
 }
-.plan-vote:last-child { grid-column: 1 / -1; }
 .plan-vote.on { background: var(--white); border-color: var(--white); color: var(--ink); font-weight: 700; }
 .plan-names { margin: 4px 0 2px; font-size: 0.85rem; line-height: 1.4; overflow-wrap: break-word; }
 .plan-names p { margin: 2px 0; }
@@ -1894,12 +1898,6 @@ body.money-pad-open { padding-bottom: 240px; }
 .plan-member-box { align-self: stretch; }
 .plan-new-member { display: flex; flex-direction: column; align-items: center; margin: 6px 0 0; }
 .plan-new-member .hint { margin: 0 0 4px; }
-/* The Plan's password, under "password" (pressed: copied). */
-.plan-settings .felga-password {
-  display: block; margin: 0; padding: 2px 0; border: 0; background: none; color: var(--white);
-  font-family: inherit; font-size: 0.95rem; letter-spacing: 0.06em; cursor: pointer;
-}
-.plan-settings .felga-pass-row { align-items: center; }
 /* The +1 that puts a name first: gold stars instead of the fireworks,
    turning as they fly out. */
 .felga-burst.stars i {
@@ -1979,3 +1977,31 @@ body.money-pad-open { padding-bottom: 240px; }
   background: #111; color: var(--fg); font: inherit; font-weight: 700; outline: none;
 }
 .plan-rename:focus { border-color: var(--fg); }
+/* This week's cards: held long, they jiggle (a little: they are big) and
+   the one held follows the finger up or down. */
+.plan-week { display: flex; flex-direction: column; gap: 10px; margin: 0 0 10px; }
+.plan-week > .plan-term { margin: 0; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+@keyframes card-jiggle {
+  0%, 100% { transform: rotate(-0.6deg); }
+  50% { transform: rotate(0.6deg); }
+}
+.plan-week.jiggle { touch-action: none; }
+.plan-week.jiggle > .plan-term { animation: card-jiggle 260ms ease-in-out infinite; background: var(--bg); }
+.plan-week.jiggle > .plan-term:nth-child(even) { animation-delay: -130ms; }
+.plan-week.jiggle > .plan-term.dragging { animation: none; position: relative; z-index: 2; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.85); }
+@media (prefers-reduced-motion: reduce) {
+  .plan-week.jiggle > .plan-term { animation: none; outline: 1px dashed var(--muted); }
+}
+/* "2/3": each number in a box of its own, seen only while the + under the
+   members is open (then pressed, a new one is typed in it); the boxes take
+   the same room either way, so nothing moves. */
+.plan-counts { display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; white-space: nowrap; }
+.plan-count {
+  width: calc(var(--count-ch, 1) * 1ch + 1px); box-sizing: content-box; margin: 0; padding: 1px 3px; border: 1px solid transparent; border-radius: 6px;
+  background: none; color: inherit; font: inherit; font-variant-numeric: tabular-nums; outline: none; cursor: default;
+}
+.plan-count.came { text-align: right; }
+.plan-count.held { text-align: left; }
+.plan-stats:not(.editing) .plan-count { pointer-events: none; }
+.plan-stats.editing .plan-count { border-color: var(--line-strong); background: #111; text-align: center; cursor: text; }
+.plan-stats.editing .plan-count:focus { border-color: var(--fg); }

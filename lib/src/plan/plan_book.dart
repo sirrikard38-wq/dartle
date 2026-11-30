@@ -3,13 +3,12 @@ import 'dart:math' as math;
 
 import '../felga/felga_online.dart';
 
-/// An answer to "Will you come?": Yes, No, Maybe, or "I come if people are
-/// missing".
+/// An answer to "Will you come?": Yes, No or Maybe. (An old "I come if people
+/// are missing" reads as no answer.)
 enum PlanVote {
   yes('y'),
   no('n'),
-  maybe('m'),
-  ifNeeded('i');
+  maybe('m');
 
   const PlanVote(this.code);
   final String code;
@@ -20,12 +19,17 @@ enum PlanVote {
 /// One person of a Plan: a name of their own choosing, and the account (the
 /// device's online sign-in) it belongs to once someone has said "that is me".
 class PlanMember {
-  PlanMember({required this.id, required this.name, this.uid});
+  PlanMember({required this.id, required this.name, this.uid, List<int>? extra})
+      : extra = extra != null && extra.length == 4 ? [...extra] : [0, 0, 0, 0];
 
   /// Never changes (a new name keeps the votes).
   final String id;
   String name;
   String? uid;
+
+  /// What was typed over their counts, as what is added to each: trainings
+  /// came, trainings held, matches came, matches held.
+  final List<int> extra;
 }
 
 /// A training every week: on [weekday] (1 Monday ... 7 Sunday) at [time]
@@ -210,6 +214,40 @@ class PlanBook {
   /// [member]'s confirmed terms: how many trainings and matches they came to,
   /// of how many were confirmed while they were a member.
   ({int trainings, int trainingsOf, int matches, int matchesOf}) attendance(PlanMember member) {
+    final c = counted(member);
+    final e = member.extra;
+    return (
+      trainings: c[0] + e[0],
+      trainingsOf: c[1] + e[1],
+      matches: c[2] + e[2],
+      matchesOf: c[3] + e[3],
+    );
+  }
+
+  /// [member]'s count number [part] (0 trainings came, 1 trainings held, 2
+  /// matches came, 3 matches held) typed as [value]: from now on it shows
+  /// that, and goes on from there. Came to more than were held raises the
+  /// held; held fewer than came lowers the came.
+  void setCount(PlanMember member, int part, int value) {
+    final c = counted(member);
+    final shown = [for (var i = 0; i < 4; i++) c[i] + member.extra[i]];
+    shown[part] = value < 0 ? 0 : value;
+    final came = part - part % 2, held = came + 1;
+    if (shown[came] > shown[held]) {
+      if (part == came) {
+        shown[held] = shown[came];
+      } else {
+        shown[came] = shown[held];
+      }
+    }
+    for (var i = 0; i < 4; i++) {
+      member.extra[i] = shown[i] - c[i];
+    }
+  }
+
+  /// [member]'s counts from the confirmed terms alone (nothing typed over
+  /// them): trainings came, trainings held, matches came, matches held.
+  List<int> counted(PlanMember member) {
     var t = 0, tOf = 0, m = 0, mOf = 0;
     for (final MapEntry(key: term, value: marks) in came.entries) {
       if (removed.contains(term)) continue;
@@ -224,14 +262,19 @@ class PlanBook {
         if (mark.value == 'y') t++;
       }
     }
-    return (trainings: t, trainingsOf: tOf, matches: m, matchesOf: mOf);
+    return [t, tOf, m, mOf];
   }
 
   String toJson() => jsonEncode({
         'kind': 'plan',
         if (password != null) 'pass': password,
         'members': [
-          for (final m in members) {'id': m.id, 'name': m.name, if (m.uid != null) 'uid': m.uid},
+          for (final m in members) {
+              'id': m.id,
+              'name': m.name,
+              if (m.uid != null) 'uid': m.uid,
+              if (m.extra.any((x) => x != 0)) 'extra': m.extra,
+            },
         ],
         'slots': [
           for (final s in slots)
@@ -271,7 +314,11 @@ class PlanBook {
         password: data['pass'] as String?,
         members: [
           for (final m in (data['members'] as List<Object?>? ?? const []).cast<Map<String, Object?>>())
-            PlanMember(id: m['id'] as String, name: m['name'] as String? ?? '', uid: m['uid'] as String?),
+            PlanMember(
+                id: m['id'] as String,
+                name: m['name'] as String? ?? '',
+                uid: m['uid'] as String?,
+                extra: [for (final x in m['extra'] as List<Object?>? ?? const []) (x as num).toInt()]),
         ],
         slots: [
           for (final s in (data['slots'] as List<Object?>? ?? const []).cast<Map<String, Object?>>())
@@ -321,7 +368,7 @@ class PlanBook {
       }
     }
 
-    items<PlanMember>((b) => b.members, (x) => x.id, (a, b) => a.name == b.name && a.uid == b.uid);
+    items<PlanMember>((b) => b.members, (x) => x.id, (a, b) => a.name == b.name && a.uid == b.uid && a.extra.join(',') == b.extra.join(','));
     items<PlanSlot>((b) => b.slots, (x) => x.id, (a, b) => a.weekday == b.weekday && a.time == b.time && a.place == b.place);
     items<PlanMatch>((b) => b.matches, (x) => x.id, (a, b) => a.date == b.date && a.time == b.time && a.place == b.place);
     void marks(Map<String, Map<String, PlanMark>> Function(PlanBook b) of) {
@@ -371,3 +418,20 @@ String _mergePlan(String base, String mine, String theirs) =>
     PlanBook.merged(PlanBook.fromJson(base), PlanBook.fromJson(mine), PlanBook.fromJson(theirs)).toJson();
 
 String? _planPassword(String book) => PlanBook.fromJson(book).password;
+
+/// What stands for [term] in an order of the cards: its match, or its
+/// training of every week (the same one each week).
+String planOrderId(PlanTerm term) => term.match ? term.key : term.key.substring(0, term.key.lastIndexOf(':'));
+
+/// [terms] (soonest first) in the [order] this phone put them in (their
+/// [planOrderId]s): those in it keep that order among the places they hold;
+/// one not in it (new) stays where its day puts it.
+List<PlanTerm> planInOrder(List<PlanTerm> terms, List<String> order) {
+  int rank(PlanTerm t) => order.indexOf(planOrderId(t));
+  final known = [
+    for (final t in terms)
+      if (rank(t) >= 0) t,
+  ]..sort((a, b) => rank(a) != rank(b) ? rank(a) - rank(b) : a.start.compareTo(b.start));
+  var i = 0;
+  return [for (final t in terms) rank(t) >= 0 ? known[i++] : t];
+}

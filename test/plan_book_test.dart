@@ -33,12 +33,12 @@ void main() {
     final p = plan();
     final riko = p.members.first, tin = p.members.last;
     p.vote('t:tue:2026-12-01', riko.id, PlanVote.yes);
-    p.vote('t:tue:2026-12-01', tin.id, PlanVote.ifNeeded);
+    p.vote('t:tue:2026-12-01', tin.id, PlanVote.maybe);
     p.confirm('t:tue:2026-12-01', {riko.id});
     p.confirm('m:m1', {riko.id, tin.id});
     final back = PlanBook.fromJson(p.toJson());
     expect(back.voteOf('t:tue:2026-12-01', riko.id), PlanVote.yes);
-    expect(back.voteOf('t:tue:2026-12-01', tin.id), PlanVote.ifNeeded);
+    expect(back.voteOf('t:tue:2026-12-01', tin.id), PlanVote.maybe);
     expect(back.voteOf('t:thu:2026-12-03', tin.id), isNull);
     expect(back.attendance(back.member(riko.id)!), (trainings: 1, trainingsOf: 1, matches: 1, matchesOf: 1));
     expect(back.attendance(back.member(tin.id)!), (trainings: 0, trainingsOf: 1, matches: 1, matchesOf: 1));
@@ -121,6 +121,39 @@ void main() {
     final merged = PlanBook.merged(PlanBook.fromJson(p.toJson()), mine, PlanBook.fromJson(p.toJson()));
     expect(merged.matches.first.date, '2026-12-06');
     expect(merged.matches.first.place, 'Pub Meta');
+  });
+
+  test('counts typed over: shown as typed, going on from there, kept and shared', () {
+    final base = plan();
+    final riko = base.members.first;
+    base.confirm('t:tue:2026-12-01', {riko.id});
+    final mine = PlanBook.fromJson(base.toJson());
+    final r = mine.member(riko.id)!;
+    mine.setCount(r, 0, 2); // came to 2 trainings: held raised to 2 too
+    expect(mine.attendance(r), (trainings: 2, trainingsOf: 2, matches: 0, matchesOf: 0));
+    mine.setCount(r, 1, 5);
+    mine.setCount(r, 3, 1);
+    mine.setCount(r, 3, 0); // matches held 0: came lowered to 0 too
+    expect(mine.attendance(r), (trainings: 2, trainingsOf: 5, matches: 0, matchesOf: 0));
+    mine.confirm('t:thu:2026-12-03', {}); // one more held, not come
+    expect(mine.attendance(r), (trainings: 2, trainingsOf: 6, matches: 0, matchesOf: 0));
+    final back = PlanBook.fromJson(mine.toJson());
+    expect(back.attendance(back.member(riko.id)!), (trainings: 2, trainingsOf: 6, matches: 0, matchesOf: 0));
+    final out = PlanBook.merged(base, mine, base);
+    expect(out.member(riko.id)!.extra, [1, 4, 0, 0]);
+  });
+
+  test('the cards in the order this phone put them: the same each week, a new one where its day is', () {
+    final p = plan();
+    final week = p.terms(DateTime(2026, 11, 30), DateTime(2026, 12, 6, 23, 59));
+    // The match put first, then Thursday, then Tuesday.
+    final order = ['m:m1', 't:thu', 't:tue'];
+    expect(planInOrder(week, order).map((t) => t.key), ['m:m1', 't:thu:2026-12-03', 't:tue:2026-12-01']);
+    // The next week: the same trainings keep their order; the new match is where its day is.
+    p.matches.add(PlanMatch(id: 'm2', date: '2026-12-09', time: '18:00'));
+    final next = p.terms(DateTime(2026, 12, 7), DateTime(2026, 12, 13, 23, 59));
+    expect(planInOrder(next, order).map((t) => t.key), ['t:thu:2026-12-10', 'm:m2', 't:tue:2026-12-08']);
+    expect(planInOrder(week, const []).map((t) => t.key), week.map((t) => t.key));
   });
 
   test('a new match starts on Friday at 19:00, then a week after the last one', () {

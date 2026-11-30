@@ -8,6 +8,7 @@ import 'dom.dart';
 import 'felga_screen.dart';
 import 'menu_add.dart';
 import 'online_setup.dart';
+import 'tab_reorder.dart';
 import 'view_context.dart';
 
 // Plan: when the team trains this week and plays, who comes, and who came.
@@ -393,8 +394,18 @@ String _voteWord(PlanVote vote) => switch (vote) {
       PlanVote.yes => tr('Yes'),
       PlanVote.no => tr('No'),
       PlanVote.maybe => tr('Maybe'),
-      PlanVote.ifNeeded => tr('I come if people are missing'),
     };
+
+/// The order this phone put the cards of "This week" in ([planOrderId]s).
+String _orderKey(String id) => 'dartle.plan-order.$id';
+
+List<String> _orderOf(PlanEntry entry) {
+  try {
+    return (jsonDecode(_read(_orderKey(entry.id)) ?? '[]') as List<Object?>).cast<String>();
+  } on Object {
+    return [];
+  }
+}
 
 /// What the + under "This week" has open.
 enum _PlanAdd { none, choose, training, match }
@@ -412,7 +423,8 @@ bool _slideEdit = false;
 bool _addingMember = false;
 
 /// The Plan open: this week's trainings and matches, each with this phone's
-/// answer (Yes / No / Maybe / I come if people are missing) and everyone's;
+/// answer (Yes / No / Maybe) and everyone's - held long, they jiggle and can
+/// be put in another order;
 /// the trainings of every week; the matches; who came (confirmed after each)
 /// and how often everyone came; the members; Leave Plan.
 web.HTMLElement buildPlanScreen(ViewContext ctx) {
@@ -432,6 +444,9 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
   }
 
   late final void Function() draw;
+
+  // The cards of this week, once held long: they jiggle and can be moved.
+  TabReorder? cardMoves;
 
   // Under "This week": a + - pressed, "Training" and "Match" come out under
   // it; one of them pressed, the + turns into an X and its box comes in
@@ -593,16 +608,24 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
     }
 
     // This week: its title, under it the + (Training / Match), then each
-    // training and match of the next 7 days.
-    final terms = book.terms(now, now.add(const Duration(days: 7)));
+    // training and match of the next 7 days, in the order this phone put
+    // them in (held long, they jiggle and can be moved, as a phone's icons).
+    final terms = planInOrder(book.terms(now, now.add(const Duration(days: 7))), _orderOf(entry));
     body
       ..append(el('h3', cls: 'felga-title plan-week-title', text: tr('This week')))
       ..append(addPart(book, now));
     if (terms.isEmpty) {
       body.append(el('p', cls: 'hint plan-empty', text: tr('No training or match in the next 7 days.')));
     }
+    final week = el('div', cls: 'plan-week');
+    if (terms.isNotEmpty) body.append(week);
+    cardMoves?.cancel(); // the old cards are gone
+    cardMoves = TabReorder(week, item: '.plan-term', vertical: true, onDone: (order) {
+      _write(_orderKey(entry.id), jsonEncode([for (final i in order) planOrderId(terms[i])]));
+      draw();
+    });
     _slideEdit = false;
-    for (final term in terms) {
+    for (final (index, term) in terms.indexed) {
       // Its head in the middle - Match / Training, the day and time, the
       // address - pressed, the boxes to change them glide open under it.
       final place = book.placeOf(term);
@@ -626,7 +649,8 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
         ..append(place.isEmpty
             ? el('span', cls: 'plan-place-line empty', text: tr('Add an address'))
             : el('span', cls: 'plan-place-line', text: place));
-      final card = el('div', cls: 'plan-term${term.match ? ' match' : ''}', children: [head, editBox]);
+      final card = el('div',
+          cls: 'plan-term${term.match ? ' match' : ''}', attrs: {'data-i': '$index'}, children: [head, editBox]);
       if (editing) {
         final inner = editor(term);
         editBox.append(inner);
@@ -684,7 +708,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
         }),
       ]));
       if (open) card.append(names);
-      body.append(card);
+      week.append(card);
     }
 
     // The trainings of every week, each with an X (when there are any).
@@ -784,21 +808,91 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
         ..select();
     }
 
+    // "2/3": how often they came, of how many. While the + is open each
+    // number is in a box: pressed, a new one is typed over it (Enter or
+    // pressing away keeps it), and from then on it counts on from there.
+    // Every box as wide as the longest number in them (one digit, mostly),
+    // so the names keep their room.
+    void fitCounts(web.Element? grid) {
+      if (grid == null) return;
+      final all = grid.querySelectorAll('.plan-count');
+      var digits = 1;
+      for (var i = 0; i < all.length; i++) {
+        final length = (all.item(i) as web.HTMLInputElement).value.length;
+        if (length > digits) digits = length;
+      }
+      (grid as web.HTMLElement).style.setProperty('--count-ch', '$digits');
+    }
+
+    web.HTMLElement countCell(PlanMember m, {required bool matches}) {
+      final first = matches ? 2 : 0;
+      final boxes = <web.HTMLInputElement>[];
+      void show() {
+        final a = book.attendance(m);
+        final shown = matches ? [a.matches, a.matchesOf] : [a.trainings, a.trainingsOf];
+        for (var i = 0; i < 2; i++) {
+          boxes[i].value = '${shown[i]}';
+        }
+      }
+
+      for (var i = 0; i < 2; i++) {
+        final part = first + i;
+        final box = el('input', cls: 'plan-count${i == 0 ? ' came' : ' held'}', attrs: {
+          'type': 'text',
+          'inputmode': 'numeric',
+          'pattern': '[0-9]*',
+          'maxlength': '3',
+          'autocomplete': 'off',
+          'enterkeyhint': 'done',
+          'aria-label': switch (part) {
+            0 => tr('Trainings {name} came to', {'name': m.name}),
+            1 => tr('Trainings held while {name} was a member', {'name': m.name}),
+            2 => tr('Matches {name} came to', {'name': m.name}),
+            _ => tr('Matches held while {name} was a member', {'name': m.name}),
+          },
+          if (!_addingMember) 'readonly': '',
+          if (!_addingMember) 'tabindex': '-1',
+        }) as web.HTMLInputElement;
+        box.onFocus.listen((_) => box.select());
+        box.onKeyDown.listen((event) {
+          if (event.key == 'Enter') {
+            event.preventDefault();
+            box.blur();
+          } else if (event.key == 'Escape') {
+            show();
+            box.blur();
+          }
+        });
+        box.onInput.listen((_) => fitCounts(box.closest('.plan-stats')));
+        box.onChange.listen((_) {
+          final typed = int.tryParse(box.value.replaceAll(RegExp(r'[^0-9]'), ''));
+          if (typed != null) {
+            book.setCount(m, part, typed);
+            changed();
+          }
+          show();
+          fitCounts(box.closest('.plan-stats'));
+        });
+        boxes.add(box);
+      }
+      show();
+      return el('span', cls: 'felga-cell num plan-counts', children: [boxes[0], textNode('/'), boxes[1]]);
+    }
+
     final grid = el('div', cls: 'felga-grid plan-stats${_addingMember ? ' editing' : ''}', children: [
         el('span'),
         el('span', cls: 'felga-head', text: tr('Trainings')),
         el('span', cls: 'felga-head', text: tr('Matches')),
         el('span'),
         for (final m in byName) ...() {
-          final a = book.attendance(m);
           late final web.HTMLButtonElement name;
           name = button(m.name, cls: 'felga-cell name plan-name', onPressed: (_) {
             if (_addingMember) rename(name, m);
           });
           return [
             name,
-            el('span', cls: 'felga-cell num', text: '${a.trainings}/${a.trainingsOf}'),
-            el('span', cls: 'felga-cell num', text: '${a.matches}/${a.matchesOf}'),
+            countCell(m, matches: false),
+            countCell(m, matches: true),
             _cross(tr('Throw {name} out', {'name': m.name}), () {
               felgaAsk(tr('Do you want to throw {name} out of the Plan?', {'name': m.name}), () {
                 book.members.removeWhere((x) => x.id == m.id);
@@ -809,6 +903,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
           ];
         }(),
       ]);
+    fitCounts(grid);
     if (byName.isNotEmpty) body.append(grid);
     final memberBox = el('div', cls: 'plan-member-box');
     web.HTMLElement memberLine() {
@@ -838,6 +933,13 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
         onToggle: (open) {
           _addingMember = open;
           grid.classList.toggle('editing', open);
+          final counts = grid.querySelectorAll('.plan-count');
+          for (var i = 0; i < counts.length; i++) {
+            final box = counts.item(i) as web.HTMLInputElement
+              ..readOnly = !open
+              ..tabIndex = open ? 0 : -1;
+            if (!open) box.blur();
+          }
           if (open) {
             felgaSlideOpen(memberLine());
           } else {
@@ -879,9 +981,9 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
   };
 
   // What another phone changed comes in - checked at once and every 5 s -
-  // drawn when nobody is typing.
+  // drawn when nobody is typing or moving the cards.
   var later = false;
-  bool typing() => web.document.activeElement?.tagName == 'INPUT';
+  bool typing() => web.document.activeElement?.tagName == 'INPUT' || (cardMoves?.moving ?? false);
   _cameIn = () {
     if (!screen.isConnected) return;
     if (typing()) {
@@ -893,6 +995,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
   Timer.periodic(const Duration(seconds: 5), (timer) {
     if (!screen.isConnected) {
       timer.cancel();
+      cardMoves?.cancel();
       return;
     }
     if (later && !typing()) {
@@ -914,49 +1017,92 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
   ]);
 }
 
-/// At the top, on the right: "settings +" - opened, the name of the Plan (a
-/// new one typed on its line) and its password (pressed: copied), with
-/// "Change password" under it.
+/// At the top: the name of the Plan; under it on the right "settings +", as
+/// on a Felgalizacija - pressed, its + turns into an X and "change name +"
+/// and "password +" glide open under it, each + under the one of settings.
+/// "change name" pressed: a line for the new name glides open under the top,
+/// in the middle, the dart right of it (the dart or Enter gives the Plan that
+/// name). "password" pressed: the password glides open under it (pressed:
+/// copied), "Change password" under it.
 web.HTMLElement _top(ViewContext ctx, PlanEntry entry) {
-  final box = el('div', cls: 'plan-settings-box');
-  void fill() {
-    final now = planList().where((e) => e.id == entry.id).firstOrNull ?? entry;
-    final name = felgaNameLine(
-      label: tr('New name of the Plan'),
-      value: now.name,
-      room: () => web.window.innerWidth - 170.0,
-      onConfirm: (typed) {
-        _saveList([for (final e in planList()) e.id == entry.id ? PlanEntry(e.id, typed, e.password) : e]);
-        _syncSoon();
-        ctx.toast(tr('Name changed'));
-      },
-    );
+  PlanEntry now() => planList().where((e) => e.id == entry.id).firstOrNull ?? entry;
+  final title = el('p', cls: 'plan-title', text: entry.name.isEmpty ? tr('Plan') : entry.name);
+
+  // The password: pressed, copied; under it a new random one (the members stay in).
+  final passBox = el('div', cls: 'felga-pass-box');
+  void showPassword(bool open) {
+    passBox.textContent = '';
+    if (!open) return;
     late final web.HTMLButtonElement shown;
-    shown = button(now.password, cls: 'felga-password', ariaLabel: tr('Copy the password'), onPressed: (_) {
+    shown = button(now().password, cls: 'felga-password', ariaLabel: tr('Copy the password'), onPressed: (_) {
       felgaCopyText(shown.textContent ?? '');
       ctx.toast(tr('Copied'));
     });
+    var changing = false;
     final change = button(tr('Change password'), cls: 'felga-change-pass', onPressed: (_) async {
+      if (changing) return;
+      changing = true;
       final next = await _changePassword(ctx, entry.id);
+      changing = false;
       if (next == null) return;
       shown.textContent = next;
       ctx.toast(tr('Password changed'));
     });
-    final inner = el('div', cls: 'plan-settings', children: [
-      el('p', cls: 'hint', text: tr('Name')),
-      name.line,
-      el('p', cls: 'hint', text: tr('password')),
-      el('div', cls: 'felga-pass-row', children: [shown, change]),
-    ]);
-    box
-      ..textContent = ''
-      ..append(inner);
-    name.fit();
-    felgaSlideOpen(inner);
+    final row = el('div', cls: 'felga-pass-row', children: [shown, change]);
+    passBox.append(row);
+    felgaSlideOpen(row);
   }
 
-  late final web.HTMLButtonElement plus;
-  plus = felgaTurningPlus(
+  final passPlus = felgaTurningPlus(
+    cls: 'felga-pass-plus',
+    focusKey: 'plan-pass',
+    open: false,
+    openLabel: tr('Hide the password'),
+    closedLabel: tr('Show the password'),
+    onToggle: showPassword,
+  );
+  final passWord = button(tr('password'), cls: 'felga-pass-word', onPressed: (_) => passPlus.click());
+
+  // A new name, typed on a line under the top.
+  final renameBox = el('div', cls: 'felga-rename-box');
+  late final web.HTMLButtonElement renamePlus;
+  renamePlus = felgaTurningPlus(
+    cls: 'felga-pass-plus',
+    focusKey: 'plan-rename',
+    open: false,
+    openLabel: tr('Close'),
+    closedLabel: tr('Change the name'),
+    onToggle: (open) {
+      if (!open) {
+        final row = renameBox.firstElementChild;
+        if (row != null) felgaSlideShut(row as web.HTMLElement);
+        return;
+      }
+      final name = felgaNameLine(
+        label: tr('New name of the Plan'),
+        value: now().name,
+        room: () => web.window.innerWidth - 140.0,
+        onConfirm: (typed) {
+          _saveList([for (final e in planList()) e.id == entry.id ? PlanEntry(e.id, typed, e.password) : e]);
+          title.textContent = typed;
+          _syncSoon();
+          renamePlus.click(); // closes the line
+        },
+      );
+      final row = el('div', cls: 'felga-rename', children: [name.line]);
+      renameBox
+        ..textContent = ''
+        ..append(row);
+      name.fit();
+      felgaSlideOpen(row);
+      name.input.focus();
+    },
+  );
+  final renameWord = button(tr('change name'), cls: 'felga-pass-word', onPressed: (_) => renamePlus.click());
+
+  // Settings: pressed, its + turns and these two glide open under it.
+  final settingsBox = el('div', cls: 'felga-settings-box');
+  final settingsPlus = felgaTurningPlus(
     cls: 'felga-pass-plus',
     focusKey: 'plan-settings',
     open: false,
@@ -964,20 +1110,33 @@ web.HTMLElement _top(ViewContext ctx, PlanEntry entry) {
     closedLabel: tr('Open the settings'),
     onToggle: (open) {
       if (open) {
-        fill();
-      } else {
-        final inner = box.firstElementChild;
-        if (inner != null) felgaSlideShut(inner as web.HTMLElement);
+        final inner = el('div', cls: 'felga-settings', children: [
+          el('div', cls: 'felga-pass-line', children: [renameWord, renamePlus]),
+          el('div', cls: 'felga-pass-line', children: [passWord, passPlus]),
+          passBox,
+        ]);
+        settingsBox
+          ..textContent = ''
+          ..append(inner);
+        felgaSlideOpen(inner);
+        return;
       }
+      // Shut: everything opened in it is shut too.
+      for (final p in [passPlus, renamePlus]) {
+        if (p.classList.contains('open')) p.click();
+      }
+      final inner = settingsBox.firstElementChild;
+      if (inner != null) felgaSlideShut(inner as web.HTMLElement);
     },
   );
+  final settingsWord = button(tr('settings'), cls: 'felga-pass-word', onPressed: (_) => settingsPlus.click());
   return el('div', cls: 'plan-top', children: [
-    el('p', cls: 'plan-title', text: entry.name.isEmpty ? tr('Plan') : entry.name),
-    el('div', cls: 'plan-settings-line', children: [
-      button(tr('settings'), cls: 'felga-pass-word', onPressed: (_) => plus.click()),
-      plus,
+    title,
+    el('div', cls: 'felga-pass plan-settings-col', children: [
+      el('div', cls: 'felga-pass-line', children: [settingsWord, settingsPlus]),
+      settingsBox,
     ]),
-    box,
+    renameBox,
   ]);
 }
 
