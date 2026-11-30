@@ -1884,13 +1884,10 @@ body.money-pad-open { padding-bottom: 240px; }
   color: var(--fg); font: inherit; color-scheme: dark;
 }
 .plan-add-btn { min-width: 0; height: 42px; padding: 0 22px; margin: 0; font-size: 0.95rem; }
-/* Who came: a box to tick for every member (those who said Yes ticked). */
-.plan-confirm .hint { margin: 0 0 6px; text-align: left; }
+/* Who came (in the History): a box to tick for every member (those who said Yes ticked). */
 .plan-checks { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 8px; }
 .plan-check { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; }
 .plan-check input { width: 18px; height: 18px; accent-color: var(--white); }
-.plan-confirm .plan-corner { margin-top: 6px; }
-.plan-confirm .plan-add-btn { margin: 0; }
 .plan-stats { grid-template-columns: minmax(0, auto) minmax(min-content, auto) minmax(min-content, auto) auto; column-gap: clamp(8px, calc((100vw - 300px) / 3), 26px); align-items: center; margin: 4px auto 6px; }
 .plan-stats > .felga-reset-x { justify-self: end; }
 .plan-member-part { display: flex; flex-direction: column; align-items: center; margin: 2px 0 0; }
@@ -2005,3 +2002,23 @@ body.money-pad-open { padding-bottom: 240px; }
 .plan-stats:not(.editing) .plan-count { pointer-events: none; }
 .plan-stats.editing .plan-count { border-color: var(--line-strong); background: #111; text-align: center; cursor: text; }
 .plan-stats.editing .plan-count:focus { border-color: var(--fg); }
+/* History, at the very bottom: a line for each training and match that was
+   (a dot while who came is not confirmed); pressed, the time and the
+   address, and who came (or the boxes to tick) glide open under it. */
+.plan-history-head {
+  flex: 1 1 auto; min-width: 0; min-height: 36px; display: flex; align-items: center; flex-wrap: wrap; gap: 2px 10px;
+  padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.plan-history-head .plan-history-kind { margin-right: 0; }
+.plan-history-head[aria-expanded="true"] .plan-history-day { text-decoration: underline; text-underline-offset: 3px; }
+.plan-history-dot {
+  width: 8px; height: 8px; border-radius: 50%; background: var(--white); box-shadow: 0 0 6px 1px rgba(255, 255, 255, 0.6);
+}
+.plan-history-detail {
+  margin: 0 0 8px; padding: 8px 12px 6px; border: 1px solid var(--line-strong); border-radius: 14px;
+}
+.plan-history.match + .plan-history-box .plan-history-detail { border-color: var(--white); }
+.plan-history-when { margin: 0 0 6px; font-weight: 700; overflow-wrap: break-word; }
+.plan-history-detail .hint { margin: 0 0 6px; text-align: left; }
+.plan-history-detail .plan-corner { margin: 6px -8px -2px 0; }
+.plan-history-detail .plan-add-btn { margin: 0 8px 4px 0; }

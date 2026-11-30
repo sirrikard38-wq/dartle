@@ -201,6 +201,8 @@ void _openPlan(ViewContext ctx, PlanEntry entry) {
   _openTerms.clear();
   _addingMember = false;
   _editingTerm = null;
+  _openHistory.clear();
+  _fixingHistory.clear();
   ctx.showPage(MenuPage.plan);
 }
 
@@ -422,6 +424,10 @@ bool _slideEdit = false;
 /// Whether the line for a new member is open (under Attendance).
 bool _addingMember = false;
 
+/// The lines of the History open (by term key), and those being ticked anew.
+final Set<String> _openHistory = {};
+final Set<String> _fixingHistory = {};
+
 /// The Plan open: this week's trainings and matches, each with this phone's
 /// answer (Yes / No / Maybe) and everyone's - held long, they jiggle and can
 /// be put in another order;
@@ -472,8 +478,8 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
         f.place,
         button(tr('Add training'), cls: 'cta plan-add-btn', onPressed: (_) {
           if (f.time.value.isEmpty) return;
-          book.slots.add(
-              PlanSlot(id: PlanBook.newId(), weekday: f.day(), time: f.time.value, place: f.place.value.trim()));
+          book.slots
+              .add(PlanSlot(id: PlanBook.newId(), weekday: f.day(), time: f.time.value, place: f.place.value.trim()));
           _planAdd = _PlanAdd.none;
           changed();
           draw();
@@ -736,40 +742,18 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
       ]));
     }
 
-    // Who came: the terms of the last 3 weeks not confirmed yet, then everyone's count.
+    // Attendance: how often everyone came (who came to each training and
+    // match is confirmed in the History, at the very bottom).
     body
       ..append(felgaArrow())
       ..append(el('h3', cls: 'felga-title', text: tr('Attendance')));
-    final past = [
-      for (final t in book.terms(now.subtract(const Duration(days: 21)), now))
-        if (!book.confirmed(t.key) && !book.removed.contains(t.key)) t,
-    ].reversed;
-    for (final term in past) {
-      final came = {
-        for (final m in book.members)
-          if (book.voteOf(term.key, m.id) == PlanVote.yes) m.id,
-      };
-      body.append(el('div', cls: 'plan-term plan-confirm', children: [
-        el('p', cls: 'plan-term-title', text: term.match ? tr('Match') : tr('Training')),
-        el('p', cls: 'plan-when', text: _when(term.start)),
-        el('p', cls: 'hint', text: tr('Who came?')),
-        el('div', cls: 'plan-checks', children: [
-          for (final m in byName) _check(m.name, came.contains(m.id), (on) => on ? came.add(m.id) : came.remove(m.id)),
-        ]),
-        el('div', cls: 'plan-corner', children: [
-          button(tr('Confirm'), cls: 'cta plan-add-btn', onPressed: (_) {
-            book.confirm(term.key, came);
-            changed();
-            draw();
-          }),
-        ]),
-      ]));
-    }
     // Everyone, A to Ž, with how often they came; under them a + - pressed,
     // the line for a new member glides open, every name is underlined (pressed:
     // typed anew in its place) and an X comes right of it (to throw them out).
-    if (book.came.isEmpty && past.isEmpty) {
-      body.append(el('p', cls: 'hint plan-empty', text: tr('After each training or match, confirm here who came.')));
+    if (book.came.isEmpty) {
+      body.append(el('p',
+          cls: 'hint plan-empty',
+          text: tr('After each training or match, confirm who came in the History at the bottom.')));
     }
     // A name pressed (while the + is open): a box in its place to type it anew.
     void rename(web.HTMLElement cell, PlanMember m) {
@@ -880,11 +864,12 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
     }
 
     final grid = el('div', cls: 'felga-grid plan-stats${_addingMember ? ' editing' : ''}', children: [
-        el('span'),
-        el('span', cls: 'felga-head', text: tr('Trainings')),
-        el('span', cls: 'felga-head', text: tr('Matches')),
-        el('span'),
-        for (final m in byName) ...() {
+      el('span'),
+      el('span', cls: 'felga-head', text: tr('Trainings')),
+      el('span', cls: 'felga-head', text: tr('Matches')),
+      el('span'),
+      for (final m in byName)
+        ...() {
           late final web.HTMLButtonElement name;
           name = button(m.name, cls: 'felga-cell name plan-name', onPressed: (_) {
             if (_addingMember) rename(name, m);
@@ -902,7 +887,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
             }),
           ];
         }(),
-      ]);
+    ]);
     fitCounts(grid);
     if (byName.isNotEmpty) body.append(grid);
     final memberBox = el('div', cls: 'plan-member-box');
@@ -917,7 +902,8 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
           draw();
         },
       );
-      final inner = el('div', cls: 'plan-new-member', children: [el('p', cls: 'hint', text: tr('Add a member')), newName.line]);
+      final inner =
+          el('div', cls: 'plan-new-member', children: [el('p', cls: 'hint', text: tr('Add a member')), newName.line]);
       memberBox.append(inner);
       newName.fit();
       return inner;
@@ -952,9 +938,12 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
     ]));
     if (_addingMember) memberLine();
 
-    // History: each training and match that was, the latest first - its
-    // day, Training or Match, and an X (to take it out of the history and
-    // the counts).
+    // History, at the very bottom: each training and match that was, the
+    // latest first - its day, Training or Match (a dot, the last 3 weeks, while who came is not
+    // confirmed yet) and an X (to take it out of the history and the counts).
+    // Pressed, it glides open under it: the time and the address, then who
+    // came and who did not (Change: ticked anew) - or, not confirmed yet, a
+    // box to tick for every member (those who said Yes ticked) and Confirm.
     final history = book.history(now);
     if (history.isNotEmpty) {
       body
@@ -963,20 +952,109 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
     }
     for (final term in history) {
       final day = _day(term.start);
-      body.append(el('div', cls: 'plan-line plan-history${term.match ? ' match' : ''}', children: [
-        el('span', cls: 'plan-history-day', text: day),
-        el('span', cls: 'plan-history-kind', text: term.match ? tr('Match') : tr('Training')),
-        _cross(term.match ? tr('Delete this match from the history') : tr('Delete this training from the history'), () {
-          felgaAsk(
-              term.match
-                  ? tr('Delete the match of {day} from the history?', {'day': day})
-                  : tr('Delete the training of {day} from the history?', {'day': day}), () {
-            book.removed.add(term.key);
-            changed();
-            draw();
-          });
-        }),
-      ]));
+      final confirmed = book.confirmed(term.key);
+      final box = el('div', cls: 'plan-history-box');
+
+      web.HTMLElement details() {
+        final place = book.placeOf(term);
+        final time = '${_two(term.start.hour)}:${_two(term.start.minute)}';
+        final inner = el('div', cls: 'plan-history-detail', children: [
+          el('p', cls: 'plan-history-when', text: place.isEmpty ? time : '$time · $place'),
+        ]);
+        if (confirmed && !_fixingHistory.contains(term.key)) {
+          final came = [
+            for (final m in byName)
+              if (book.cameTo(term.key, m.id)) m.name,
+          ];
+          final not = [
+            for (final m in byName)
+              if (book.came[term.key]?[m.id]?.value == 'n') m.name,
+          ];
+          inner.append(el('div', cls: 'plan-names', children: [
+            el('p', children: [
+              el('span', cls: 'plan-names-word', text: '${tr('Came')}: '),
+              el('span', text: came.isEmpty ? '–' : came.join(', ')),
+            ]),
+            if (not.isNotEmpty)
+              el('p', cls: 'plan-none', children: [
+                el('span', cls: 'plan-names-word', text: '${tr('Did not come')}: '),
+                el('span', text: not.join(', ')),
+              ]),
+          ]));
+          inner.append(el('div', cls: 'plan-corner', children: [
+            button(tr('Change'), cls: 'plan-answers', onPressed: (_) {
+              _fixingHistory.add(term.key);
+              draw();
+            }),
+          ]));
+          return inner;
+        }
+        final came = confirmed
+            ? {
+                for (final m in book.members)
+                  if (book.cameTo(term.key, m.id)) m.id,
+              }
+            : {
+                for (final m in book.members)
+                  if (book.voteOf(term.key, m.id) == PlanVote.yes) m.id,
+              };
+        inner
+          ..append(el('p', cls: 'hint', text: tr('Who came?')))
+          ..append(el('div', cls: 'plan-checks', children: [
+            for (final m in byName)
+              _check(m.name, came.contains(m.id), (on) => on ? came.add(m.id) : came.remove(m.id)),
+          ]))
+          ..append(el('div', cls: 'plan-corner', children: [
+            button(tr('Confirm'), cls: 'cta plan-add-btn', onPressed: (_) {
+              book.confirm(term.key, came);
+              _fixingHistory.remove(term.key);
+              changed();
+              draw();
+            }),
+          ]));
+        return inner;
+      }
+
+      final open = _openHistory.contains(term.key);
+      late final web.HTMLButtonElement head;
+      head = button('', cls: 'plan-history-head', attrs: {'aria-expanded': '$open'}, onPressed: (_) {
+        if (_openHistory.remove(term.key)) {
+          _fixingHistory.remove(term.key);
+          head.setAttribute('aria-expanded', 'false');
+          final inner = box.firstElementChild;
+          if (inner != null) felgaSlideShut(inner as web.HTMLElement);
+          return;
+        }
+        _openHistory.add(term.key);
+        head.setAttribute('aria-expanded', 'true');
+        final inner = details();
+        box
+          ..textContent = ''
+          ..append(inner);
+        felgaSlideOpen(inner);
+      })
+        ..append(el('span', cls: 'plan-history-day', text: day))
+        ..append(el('span', cls: 'plan-history-kind', text: term.match ? tr('Match') : tr('Training')));
+      if (!confirmed && term.start.isAfter(now.subtract(const Duration(days: 21)))) {
+        head.append(el('span', cls: 'plan-history-dot', attrs: {'title': tr('Who came is not confirmed yet')}));
+      }
+      body
+        ..append(el('div', cls: 'plan-line plan-history${term.match ? ' match' : ''}', children: [
+          head,
+          _cross(term.match ? tr('Delete this match from the history') : tr('Delete this training from the history'),
+              () {
+            felgaAsk(
+                term.match
+                    ? tr('Delete the match of {day} from the history?', {'day': day})
+                    : tr('Delete the training of {day} from the history?', {'day': day}), () {
+              book.removed.add(term.key);
+              changed();
+              draw();
+            });
+          }),
+        ]))
+        ..append(box);
+      if (open) box.append(details());
     }
   };
 
@@ -1234,8 +1312,8 @@ web.HTMLInputElement _placeInput(String place) => el('input', cls: 'plan-input p
     days.textContent = '';
     for (var d = 1; d <= 7; d++) {
       final value = d;
-      days.append(button(_dayShort(d), cls: 'chip${d == picked ? ' selected' : ''}', ariaLabel: _dayName(d),
-          onPressed: (_) {
+      days.append(
+          button(_dayShort(d), cls: 'chip${d == picked ? ' selected' : ''}', ariaLabel: _dayName(d), onPressed: (_) {
         picked = value;
         drawDays();
       }));
@@ -1251,8 +1329,9 @@ web.HTMLInputElement _placeInput(String place) => el('input', cls: 'plan-input p
         {required String date, required String time, String place = '', String? min}) =>
     (
       date: el('input',
-          cls: 'plan-input',
-          attrs: {'type': 'date', 'value': date, if (min != null) 'min': min, 'aria-label': tr('Date')}) as web.HTMLInputElement,
+              cls: 'plan-input',
+              attrs: {'type': 'date', 'value': date, if (min != null) 'min': min, 'aria-label': tr('Date')})
+          as web.HTMLInputElement,
       time: el('input', cls: 'plan-input', attrs: {'type': 'time', 'value': time, 'aria-label': tr('Time')})
           as web.HTMLInputElement,
       place: _placeInput(place),
