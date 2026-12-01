@@ -1798,15 +1798,17 @@ void _copy(String text) {
 final Set<String> _openResets = {};
 
 /// A question in a popup with Yes and No; [yes] runs on Yes.
-void _ask(String question, void Function() yes) =>
-    _choose(question, [(tr('Yes'), yes), (tr('No'), () {})], secondLast: true);
+void _ask(String question, void Function() yes, {String? note}) =>
+    _choose(question, [(tr('Yes'), yes), (tr('No'), () {})], secondLast: true, note: note);
 
 /// A question in a popup with its [answers] side by side, each running its
 /// own; the popup closes on any. [secondLast]: the last one is the quiet one.
-/// [stacked]: one under the other.
-void _choose(String question, List<(String, void Function())> answers, {bool secondLast = false, bool stacked = false}) {
+/// [stacked]: one under the other. [note]: a quieter line under the question.
+void _choose(String question, List<(String, void Function())> answers,
+    {bool secondLast = false, bool stacked = false, String? note}) {
   showModal(title: tr('Reset'), showTitle: false, body: [
     modalLine(question),
+    if (note != null) el('p', cls: 'hint felga-ask-note', text: note),
     el('div', cls: stacked ? 'felga-ask felga-ask-list' : 'felga-ask', children: [
       for (final (i, (label, run)) in answers.indexed)
         button(label, cls: secondLast && i == answers.length - 1 ? 'cta secondary' : 'cta', onPressed: (_) {
@@ -2236,7 +2238,7 @@ web.HTMLButtonElement felgaTurningPlus({
 
 void felgaSlideOpen(web.HTMLElement box) => _slideOpen(box);
 void felgaSlideShut(web.HTMLElement box) => _slideShut(box);
-void felgaAsk(String question, void Function() yes) => _ask(question, yes);
+void felgaAsk(String question, void Function() yes, {String? note}) => _ask(question, yes, note: note);
 void felgaChoose(String question, List<(String, void Function())> answers, {bool secondLast = false, bool stacked = false}) =>
     _choose(question, answers, secondLast: secondLast, stacked: stacked);
 void felgaCopyText(String text) => _copy(text);

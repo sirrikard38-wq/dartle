@@ -202,8 +202,7 @@ void _openPlan(ViewContext ctx, PlanEntry entry) {
   _planAdd = _PlanAdd.none;
   _openTerms.clear();
   _addingMember = false;
-  _addingPlace = false;
-  _addingTime = false;
+  _addingPoll = false;
   _openPoll = false;
   _editingTerm = null;
   _openHistory.clear();
@@ -432,8 +431,7 @@ bool _addingMember = false;
 
 /// Under "When training?": whether the line for a new place is open (an X
 /// by every place), and whether who picked what is open.
-bool _addingPlace = false;
-bool _addingTime = false;
+bool _addingPoll = false;
 bool _openPoll = false;
 
 /// The lines of the History open (by term key), and those being ticked anew.
@@ -890,26 +888,70 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
     // Time: a box for the time and Add.
     poll.append(el('p', cls: 'plan-term-title plan-poll-label', text: tr('Time')));
     if (book.times.isEmpty) poll.append(el('p', cls: 'hint plan-poll-hint', text: tr('No time yet: add one with the +.')));
-    // The X by each is there only while the + under the list is open.
-    final timeList = el('div', cls: 'plan-pick-list${_addingTime ? ' editing' : ''}', children: [
+    // The times side by side, at most 3 in a row; the X by each (there only
+    // while the + under the places is open) has its room kept, so opening
+    // the + moves nothing.
+    final timeList = el('div', cls: 'plan-pick-list plan-time-list${_addingPoll ? ' editing' : ''}', children: [
       for (final t in book.times)
         pickLine(t, PlanBook.pollTimeKey(monday, t),
             deleteLabel: tr('Delete the time {time}', {'time': t}),
             deleteQuestion: tr('Delete the time {time}?', {'time': t}),
             delete: () => book.times.remove(t)),
     ]);
+    poll.append(timeList);
+
+    // Place: a line for its name.
+    final places = [...book.places]..sort((a, b) => nameOrder(a.name, b.name));
+    web.HTMLElement makeArrow(PlanPlace p) =>
+        button('', cls: 'plan-make', ariaLabel: tr('Create a training at {place}', {'place': p.name}),
+            onPressed: (_) {
+          final best = book.pollBest(DateTime.now());
+          felgaAsk(
+              tr('Create a training on {day} at {time}, {place}?',
+                  {'day': _day(best.day), 'time': best.time, 'place': p.name}), () {
+            book.addOnce(best.day, best.time, p.name);
+            changed();
+            draw();
+          }, note: tr('All the details can be changed later.'));
+        })
+          ..appendChild(dartIcon() as web.Node);
+    poll.append(el('p', cls: 'plan-term-title plan-poll-label', text: tr('Place')));
+    if (places.isEmpty) poll.append(el('p', cls: 'hint plan-poll-hint', text: tr('No place yet: add one with the +.')));
+    // The places in columns: the names in the middle of theirs, the darts
+    // one under the other, the X's (there only while the + is open) to the
+    // right; their room kept, so opening the + moves nothing.
+    final placeList = el('div', cls: 'plan-pick-list plan-place-list${_addingPoll ? ' editing' : ''}', children: [
+      for (final p in places)
+        pickLine(p.name, PlanBook.pollPlaceKey(monday, p.id),
+            deleteLabel: tr('Delete the place {name}', {'name': p.name}),
+            deleteQuestion: tr('Delete the place {name}?', {'name': p.name}),
+            delete: () => book.places.removeWhere((x) => x.id == p.id),
+            arrow: makeArrow(p)),
+    ]);
     poll
-      ..append(timeList)
+      ..append(placeList)
+      // One + under the places, for the times and the places: open, a box
+      // for a new time, a line for a new place, and the X's by both lists.
       ..append(plusPart(
-          focusKey: 'plan-time',
-          label: tr('Add a time'),
-          open: _addingTime,
+          focusKey: 'plan-place',
+          label: tr('Add a time or a place'),
+          open: _addingPoll,
           onOpen: (open) {
-            _addingTime = open;
+            _addingPoll = open;
             timeList.classList.toggle('editing', open);
+            placeList.classList.toggle('editing', open);
           },
           line: (box) {
             final time = _timeBox('19:00');
+            final newPlace = felgaNameLine(
+              label: tr('Place'),
+              room: () => web.window.innerWidth - 170.0,
+              onConfirm: (typed) {
+                book.places.add(PlanPlace(id: PlanBook.newId(), name: typed.trim()));
+                changed();
+                draw();
+              },
+            );
             final inner = el('div', cls: 'plan-new-member', children: [
               el('p', cls: 'hint', text: tr('Add a time')),
               el('div', cls: 'plan-add-row', children: [
@@ -925,61 +967,9 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
                   draw();
                 }),
               ]),
+              el('p', cls: 'hint plan-add-place-hint', text: tr('Add a place')),
+              newPlace.line,
             ]);
-            box.append(inner);
-            return inner;
-          }));
-
-    // Place: a line for its name.
-    final places = [...book.places]..sort((a, b) => nameOrder(a.name, b.name));
-    web.HTMLElement makeArrow(PlanPlace p) =>
-        button('', cls: 'plan-make', ariaLabel: tr('Create a training at {place}', {'place': p.name}),
-            onPressed: (_) {
-          final best = book.pollBest(DateTime.now());
-          felgaAsk(
-              tr('Create a training on {day} at {time}, {place}?',
-                  {'day': _day(best.day), 'time': best.time, 'place': p.name}), () {
-            book.addOnce(best.day, best.time, p.name);
-            changed();
-            draw();
-          });
-        })
-          ..appendChild(dartIcon() as web.Node);
-    poll.append(el('p', cls: 'plan-term-title plan-poll-label', text: tr('Place')));
-    if (places.isEmpty) poll.append(el('p', cls: 'hint plan-poll-hint', text: tr('No place yet: add one with the +.')));
-    // The places in columns: the names in the middle of theirs, the darts
-    // one under the other, the X's (there only while the + is open) to the
-    // right; their room kept, so opening the + moves nothing.
-    final placeList = el('div', cls: 'plan-pick-list plan-place-list${_addingPlace ? ' editing' : ''}', children: [
-      for (final p in places)
-        pickLine(p.name, PlanBook.pollPlaceKey(monday, p.id),
-            deleteLabel: tr('Delete the place {name}', {'name': p.name}),
-            deleteQuestion: tr('Delete the place {name}?', {'name': p.name}),
-            delete: () => book.places.removeWhere((x) => x.id == p.id),
-            arrow: makeArrow(p)),
-    ]);
-    poll
-      ..append(placeList)
-      ..append(plusPart(
-          focusKey: 'plan-place',
-          label: tr('Add a place'),
-          open: _addingPlace,
-          onOpen: (open) {
-            _addingPlace = open;
-            placeList.classList.toggle('editing', open);
-          },
-          line: (box) {
-            final newPlace = felgaNameLine(
-              label: tr('Place'),
-              room: () => web.window.innerWidth - 170.0,
-              onConfirm: (typed) {
-                book.places.add(PlanPlace(id: PlanBook.newId(), name: typed.trim()));
-                changed();
-                draw();
-              },
-            );
-            final inner = el('div',
-                cls: 'plan-new-member', children: [el('p', cls: 'hint', text: tr('Add a place')), newPlace.line]);
             box.append(inner);
             newPlace.fit();
             return inner;

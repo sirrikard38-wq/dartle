@@ -2052,6 +2052,15 @@ body.money-pad-open { padding-bottom: 240px; }
    the other; the X's room kept while hidden, so the + opening moves nothing. */
 .plan-place-list { display: grid; grid-template-columns: minmax(0, max-content) auto auto; justify-content: center; align-items: center; row-gap: 6px; }
 .plan-place-list > .plan-pick-line { display: contents; }
+/* Times: side by side, 3 at most in a row, the X right of each - its room
+   kept while hidden, so the + opening moves nothing. */
+.plan-time-list { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 6px 4px; max-width: 350px; margin: 0 auto; }
+.plan-time-list .plan-pick-line { gap: 0; }
+.plan-time-list .plan-pick-row { padding: 0 8px; gap: 5px; white-space: nowrap; }
+.plan-time-list .felga-reset-x { width: 26px; }
+.plan-time-list:not(.editing) .felga-reset-x { display: flex; visibility: hidden; }
+.plan-new-member .hint.plan-add-place-hint { margin-top: 12px; }
+.felga-ask-note { margin: -2px 0 0; font-size: 0.85rem; }
 .plan-place-list .plan-pick-row { justify-self: end; }
 .plan-place-list .plan-pick-row > span:first-child { text-align: right; }
 /* The days, Monday to Sunday, in one row: the day, its date under it, how
