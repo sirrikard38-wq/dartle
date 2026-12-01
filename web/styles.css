@@ -1888,7 +1888,16 @@ body.money-pad-open { padding-bottom: 240px; }
 .plan-checks { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 8px; }
 .plan-check { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; }
 .plan-check input { width: 18px; height: 18px; accent-color: var(--white); }
-.plan-stats { grid-template-columns: minmax(0, auto) minmax(min-content, auto) minmax(min-content, auto) auto; column-gap: clamp(8px, calc((100vw - 300px) / 3), 26px); align-items: center; margin: 4px auto 6px; }
+/* Attendance: a room on the left as wide as the X's column on the right, so
+   the names and the numbers are in the middle; the X's at the far right. */
+.plan-stats {
+  /* the X's column, and the room left as wide (a little less below 360 px,
+     so a long name keeps its words) */
+  --x-room: clamp(30px, calc(30px + (100vw - 360px) / 5), 44px);
+  --x-pad: max(16px, calc(var(--x-room) - max(0px, 360px - 100vw) * 0.35));
+  grid-template-columns: var(--x-pad) minmax(0, auto) minmax(min-content, auto) minmax(min-content, auto) var(--x-room);
+  column-gap: clamp(6px, calc((100vw - 300px) / 6), 16px); align-items: center; margin: 4px auto 6px; max-width: 100%;
+}
 .plan-stats > .felga-reset-x { justify-self: end; }
 .plan-member-part { display: flex; flex-direction: column; align-items: center; margin: 2px 0 0; }
 .plan-member-part > .menu-plus { width: 48px; height: 48px; }

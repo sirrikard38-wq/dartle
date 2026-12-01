@@ -1069,12 +1069,12 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
     // "2/3": how often they came, of how many. While the + is open each
     // number is in a box: pressed, a new one is typed over it (Enter or
     // pressing away keeps it), and from then on it counts on from there.
-    // Every box as wide as the longest number in them (one digit, mostly),
-    // so the names keep their room.
+    // Every box ready for two digits, and as wide as the longest number in
+    // them once one has more, so every number is seen whole.
     void fitCounts(web.Element? grid) {
       if (grid == null) return;
       final all = grid.querySelectorAll('.plan-count');
-      var digits = 1;
+      var digits = 2;
       for (var i = 0; i < all.length; i++) {
         final length = (all.item(i) as web.HTMLInputElement).value.length;
         if (length > digits) digits = length;
@@ -1118,6 +1118,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
             box.blur();
           } else if (event.key == 'Escape') {
             show();
+            fitCounts(box.closest('.plan-stats'));
             box.blur();
           }
         });
@@ -1137,7 +1138,10 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
       return el('span', cls: 'felga-cell num plan-counts', children: [boxes[0], textNode('/'), boxes[1]]);
     }
 
+    // A room on the left as wide as the X's on the right, so the names and
+    // the numbers are in the middle.
     final grid = el('div', cls: 'felga-grid plan-stats${_addingMember ? ' editing' : ''}', children: [
+      el('span'),
       el('span'),
       el('span', cls: 'felga-head', text: tr('Trainings')),
       el('span', cls: 'felga-head', text: tr('Matches')),
@@ -1149,6 +1153,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
             if (_addingMember) rename(name, m);
           });
           return [
+            el('span'),
             name,
             countCell(m, matches: false),
             countCell(m, matches: true),
