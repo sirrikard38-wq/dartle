@@ -2024,3 +2024,19 @@ body.money-pad-open { padding-bottom: 240px; }
 .plan-delete { margin: 0; }
 /* A match's fourth answer (I come if people are missing) on a row of its own. */
 .plan-votes.four .plan-vote:last-child { grid-column: 1 / -1; }
+/* When training?: this week or the next, then a chip for each day of it and
+   each place (picked: white), the number of who picked it by its word; a +
+   for a new place under them (an X by every place while it is open). */
+.plan-votes.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.plan-poll .plan-poll-label { margin: 12px 0 6px; text-align: center; }
+.plan-poll-hint { margin: 2px 0 4px; text-align: center; }
+.plan-picks { margin: 0; }
+.plan-pick { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; max-width: 100%; color: var(--fg); font: inherit; font-size: 0.9rem; cursor: pointer; }
+.plan-pick > span:first-child { min-width: 0; overflow-wrap: anywhere; text-align: left; }
+.plan-pick-count { flex: none; min-width: 1.3em; padding: 1px 5px; border-radius: 10px; background: var(--line-strong); font-size: 0.8rem; font-weight: 700; text-align: center; }
+.plan-pick.selected { color: var(--ink); font-weight: 700; }
+.plan-pick.selected .plan-pick-count { background: var(--ink); color: var(--white); }
+.plan-pick.past { opacity: 0.35; cursor: default; }
+.plan-place-pick { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; min-width: 0; }
+.plan-place-part { margin: 6px 0 0; }
+.plan-poll > .plan-corner { margin: 4px -8px -2px 0; }

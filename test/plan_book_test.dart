@@ -160,6 +160,45 @@ void main() {
     expect(planInOrder(week, const []).map((t) => t.key), week.map((t) => t.key));
   });
 
+  test('when training: this week or the next for everyone, days and places picked, saved and shared', () async {
+    final base = plan();
+    final riko = base.members.first.id, tin = base.members.last.id;
+    final wednesday = DateTime(2026, 12, 2, 10);
+    final monday = DateTime(2026, 11, 30), next = DateTime(2026, 12, 7);
+    expect(planMonday(DateTime(2026, 12, 6, 23)), monday); // Sunday: the week's Monday
+    expect(planMonday(DateTime(2027, 1, 1)), DateTime(2026, 12, 28)); // across a year
+    // None picked: this week. Next week picked: next week, until it is this one.
+    expect(base.pollMonday(wednesday), monday);
+    base.setPollWeek(next);
+    expect(base.pollMonday(wednesday), next);
+    expect(base.pollMonday(DateTime(2026, 12, 9)), next); // now this week
+    expect(base.pollMonday(DateTime(2026, 12, 16)), DateTime(2026, 12, 14)); // gone by: this week
+    base.places.add(PlanPlace(id: 'h', name: 'Hall'));
+    final saved = PlanBook.fromJson(base.toJson());
+    expect(saved.pollMonday(wednesday), next);
+    expect(saved.places.map((p) => p.name), ['Hall']);
+    // Two phones: each one's picks kept, a place added on one, the later week wins.
+    final a = PlanBook.fromJson(base.toJson())
+      ..pick(PlanBook.pollDayKey(next, DateTime.thursday), riko, true)
+      ..pick(PlanBook.pollPlaceKey(next, 'h'), riko, true);
+    await Future<void>.delayed(const Duration(milliseconds: 2));
+    final b = PlanBook.fromJson(base.toJson())..pick(PlanBook.pollDayKey(next, DateTime.thursday), tin, true);
+    b.places.add(PlanPlace(id: 'c', name: 'Club'));
+    b.setPollWeek(monday);
+    final out = PlanBook.merged(base, a, PlanBook.merged(base, b, base));
+    expect(out.pickers(PlanBook.pollDayKey(next, DateTime.thursday)).map((m) => m.name), ['Riko', 'Tin']);
+    expect(out.pickers(PlanBook.pollPlaceKey(next, 'h')).map((m) => m.name), ['Riko']);
+    expect(out.places.map((p) => p.name), ['Hall', 'Club']);
+    expect(out.pollMonday(wednesday), monday);
+    // Picked off again: no longer counted; the picks of another week apart.
+    await Future<void>.delayed(const Duration(milliseconds: 2));
+    out.pick(PlanBook.pollDayKey(next, DateTime.thursday), riko, false);
+    expect(out.pickers(PlanBook.pollDayKey(next, DateTime.thursday)).map((m) => m.name), ['Tin']);
+    expect(out.pickers(PlanBook.pollDayKey(monday, DateTime.thursday)), isEmpty);
+    // The history and the counts know nothing of the picks.
+    expect(out.history(DateTime(2026, 12, 20)).any((t) => t.key.startsWith('w:')), isFalse);
+  });
+
   test('a new match starts on Friday at 19:00, then a week after the last one', () {
     // Sunday 29.11.2026, no match yet: Friday 4.12. at 19:00.
     expect(nextMatch(PlanBook(), DateTime(2026, 11, 29, 10)), (date: '2026-12-04', time: '19:00'));
