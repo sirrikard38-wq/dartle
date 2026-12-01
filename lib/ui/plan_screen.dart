@@ -802,11 +802,13 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
     ]));
     if (mine == null) poll.append(el('p', cls: 'hint plan-poll-hint', text: tr('Only members can answer.')));
 
-    // A day, a time or a place to pick: its word and how many picked it.
-    web.HTMLButtonElement pickChip(String word, String key, {bool past = false, String cls = 'chip plan-pick'}) {
+    // A day, a time or a place to pick: its word (a day: its date under it)
+    // and how many picked it.
+    web.HTMLButtonElement pickChip(String word, String key,
+        {bool past = false, String cls = 'chip plan-pick', String? under}) {
       final on = mine != null && book.picked(key, mine.id);
       final count = book.pickers(key).length;
-      return button('',
+      final chip = button('',
           cls: '$cls${on ? ' selected' : ''}${past ? ' past' : ''}',
           attrs: {'aria-pressed': '$on', if (past || mine == null) 'disabled': ''}, onPressed: (_) {
         if (mine == null || past) return;
@@ -814,17 +816,21 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
         changed();
         draw();
       })
-        ..append(el('span', text: word))
-        ..append(el('span', cls: 'plan-pick-count', text: '$count'));
+        ..append(el('span', text: word));
+      if (under != null) chip.append(el('span', cls: 'plan-pick-date', text: under));
+      return chip..append(el('span', cls: 'plan-pick-count', text: '$count'));
     }
 
+    // The days Monday to Sunday in one row: each its day, its date under
+    // it, and under that how many picked it.
     final days = [for (var i = 0; i < 7; i++) DateTime(monday.year, monday.month, monday.day + i)];
     poll
       ..append(el('p', cls: 'plan-term-title plan-poll-label', text: tr('Day')))
-      ..append(el('div', cls: 'chips plan-picks', children: [
+      ..append(el('div', cls: 'plan-days', children: [
         for (final day in days)
-          pickChip('${_dayShort(day.weekday)} ${_two(day.day)}.${_two(day.month)}.',
-              PlanBook.pollDayKey(monday, day.weekday),
+          pickChip(_dayShort(day.weekday), PlanBook.pollDayKey(monday, day.weekday),
+              cls: 'plan-pick plan-pick-day',
+              under: '${_two(day.day)}.${_two(day.month)}.',
               past: day.isBefore(today)),
       ]));
 
