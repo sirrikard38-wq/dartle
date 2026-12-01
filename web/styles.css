@@ -675,16 +675,16 @@ h3 { font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; margi
 .modal-line.top { text-align: right; margin-bottom: 4px; color: var(--muted); }
 /* The checkout number, in the middle of the popup above all the boards. */
 .modal-number { margin: 0 0 16px; text-align: center; font-size: 2.6rem; font-weight: 800; line-height: 1; }
-/* Close sits under everything, in the middle: a white box like the answer boxes
-   (and the white of the marks on the boards). Its 32px top margin leaves a clear
-   space between the last board (and its row of dart boxes) and the button. */
-.modal-close {
-  display: block; margin: 32px auto 4px; min-width: 130px; height: 46px; padding: 0 24px;
-  border: 2px solid var(--white); border-radius: 0;
-  background: var(--white); color: var(--ink);
-  font-size: 1rem; font-weight: 700;
+/* An X in the top right corner closes the popup (no Close button under it).
+   It floats, so the lines at the top end before it instead of under it. */
+.modal-x {
+  float: right; display: flex; align-items: center; justify-content: center;
+  width: 36px; height: 36px; margin: -10px -10px 4px 10px; padding: 0;
+  border: 0; background: none; color: var(--muted); cursor: pointer;
 }
-.modal-close:hover { background: var(--offwhite); }
+.modal-x svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.modal-x:hover, .modal-x:active, .modal-x:focus-visible { color: var(--fg); }
+.modal-body::after { content: ''; display: block; clear: both; }
 /* Three boards to a row where there is room, two on a phone. Every row is
    centred, so a last row with fewer boards sits in the middle. */
 .possibilities { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px 12px; }

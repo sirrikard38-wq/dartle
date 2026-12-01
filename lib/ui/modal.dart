@@ -14,22 +14,26 @@ void closeModal() {
   _open = null;
 }
 
-/// A popup with a [title] and a [body]. It closes with the Close button, a
-/// press on the dark area around it, or Escape. It lives on the page itself, so
-/// the screen behind it can redraw without losing it. With [showTitle] false the
-/// title is not drawn (screen readers still hear it).
+/// A popup with a [title] and a [body]. It closes with the X in its top right
+/// corner, a press on the dark area around it, or Escape. It lives on the page
+/// itself, so the screen behind it can redraw without losing it. With
+/// [showTitle] false the title is not drawn (screen readers still hear it).
 void showModal({required String title, required List<web.Node> body, bool showTitle = true}) {
   closeModal();
-  final close = button(tr('Close'), cls: 'modal-close', onPressed: (_) => closeModal());
+  // The X first, floating right: the lines at the top make room for it.
+  final close = button('', cls: 'modal-x', ariaLabel: tr('Close'), onPressed: (_) => closeModal())
+    ..append(svg('svg', attrs: {'viewBox': '0 0 24 24', 'aria-hidden': 'true'}, children: [
+      svg('path', attrs: {'d': 'M6 6 L18 18 M18 6 L6 18'}),
+    ]));
   final backdrop = el('div', cls: 'modal-backdrop', attrs: {
     'role': 'dialog',
     'aria-modal': 'true',
     'aria-label': title,
   }, children: [
     el('div', cls: 'modal', children: [
+      close,
       if (showTitle) el('h3', cls: 'modal-title', text: title),
       el('div', cls: 'modal-body', children: body),
-      close,
     ]),
   ]);
   backdrop.onClick.listen((event) {
@@ -37,8 +41,8 @@ void showModal({required String title, required List<web.Node> body, bool showTi
   });
   web.document.body!.appendChild(backdrop);
   _open = backdrop;
-  // Focus Close for keyboard users, but without letting that scroll a long
-  // popup down to it: a popup always opens at its top.
+  // Focus the X for keyboard users, without scrolling: a popup always opens
+  // at its top.
   close.focus(web.FocusOptions(preventScroll: true));
   backdrop.querySelector('.modal')?.scrollTop = 0;
 }

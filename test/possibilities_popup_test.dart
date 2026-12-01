@@ -152,19 +152,17 @@ void main() {
   });
 
   group('popup', () {
-    test('Close is its own centred box and the popup opens at its top', () {
-      expect(modal, contains("cls: 'modal-close'"));
-      expect(modal, isNot(contains("'cta modal-close'")));
+    test('an X in the top right corner closes it (no Close button), and it opens at its top', () {
+      expect(modal, contains("cls: 'modal-x'"));
+      expect(modal, contains("ariaLabel: tr('Close')"));
+      expect(modal, isNot(contains("button(tr('Close')")));
+      expect(modal, isNot(contains('modal-close')));
       expect(modal, contains('preventScroll'));
-      final rule = RegExp(r'\.modal-close \{[^}]*\}').firstMatch(css)!.group(0)!;
-      expect(rule, contains('margin: 32px auto'));
-    });
-
-    test('there is clear space between the last board and the Close button', () {
-      final rule = RegExp(r'\.modal-close \{[^}]*\}').firstMatch(css)!.group(0)!;
-      final top = int.parse(RegExp(r'margin: (\d+)px auto').firstMatch(rule)!.group(1)!);
-      // It was 18px, which sat too close under the last board; a little more now.
-      expect(top, inInclusiveRange(28, 40));
+      // The X comes first in the popup and floats right, so the top lines
+      // end before it.
+      expect(modal.indexOf('close,'), lessThan(modal.indexOf("cls: 'modal-body'")));
+      final rule = RegExp(r'\.modal-x \{[^}]*\}').firstMatch(css)!.group(0)!;
+      expect(rule, contains('float: right'));
     });
   });
 
