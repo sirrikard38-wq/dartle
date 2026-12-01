@@ -2048,6 +2048,14 @@ body.money-pad-open { padding-bottom: 240px; }
 }
 .plan-pick-row.selected { background: var(--white); border-color: var(--white); }
 .plan-pick-list:not(.editing) .felga-reset-x { display: none; }
+/* Places: a name, its dart, its X - in columns, so the darts are one under
+   the other; the X's room kept while hidden, so the + opening moves nothing. */
+.plan-place-list { display: grid; grid-template-columns: minmax(0, max-content) auto auto; justify-content: center; align-items: center; row-gap: 6px; }
+.plan-place-list > .plan-pick-line { display: contents; }
+.plan-place-list .plan-pick-row { justify-self: center; }
+.plan-place-list .plan-make { margin-left: 4px; }
+.plan-place-list .felga-reset-x { margin-left: 12px; }
+.plan-place-list:not(.editing) .felga-reset-x { display: flex; visibility: hidden; }
 .plan-make {
   flex: none; display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 36px; padding: 0 2px;
   border: 0; background: none; color: var(--fg); cursor: pointer;

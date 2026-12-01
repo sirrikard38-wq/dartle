@@ -839,6 +839,8 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
             web.HTMLElement? arrow}) =>
         el('div', cls: 'plan-pick-line', children: [
           pickChip(word, key, cls: 'plan-pick plan-pick-row'),
+          // By a place the dart comes first, the X a little to its right.
+          if (arrow != null) arrow,
           _cross(deleteLabel, () {
             felgaAsk(deleteQuestion, () {
               delete();
@@ -846,7 +848,6 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
               draw();
             });
           }),
-          if (arrow != null) arrow,
         ]);
 
     web.HTMLElement plusPart(
@@ -940,7 +941,10 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
           ..appendChild(dartIcon() as web.Node);
     poll.append(el('p', cls: 'plan-term-title plan-poll-label', text: tr('Place')));
     if (places.isEmpty) poll.append(el('p', cls: 'hint plan-poll-hint', text: tr('No place yet: add one with the +.')));
-    final placeList = el('div', cls: 'plan-pick-list${_addingPlace ? ' editing' : ''}', children: [
+    // The places in columns: the names in the middle of theirs, the darts
+    // one under the other, the X's (there only while the + is open) to the
+    // right; their room kept, so opening the + moves nothing.
+    final placeList = el('div', cls: 'plan-pick-list plan-place-list${_addingPlace ? ' editing' : ''}', children: [
       for (final p in places)
         pickLine(p.name, PlanBook.pollPlaceKey(monday, p.id),
             deleteLabel: tr('Delete the place {name}', {'name': p.name}),
