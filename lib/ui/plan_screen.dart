@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:web/web.dart' as web;
 
@@ -826,7 +827,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
     final days = [for (var i = 0; i < 7; i++) DateTime(monday.year, monday.month, monday.day + i)];
     poll
       ..append(el('p', cls: 'plan-term-title plan-poll-label', text: tr('Day')))
-      ..append(el('div', cls: 'plan-days', children: [
+      ..append(el('div', cls: 'plan-poll-days', children: [
         for (final day in days)
           pickChip(_dayShort(day.weekday), PlanBook.pollDayKey(monday, day.weekday),
               cls: 'plan-pick plan-pick-day',
@@ -908,8 +909,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
             timeList.classList.toggle('editing', open);
           },
           line: (box) {
-            final time = el('input', cls: 'plan-input', attrs: {'type': 'time', 'value': '19:00', 'aria-label': tr('Time')})
-                as web.HTMLInputElement;
+            final time = _timeBox('19:00');
             final inner = el('div', cls: 'plan-new-member', children: [
               el('p', cls: 'hint', text: tr('Add a time')),
               el('div', cls: 'plan-add-row', children: [
@@ -1592,8 +1592,7 @@ web.HTMLInputElement _placeInput(String place) => el('input', cls: 'plan-input p
 ({web.HTMLElement days, int Function() day, web.HTMLInputElement time, web.HTMLInputElement place}) _trainingFields(
     {int day = DateTime.tuesday, String time = '19:00', String place = ''}) {
   var picked = day;
-  final timeBox = el('input', cls: 'plan-input', attrs: {'type': 'time', 'value': time, 'aria-label': tr('Time')})
-      as web.HTMLInputElement;
+  final timeBox = _timeBox(time);
   final days = el('div', cls: 'chips plan-days');
   void drawDays() {
     days.textContent = '';
@@ -1619,7 +1618,23 @@ web.HTMLInputElement _placeInput(String place) => el('input', cls: 'plan-input p
               cls: 'plan-input',
               attrs: {'type': 'date', 'value': date, if (min != null) 'min': min, 'aria-label': tr('Date')})
           as web.HTMLInputElement,
-      time: el('input', cls: 'plan-input', attrs: {'type': 'time', 'value': time, 'aria-label': tr('Time')})
-          as web.HTMLInputElement,
+      time: _timeBox(time),
       place: _placeInput(place),
     );
+
+/// A box for a time, its minutes by 5 (the phone's wheel goes 00, 05, 10…;
+/// a time typed in between goes to the nearest 5).
+web.HTMLInputElement _timeBox(String time) {
+  final box = el('input', cls: 'plan-input', attrs: {'type': 'time', 'value': time, 'step': '300', 'aria-label': tr('Time')})
+      as web.HTMLInputElement;
+  web.EventStreamProviders.changeEvent.forTarget(box).listen((_) {
+    final parts = box.value.split(':');
+    final hour = parts.isNotEmpty ? int.tryParse(parts[0]) : null;
+    final minute = parts.length > 1 ? int.tryParse(parts[1]) : null;
+    if (hour == null || minute == null) return;
+    final total = math.min(((hour * 60 + minute) / 5).round() * 5, 23 * 60 + 55);
+    final snapped = '${_two(total ~/ 60)}:${_two(total % 60)}';
+    if (snapped != box.value) box.value = snapped;
+  });
+  return box;
+}

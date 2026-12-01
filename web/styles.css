@@ -2056,7 +2056,7 @@ body.money-pad-open { padding-bottom: 240px; }
 .plan-place-list .plan-pick-row > span:first-child { text-align: right; }
 /* The days, Monday to Sunday, in one row: the day, its date under it, how
    many picked it under that. */
-.plan-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; margin: 0; }
+.plan-poll-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; margin: 0; }
 .plan-pick.plan-pick-day {
   flex-direction: column; justify-content: center; gap: 3px; min-width: 0; min-height: 0; padding: 7px 0 6px;
   border: 1px solid var(--line-strong); border-radius: 12px; background: none; font-size: 0.8rem;
