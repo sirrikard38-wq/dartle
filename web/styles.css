@@ -2037,6 +2037,15 @@ body.money-pad-open { padding-bottom: 240px; }
 .plan-pick.selected { color: var(--ink); font-weight: 700; }
 .plan-pick.selected .plan-pick-count { background: var(--ink); color: var(--white); }
 .plan-pick.past { opacity: 0.35; cursor: default; }
-.plan-place-pick { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; min-width: 0; }
-.plan-place-part { margin: 6px 0 0; }
+/* The times and the places: a line each (picked: white), its X and, by a
+   place, the arrow that makes the training. */
+.plan-pick-list { display: flex; flex-direction: column; gap: 6px; }
+.plan-pick-line { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.plan-pick-row {
+  flex: 1 1 auto; min-width: 0; justify-content: space-between; border: 1px solid var(--line-strong); border-radius: 19px;
+  background: none;
+}
+.plan-pick-row.selected { background: var(--white); border-color: var(--white); }
+.plan-make { color: var(--fg); }
+.plan-poll-plus { margin: 6px 0 0; }
 .plan-poll > .plan-corner { margin: 4px -8px -2px 0; }

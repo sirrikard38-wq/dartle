@@ -39,16 +39,20 @@ class PlanMember {
 
 /// A training every week: on [weekday] (1 Monday ... 7 Sunday) at [time]
 /// ("19:00") at [place] (an address, or none), from [since] (the day it was
-/// added: none before it).
+/// added: none before it) - or, with [only], on that one day alone (made
+/// from "When training?").
 class PlanSlot {
-  PlanSlot({required this.id, required this.weekday, required this.time, this.place = '', String? since})
-      : since = since ?? planDate(DateTime.now());
+  PlanSlot({required this.id, required this.weekday, required this.time, this.place = '', String? since, this.only})
+      : since = since ?? only ?? planDate(DateTime.now());
 
   final String id;
   int weekday;
   String time;
   String place;
-  final String since;
+  String since;
+
+  /// The one day ("2026-12-10") it is held on; null, every week.
+  String? only;
 }
 
 /// A match on [date] ("2026-12-05") at [time] at [place] (an address, or none).
@@ -113,8 +117,10 @@ class PlanBook {
     Map<String, Map<String, PlanMark>>? came,
     Set<String>? removed,
     List<PlanPlace>? places,
+    List<String>? times,
     this.pollWeek,
   })  : places = places ?? [],
+        times = times ?? [],
         members = members ?? [],
         slots = slots ?? [],
         matches = matches ?? [],
@@ -141,6 +147,9 @@ class PlanBook {
   /// The places to train that can be voted for.
   final List<PlanPlace> places;
 
+  /// The times ("19:00") that can be voted for, the earliest first.
+  final List<String> times;
+
   /// The Monday of the week a training is being agreed for (as a mark: the
   /// later choice of two phones wins); none, this week.
   PlanMark? pollWeek;
@@ -159,6 +168,37 @@ class PlanBook {
   /// What a day of the week of [monday] is voted under, and a place.
   static String pollDayKey(DateTime monday, int weekday) => 'w:${planDate(monday)}:d$weekday';
   static String pollPlaceKey(DateTime monday, String placeId) => 'w:${planDate(monday)}:p:$placeId';
+  static String pollTimeKey(DateTime monday, String time) => 'w:${planDate(monday)}:t:$time';
+
+  /// The day and the time picked most for the week being agreed (of as many
+  /// picks, the earliest; never a day gone by): what a training is made of.
+  /// No time to pick: 19:00.
+  ({DateTime day, String time}) pollBest(DateTime now) {
+    final monday = pollMonday(now);
+    final today = DateTime(now.year, now.month, now.day);
+    DateTime? day;
+    var most = -1;
+    for (var i = 0; i < 7; i++) {
+      final d = DateTime(monday.year, monday.month, monday.day + i);
+      if (d.isBefore(today)) continue;
+      final n = pickers(pollDayKey(monday, d.weekday)).length;
+      if (n > most) (day, most) = (d, n);
+    }
+    var time = '19:00';
+    most = -1;
+    for (final t in [...times]..sort()) {
+      final n = pickers(pollTimeKey(monday, t)).length;
+      if (n > most) (time, most) = (t, n);
+    }
+    return (day: day ?? today, time: time);
+  }
+
+  /// A training on [day] alone, at [time] at [place].
+  PlanSlot addOnce(DateTime day, String time, String place) {
+    final slot = PlanSlot(id: newId(), weekday: day.weekday, time: time, place: place, only: planDate(day));
+    slots.add(slot);
+    return slot;
+  }
 
   /// Whether [memberId] picked [key] (a day or a place of a week).
   bool picked(String key, String memberId) => votes[key]?[memberId]?.value == 'y';
@@ -191,6 +231,7 @@ class PlanBook {
     for (var day = DateTime(from.year, from.month, from.day); !day.isAfter(to); day = day.add(const Duration(days: 1))) {
       for (final slot in slots) {
         if (slot.weekday != day.weekday || planDate(day).compareTo(slot.since) < 0) continue;
+        if (slot.only != null && slot.only != planDate(day)) continue;
         final start = _readDate(planDate(day), slot.time);
         if (start != null && !start.isBefore(from) && !start.isAfter(to)) {
           out.add(PlanTerm(key: 't:${slot.id}:${planDate(day)}', match: false, start: start));
@@ -331,7 +372,14 @@ class PlanBook {
         ],
         'slots': [
           for (final s in slots)
-            {'id': s.id, 'day': s.weekday, 'time': s.time, if (s.place.isNotEmpty) 'place': s.place, 'since': s.since},
+            {
+              'id': s.id,
+              'day': s.weekday,
+              'time': s.time,
+              if (s.place.isNotEmpty) 'place': s.place,
+              'since': s.since,
+              if (s.only != null) 'only': s.only,
+            },
         ],
         'matches': [
           for (final m in matches) {'id': m.id, 'date': m.date, 'time': m.time, if (m.place.isNotEmpty) 'place': m.place},
@@ -339,6 +387,7 @@ class PlanBook {
         'votes': _marksJson(votes),
         'came': _marksJson(came),
         if (removed.isNotEmpty) 'removed': [...removed],
+        if (times.isNotEmpty) 'times': times,
         if (places.isNotEmpty) 'places': [for (final p in places) {'id': p.id, 'name': p.name}],
         if (pollWeek != null) 'pollWeek': [pollWeek!.value, pollWeek!.at],
       });
@@ -382,7 +431,8 @@ class PlanBook {
                 weekday: (s['day'] as num).toInt(),
                 time: s['time'] as String,
                 place: s['place'] as String? ?? '',
-                since: s['since'] as String? ?? '2000-01-01'),
+                since: s['since'] as String? ?? '2000-01-01',
+                only: s['only'] as String?),
         ],
         matches: [
           for (final m in (data['matches'] as List<Object?>? ?? const []).cast<Map<String, Object?>>())
@@ -399,6 +449,7 @@ class PlanBook {
           for (final p in (data['places'] as List<Object?>? ?? const []).cast<Map<String, Object?>>())
             PlanPlace(id: p['id'] as String, name: p['name'] as String? ?? ''),
         ],
+        times: [for (final t in data['times'] as List<Object?>? ?? const []) '$t'],
         pollWeek: switch (data['pollWeek']) {
           [final value, final num at] => PlanMark('$value', at.toInt()),
           _ => null,
@@ -432,7 +483,9 @@ class PlanBook {
     }
 
     items<PlanMember>((b) => b.members, (x) => x.id, (a, b) => a.name == b.name && a.uid == b.uid && a.extra.join(',') == b.extra.join(','));
-    items<PlanSlot>((b) => b.slots, (x) => x.id, (a, b) => a.weekday == b.weekday && a.time == b.time && a.place == b.place);
+    items<PlanSlot>((b) => b.slots, (x) => x.id, (a, b) => a.weekday == b.weekday && a.time == b.time && a.place == b.place && a.only == b.only);
+    items<String>((b) => b.times, (x) => x, (a, b) => true);
+    out.times.sort();
     items<PlanPlace>((b) => b.places, (x) => x.id, (a, b) => a.name == b.name);
     items<PlanMatch>((b) => b.matches, (x) => x.id, (a, b) => a.date == b.date && a.time == b.time && a.place == b.place);
     void marks(Map<String, Map<String, PlanMark>> Function(PlanBook b) of) {

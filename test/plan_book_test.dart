@@ -199,6 +199,35 @@ void main() {
     expect(out.history(DateTime(2026, 12, 20)).any((t) => t.key.startsWith('w:')), isFalse);
   });
 
+  test('the training made from the picks: the day and time picked most, held that day alone', () async {
+    final base = plan();
+    final riko = base.members.first.id, tin = base.members.last.id;
+    final wednesday = DateTime(2026, 12, 2, 10), monday = DateTime(2026, 11, 30);
+    // Nothing picked: today, at 19:00.
+    expect(base.pollBest(wednesday), (day: DateTime(2026, 12, 2), time: '19:00'));
+    base.times.addAll(['18:00', '20:00']);
+    base
+      ..pick(PlanBook.pollDayKey(monday, DateTime.monday), riko, true) // gone by: never
+      ..pick(PlanBook.pollDayKey(monday, DateTime.monday), tin, true)
+      ..pick(PlanBook.pollDayKey(monday, DateTime.friday), riko, true)
+      ..pick(PlanBook.pollDayKey(monday, DateTime.thursday), tin, true)
+      ..pick(PlanBook.pollTimeKey(monday, '20:00'), riko, true);
+    // Thursday and Friday one each: the earlier. 20:00 picked most.
+    expect(base.pollBest(wednesday), (day: DateTime(2026, 12, 3), time: '20:00'));
+    final slot = base.addOnce(DateTime(2026, 12, 3), '20:00', 'Hall');
+    final terms = base.terms(DateTime(2026, 11, 30), DateTime(2026, 12, 31));
+    expect([for (final t in terms) if (t.key.startsWith('t:${slot.id}')) t.start], [DateTime(2026, 12, 3, 20)]);
+    expect(base.placeOf(terms.firstWhere((t) => t.key.startsWith('t:${slot.id}'))), 'Hall');
+    // Saved and shared: the one day kept; a time added on two phones, once.
+    final saved = PlanBook.fromJson(base.toJson());
+    expect(saved.slots.last.only, '2026-12-03');
+    final a = PlanBook.fromJson(base.toJson())..times.add('19:30');
+    final b = PlanBook.fromJson(base.toJson())..times.addAll(['17:00', '19:30']);
+    b.times.remove('18:00');
+    final out = PlanBook.merged(base, a, PlanBook.merged(base, b, base));
+    expect(out.times, ['17:00', '19:30', '20:00']);
+  });
+
   test('a new match starts on Friday at 19:00, then a week after the last one', () {
     // Sunday 29.11.2026, no match yet: Friday 4.12. at 19:00.
     expect(nextMatch(PlanBook(), DateTime(2026, 11, 29, 10)), (date: '2026-12-04', time: '19:00'));

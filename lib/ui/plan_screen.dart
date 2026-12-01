@@ -201,6 +201,7 @@ void _openPlan(ViewContext ctx, PlanEntry entry) {
   _openTerms.clear();
   _addingMember = false;
   _addingPlace = false;
+  _addingTime = false;
   _openPoll = false;
   _editingTerm = null;
   _openHistory.clear();
@@ -430,6 +431,7 @@ bool _addingMember = false;
 /// Under "When training?": whether the line for a new place is open (an X
 /// by every place), and whether who picked what is open.
 bool _addingPlace = false;
+bool _addingTime = false;
 bool _openPoll = false;
 
 /// The lines of the History open (by term key), and those being ticked anew.
@@ -615,6 +617,30 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
               () => book.matches.removeWhere((m) => m.id == match.id)),
         ]);
       }
+      final once = slot?.only;
+      if (slot != null && once != null) {
+        // A training of one day alone (made from When training?).
+        final f = _matchFields(date: once, time: slot.time, place: slot.place);
+        return el('div', cls: 'plan-add plan-edit', children: [
+          el('div', cls: 'plan-add-row', children: [f.date, f.time]),
+          f.place,
+          button(tr('Save'), cls: 'cta plan-add-btn', onPressed: (_) {
+            final day = DateTime.tryParse(f.date.value);
+            if (day == null || f.time.value.isEmpty) return;
+            slot
+              ..only = f.date.value
+              ..since = f.date.value
+              ..weekday = day.weekday
+              ..time = f.time.value
+              ..place = f.place.value.trim();
+            _editingTerm = null;
+            changed();
+            draw();
+          }),
+          deleteLink(tr('Delete training'), tr('Delete the training of {day}?', {'day': _day(term.start)}),
+              () => book.slots.removeWhere((s) => s.id == slot.id)),
+        ]);
+      }
       if (slot != null) {
         final f = _trainingFields(day: slot.weekday, time: slot.time, place: slot.place);
         return el('div', cls: 'plan-add plan-edit', children: [
@@ -775,12 +801,12 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
     ]));
     if (mine == null) poll.append(el('p', cls: 'hint plan-poll-hint', text: tr('Only members can answer.')));
 
-    // A day or a place to pick: its word and how many picked it.
-    web.HTMLButtonElement pickChip(String word, String key, {bool past = false}) {
+    // A day, a time or a place to pick: its word and how many picked it.
+    web.HTMLButtonElement pickChip(String word, String key, {bool past = false, String cls = 'chip plan-pick'}) {
       final on = mine != null && book.picked(key, mine.id);
       final count = book.pickers(key).length;
       return button('',
-          cls: 'chip plan-pick${on ? ' selected' : ''}${past ? ' past' : ''}',
+          cls: '$cls${on ? ' selected' : ''}${past ? ' past' : ''}',
           attrs: {'aria-pressed': '$on', if (past || mine == null) 'disabled': ''}, onPressed: (_) {
         if (mine == null || past) return;
         book.pick(key, mine.id, !on);
@@ -791,15 +817,6 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
         ..append(el('span', cls: 'plan-pick-count', text: '$count'));
     }
 
-    // The X by a place (while the + under them is open): asked first.
-    web.HTMLElement placeCross(PlanPlace p) => _cross(tr('Delete the place {name}', {'name': p.name}), () {
-          felgaAsk(tr('Delete the place {name}?', {'name': p.name}), () {
-            book.places.removeWhere((x) => x.id == p.id);
-            changed();
-            draw();
-          });
-        });
-
     final days = [for (var i = 0; i < 7; i++) DateTime(monday.year, monday.month, monday.day + i)];
     poll
       ..append(el('p', cls: 'plan-term-title plan-poll-label', text: tr('Day')))
@@ -808,71 +825,160 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
           pickChip('${_dayShort(day.weekday)} ${_two(day.day)}.${_two(day.month)}.',
               PlanBook.pollDayKey(monday, day.weekday),
               past: day.isBefore(today)),
-      ]))
-      ..append(el('p', cls: 'plan-term-title plan-poll-label', text: tr('Place')));
-    final places = [...book.places]..sort((a, b) => nameOrder(a.name, b.name));
-    if (places.isEmpty) poll.append(el('p', cls: 'hint plan-poll-hint', text: tr('No place yet: add one with the +.')));
-    final placeChips = el('div', cls: 'chips plan-picks', children: [
-      for (final p in places)
-        el('span', cls: 'plan-place-pick', children: [
-          pickChip(p.name, PlanBook.pollPlaceKey(monday, p.id)),
-          if (_addingPlace) placeCross(p),
-        ]),
-    ]);
-    if (places.isNotEmpty) poll.append(placeChips);
-    final placeBox = el('div', cls: 'plan-member-box');
-    web.HTMLElement placeLine() {
-      final newPlace = felgaNameLine(
-        label: tr('Place'),
-        room: () => web.window.innerWidth - 170.0,
-        onConfirm: (typed) {
-          book.places.add(PlanPlace(id: PlanBook.newId(), name: typed.trim()));
-          changed();
-          draw();
-        },
-      );
-      final inner =
-          el('div', cls: 'plan-new-member', children: [el('p', cls: 'hint', text: tr('Add a place')), newPlace.line]);
-      placeBox.append(inner);
-      newPlace.fit();
-      return inner;
+      ]));
+
+    // The times and the places: a line each, kept until its X (asked
+    // first) - pressed, picked or not, how many picked it on its right; by
+    // a place, an arrow: "Create a training on <the day and the time picked
+    // most>, <that place>?". Under each list a + for a new one.
+    web.HTMLElement pickLine(String word, String key,
+            {required String deleteLabel,
+            required String deleteQuestion,
+            required void Function() delete,
+            web.HTMLElement? arrow}) =>
+        el('div', cls: 'plan-pick-line', children: [
+          pickChip(word, key, cls: 'plan-pick plan-pick-row'),
+          _cross(deleteLabel, () {
+            felgaAsk(deleteQuestion, () {
+              delete();
+              changed();
+              draw();
+            });
+          }),
+          if (arrow != null) arrow,
+        ]);
+
+    web.HTMLElement plusPart(
+        {required String focusKey,
+        required String label,
+        required bool open,
+        required void Function(bool open) onOpen,
+        required web.HTMLElement Function(web.HTMLElement box) line}) {
+      final box = el('div', cls: 'plan-member-box');
+      final part = el('div', cls: 'plan-member-part plan-poll-plus', children: [
+        felgaTurningPlus(
+          cls: 'menu-plus plan-plus',
+          focusKey: focusKey,
+          open: open,
+          openLabel: tr('Close'),
+          closedLabel: label,
+          onToggle: (now) {
+            onOpen(now);
+            if (now) {
+              felgaSlideOpen(line(box));
+            } else {
+              final inner = box.firstElementChild;
+              if (inner != null) felgaSlideShut(inner as web.HTMLElement);
+            }
+          },
+        ),
+        box,
+      ]);
+      if (open) line(box);
+      return part;
     }
 
-    poll.append(el('div', cls: 'plan-member-part plan-place-part', children: [
-      felgaTurningPlus(
-        cls: 'menu-plus plan-plus',
-        focusKey: 'plan-place',
-        open: _addingPlace,
-        openLabel: tr('Close'),
-        closedLabel: tr('Add a place'),
-        onToggle: (open) {
-          _addingPlace = open;
-          if (open) {
-            felgaSlideOpen(placeLine());
-          } else {
-            final inner = placeBox.firstElementChild;
-            if (inner != null) felgaSlideShut(inner as web.HTMLElement);
-          }
-          // The X by every place, only while it is open.
-          final picks = placeChips.querySelectorAll('.plan-place-pick');
-          for (var i = 0; i < picks.length; i++) {
-            final pick = picks.item(i) as web.HTMLElement;
-            pick.querySelector('.felga-reset-x')?.remove();
-            if (open) pick.append(placeCross(places[i]));
-          }
-        },
-      ),
-      placeBox,
-    ]));
-    if (_addingPlace) placeLine();
+    // Time: a box for the time and Add.
+    poll.append(el('p', cls: 'plan-term-title plan-poll-label', text: tr('Time')));
+    if (book.times.isEmpty) poll.append(el('p', cls: 'hint plan-poll-hint', text: tr('No time yet: add one with the +.')));
+    poll
+      ..append(el('div', cls: 'plan-pick-list', children: [
+        for (final t in book.times)
+          pickLine(t, PlanBook.pollTimeKey(monday, t),
+              deleteLabel: tr('Delete the time {time}', {'time': t}),
+              deleteQuestion: tr('Delete the time {time}?', {'time': t}),
+              delete: () => book.times.remove(t)),
+      ]))
+      ..append(plusPart(
+          focusKey: 'plan-time',
+          label: tr('Add a time'),
+          open: _addingTime,
+          onOpen: (open) => _addingTime = open,
+          line: (box) {
+            final time = el('input', cls: 'plan-input', attrs: {'type': 'time', 'value': '19:00', 'aria-label': tr('Time')})
+                as web.HTMLInputElement;
+            final inner = el('div', cls: 'plan-new-member', children: [
+              el('p', cls: 'hint', text: tr('Add a time')),
+              el('div', cls: 'plan-add-row', children: [
+                time,
+                button(tr('Add'), cls: 'cta plan-add-btn', onPressed: (_) {
+                  if (time.value.isEmpty) return;
+                  if (!book.times.contains(time.value)) {
+                    book.times
+                      ..add(time.value)
+                      ..sort();
+                    changed();
+                  }
+                  draw();
+                }),
+              ]),
+            ]);
+            box.append(inner);
+            return inner;
+          }));
 
-    // Answers: who picked which day and which place, and who picked nothing.
+    // Place: a line for its name.
+    final places = [...book.places]..sort((a, b) => nameOrder(a.name, b.name));
+    web.HTMLElement makeArrow(PlanPlace p) =>
+        button('', cls: 'felga-reset-x plan-make', ariaLabel: tr('Create a training at {place}', {'place': p.name}),
+            onPressed: (_) {
+          final best = book.pollBest(DateTime.now());
+          felgaAsk(
+              tr('Create a training on {day} at {time}, {place}?',
+                  {'day': _day(best.day), 'time': best.time, 'place': p.name}), () {
+            book.addOnce(best.day, best.time, p.name);
+            changed();
+            draw();
+          });
+        })
+          ..append(svg('svg', attrs: {
+            'viewBox': '0 0 24 24',
+            'aria-hidden': 'true'
+          }, children: [
+            svg('path', attrs: {'d': 'M4 12 H19 M13 6 L19 12 L13 18'}),
+          ]));
+    poll.append(el('p', cls: 'plan-term-title plan-poll-label', text: tr('Place')));
+    if (places.isEmpty) poll.append(el('p', cls: 'hint plan-poll-hint', text: tr('No place yet: add one with the +.')));
+    poll
+      ..append(el('div', cls: 'plan-pick-list', children: [
+        for (final p in places)
+          pickLine(p.name, PlanBook.pollPlaceKey(monday, p.id),
+              deleteLabel: tr('Delete the place {name}', {'name': p.name}),
+              deleteQuestion: tr('Delete the place {name}?', {'name': p.name}),
+              delete: () => book.places.removeWhere((x) => x.id == p.id),
+              arrow: makeArrow(p)),
+      ]))
+      ..append(plusPart(
+          focusKey: 'plan-place',
+          label: tr('Add a place'),
+          open: _addingPlace,
+          onOpen: (open) => _addingPlace = open,
+          line: (box) {
+            final newPlace = felgaNameLine(
+              label: tr('Place'),
+              room: () => web.window.innerWidth - 170.0,
+              onConfirm: (typed) {
+                book.places.add(PlanPlace(id: PlanBook.newId(), name: typed.trim()));
+                changed();
+                draw();
+              },
+            );
+            final inner = el('div',
+                cls: 'plan-new-member', children: [el('p', cls: 'hint', text: tr('Add a place')), newPlace.line]);
+            box.append(inner);
+            newPlace.fit();
+            return inner;
+          }));
+
+    // Answers: who picked which day, which time and which place, and who
+    // picked nothing.
     if (_openPoll) {
       final pollNames = el('div', cls: 'plan-names');
       final lines = <(String, List<String>)>[
         for (final day in days)
           if (!day.isBefore(today))
             (_day(day), [for (final m in book.pickers(PlanBook.pollDayKey(monday, day.weekday))) m.name]),
+        for (final t in book.times) (t, [for (final m in book.pickers(PlanBook.pollTimeKey(monday, t))) m.name]),
         for (final p in places) (p.name, [for (final m in book.pickers(PlanBook.pollPlaceKey(monday, p.id))) m.name]),
       ];
       final none = [
