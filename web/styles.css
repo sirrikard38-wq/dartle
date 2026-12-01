@@ -2037,15 +2037,23 @@ body.money-pad-open { padding-bottom: 240px; }
 .plan-pick.selected { color: var(--ink); font-weight: 700; }
 .plan-pick.selected .plan-pick-count { background: var(--ink); color: var(--white); }
 .plan-pick.past { opacity: 0.35; cursor: default; }
-/* The times and the places: a line each (picked: white), its X and, by a
-   place, the arrow that makes the training. */
-.plan-pick-list { display: flex; flex-direction: column; gap: 6px; }
-.plan-pick-line { display: flex; align-items: center; gap: 2px; min-width: 0; }
+/* The times and the places: a line each, as wide as its words (picked:
+   white), in the middle; its X only while the + under the list is open;
+   by a place, the dart that makes the training. */
+.plan-pick-list { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.plan-pick-line { display: flex; align-items: center; gap: 4px; max-width: 100%; min-width: 0; }
 .plan-pick-row {
-  flex: 1 1 auto; min-width: 0; justify-content: space-between; border: 1px solid var(--line-strong); border-radius: 19px;
+  flex: 0 1 auto; min-width: 0; min-height: 34px; border: 1px solid var(--line-strong); border-radius: 17px;
   background: none;
 }
 .plan-pick-row.selected { background: var(--white); border-color: var(--white); }
-.plan-make { color: var(--fg); }
+.plan-pick-list:not(.editing) .felga-reset-x { display: none; }
+.plan-make {
+  flex: none; display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 36px; padding: 0 2px;
+  border: 0; background: none; color: var(--fg); cursor: pointer;
+}
+.plan-make .dart-icon { width: 46px; height: 18px; transition: transform 150ms ease; }
+.plan-make:hover .dart-icon, .plan-make:active .dart-icon { transform: translateX(4px); }
+@media (prefers-reduced-motion: reduce) { .plan-make .dart-icon { transition: none; } }
 .plan-poll-plus { margin: 6px 0 0; }
 .plan-poll > .plan-corner { margin: 4px -8px -2px 0; }

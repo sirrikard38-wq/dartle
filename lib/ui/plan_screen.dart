@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:web/web.dart' as web;
 
 import '../dartle.dart';
+import 'dart_icon.dart';
 import 'dom.dart';
 import 'felga_screen.dart';
 import 'menu_add.dart';
@@ -881,19 +882,24 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
     // Time: a box for the time and Add.
     poll.append(el('p', cls: 'plan-term-title plan-poll-label', text: tr('Time')));
     if (book.times.isEmpty) poll.append(el('p', cls: 'hint plan-poll-hint', text: tr('No time yet: add one with the +.')));
+    // The X by each is there only while the + under the list is open.
+    final timeList = el('div', cls: 'plan-pick-list${_addingTime ? ' editing' : ''}', children: [
+      for (final t in book.times)
+        pickLine(t, PlanBook.pollTimeKey(monday, t),
+            deleteLabel: tr('Delete the time {time}', {'time': t}),
+            deleteQuestion: tr('Delete the time {time}?', {'time': t}),
+            delete: () => book.times.remove(t)),
+    ]);
     poll
-      ..append(el('div', cls: 'plan-pick-list', children: [
-        for (final t in book.times)
-          pickLine(t, PlanBook.pollTimeKey(monday, t),
-              deleteLabel: tr('Delete the time {time}', {'time': t}),
-              deleteQuestion: tr('Delete the time {time}?', {'time': t}),
-              delete: () => book.times.remove(t)),
-      ]))
+      ..append(timeList)
       ..append(plusPart(
           focusKey: 'plan-time',
           label: tr('Add a time'),
           open: _addingTime,
-          onOpen: (open) => _addingTime = open,
+          onOpen: (open) {
+            _addingTime = open;
+            timeList.classList.toggle('editing', open);
+          },
           line: (box) {
             final time = el('input', cls: 'plan-input', attrs: {'type': 'time', 'value': '19:00', 'aria-label': tr('Time')})
                 as web.HTMLInputElement;
@@ -920,7 +926,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
     // Place: a line for its name.
     final places = [...book.places]..sort((a, b) => nameOrder(a.name, b.name));
     web.HTMLElement makeArrow(PlanPlace p) =>
-        button('', cls: 'felga-reset-x plan-make', ariaLabel: tr('Create a training at {place}', {'place': p.name}),
+        button('', cls: 'plan-make', ariaLabel: tr('Create a training at {place}', {'place': p.name}),
             onPressed: (_) {
           final best = book.pollBest(DateTime.now());
           felgaAsk(
@@ -931,28 +937,27 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
             draw();
           });
         })
-          ..append(svg('svg', attrs: {
-            'viewBox': '0 0 24 24',
-            'aria-hidden': 'true'
-          }, children: [
-            svg('path', attrs: {'d': 'M4 12 H19 M13 6 L19 12 L13 18'}),
-          ]));
+          ..appendChild(dartIcon() as web.Node);
     poll.append(el('p', cls: 'plan-term-title plan-poll-label', text: tr('Place')));
     if (places.isEmpty) poll.append(el('p', cls: 'hint plan-poll-hint', text: tr('No place yet: add one with the +.')));
+    final placeList = el('div', cls: 'plan-pick-list${_addingPlace ? ' editing' : ''}', children: [
+      for (final p in places)
+        pickLine(p.name, PlanBook.pollPlaceKey(monday, p.id),
+            deleteLabel: tr('Delete the place {name}', {'name': p.name}),
+            deleteQuestion: tr('Delete the place {name}?', {'name': p.name}),
+            delete: () => book.places.removeWhere((x) => x.id == p.id),
+            arrow: makeArrow(p)),
+    ]);
     poll
-      ..append(el('div', cls: 'plan-pick-list', children: [
-        for (final p in places)
-          pickLine(p.name, PlanBook.pollPlaceKey(monday, p.id),
-              deleteLabel: tr('Delete the place {name}', {'name': p.name}),
-              deleteQuestion: tr('Delete the place {name}?', {'name': p.name}),
-              delete: () => book.places.removeWhere((x) => x.id == p.id),
-              arrow: makeArrow(p)),
-      ]))
+      ..append(placeList)
       ..append(plusPart(
           focusKey: 'plan-place',
           label: tr('Add a place'),
           open: _addingPlace,
-          onOpen: (open) => _addingPlace = open,
+          onOpen: (open) {
+            _addingPlace = open;
+            placeList.classList.toggle('editing', open);
+          },
           line: (box) {
             final newPlace = felgaNameLine(
               label: tr('Place'),
