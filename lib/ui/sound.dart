@@ -56,6 +56,16 @@ class SoundService {
 
   bool get isMuted => _muted;
 
+  /// Whether the sound is off (the 🔊 button), read where no [SoundService]
+  /// is at hand.
+  static bool get mutedNow {
+    try {
+      return web.window.localStorage.getItem(_storageKey) == 'off';
+    } on Object {
+      return false;
+    }
+  }
+
   void toggleMuted() {
     _muted = !_muted;
     try {
@@ -167,3 +177,24 @@ class SoundService {
     }
   }
 }
+
+/// The "boing" of a +1 felga (`web/audio/felga-boing.mp3`): played on every
+/// +1, a quick second one starting it over; nothing while the sound is off.
+web.HTMLAudioElement? _boing;
+
+void playFelgaBoing() {
+  if (SoundService.mutedNow) return;
+  try {
+    final clip = _boing ??= web.HTMLAudioElement()
+      ..src = felgaBoingPath
+      ..preload = 'auto';
+    clip
+      ..pause()
+      ..currentTime = 0;
+    unawaited(clip.play().toDart.then((_) {}, onError: (Object _) {}));
+  } on Object {
+    // No sound: the +1 still counts.
+  }
+}
+
+const String felgaBoingPath = 'audio/felga-boing.mp3';

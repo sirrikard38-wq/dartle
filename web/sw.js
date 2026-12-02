@@ -18,6 +18,7 @@ const SHELL = [
   'icons/icon-512.png',
   'icons/apple-touch-icon.png',
   'icons/favicon-32.png',
+  'audio/felga-boing.mp3',
 ];
 
 self.addEventListener('install', (event) => {

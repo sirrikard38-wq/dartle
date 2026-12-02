@@ -12,6 +12,7 @@ import 'keyboard.dart';
 import 'menu_add.dart';
 import 'modal.dart';
 import 'online_setup.dart';
+import 'sound.dart';
 import 'swipes.dart';
 import 'view_context.dart';
 
@@ -443,6 +444,7 @@ web.HTMLElement buildFelgaScreen(ViewContext ctx) {
             // tie or from behind) puts this name first - in gold.
             int others() => ledger.members.where((m) => m != member).fold(0, (most, m) => math.max(most, m.points));
             if (!ledger.step(member, by, DateTime.now())) return;
+            if (by > 0) playFelgaBoing(); // every +1: boing
             final first = by > 0 && member.points > others() && member.points - 1 <= others();
             note(by > 0 ? 'plus' : 'minus', {'member': member.name});
             _flashes.add(_Flash(member, by, gold: first));
