@@ -346,6 +346,8 @@ const Map<String, String> croatian = {
   'No place yet: add one with the +.': 'Još nema mjesta: dodaj ga na +.',
   'Add a place': 'Dodaj mjesto',
   'Add a time or a place': 'Dodaj vrijeme ili mjesto',
+  'Hours': 'Sati',
+  'Minutes': 'Minute',
   'All the details can be changed later.': 'Sve detalje možeš i naknadno izmijeniti.',
   'Delete the place {name}': 'Obriši mjesto {name}',
   'Delete the place {name}?': 'Obrisati mjesto {name}?',

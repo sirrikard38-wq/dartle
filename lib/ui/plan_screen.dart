@@ -9,6 +9,7 @@ import 'dart_icon.dart';
 import 'dom.dart';
 import 'felga_screen.dart';
 import 'menu_add.dart';
+import 'modal.dart';
 import 'online_setup.dart';
 import 'tab_reorder.dart';
 import 'view_context.dart';
@@ -1617,19 +1618,102 @@ web.HTMLInputElement _placeInput(String place) => el('input', cls: 'plan-input p
       place: _placeInput(place),
     );
 
-/// A box for a time, its minutes by 5 (the phone's wheel goes 00, 05, 10…;
-/// a time typed in between goes to the nearest 5).
+/// A box for a time. The phone's own time picker takes no notice of a 5
+/// minute step, so the box is ours: pressed, a popup with two wheels (the
+/// hours, and the minutes 00, 05, 10 … 55), and Done puts the time picked in
+/// the box.
 web.HTMLInputElement _timeBox(String time) {
-  final box = el('input', cls: 'plan-input', attrs: {'type': 'time', 'value': time, 'step': '300', 'aria-label': tr('Time')})
-      as web.HTMLInputElement;
-  web.EventStreamProviders.changeEvent.forTarget(box).listen((_) {
-    final parts = box.value.split(':');
-    final hour = parts.isNotEmpty ? int.tryParse(parts[0]) : null;
-    final minute = parts.length > 1 ? int.tryParse(parts[1]) : null;
-    if (hour == null || minute == null) return;
-    final total = math.min(((hour * 60 + minute) / 5).round() * 5, 23 * 60 + 55);
-    final snapped = '${_two(total ~/ 60)}:${_two(total % 60)}';
-    if (snapped != box.value) box.value = snapped;
+  final box = el('input', cls: 'plan-input plan-time-box', attrs: {
+    'type': 'text',
+    'value': _fiveMinutes(time),
+    'readonly': '',
+    'inputmode': 'none',
+    'aria-label': tr('Time'),
+  }) as web.HTMLInputElement;
+  void open() => _pickTime(box.value, (picked) {
+        if (picked == box.value) return;
+        box.value = picked;
+        box.dispatchEvent(web.Event('change'));
+      });
+  box.onClick.listen((_) => open());
+  box.onKeyDown.listen((event) {
+    if (event.key == 'Enter' || event.key == ' ') {
+      event.preventDefault();
+      open();
+    }
   });
   return box;
+}
+
+/// [time] ("HH:MM") with its minutes to the nearest 5 (never past 23:55);
+/// 19:00 if it is no time.
+String _fiveMinutes(String time) {
+  final parts = time.split(':');
+  final hour = parts.isNotEmpty ? int.tryParse(parts[0]) : null;
+  final minute = parts.length > 1 ? int.tryParse(parts[1]) : null;
+  if (hour == null || minute == null) return '19:00';
+  final total = math.min(((hour * 60 + minute) / 5).round() * 5, 23 * 60 + 55);
+  return '${_two(total ~/ 60)}:${_two(total % 60)}';
+}
+
+/// The popup with the wheels: the hours 00-23 and the minutes by 5, [time]
+/// in the middle band; Done hands [picked] the time in the band.
+void _pickTime(String time, void Function(String time) picked) {
+  final now = _fiveMinutes(time).split(':');
+  final hours = _wheel([for (var h = 0; h < 24; h++) _two(h)], int.parse(now[0]), tr('Hours'));
+  final minutes = _wheel([for (var m = 0; m < 60; m += 5) _two(m)], int.parse(now[1]) ~/ 5, tr('Minutes'));
+  showModal(title: tr('Time'), body: [
+    el('div', cls: 'time-wheels', children: [
+      hours.view,
+      el('span', cls: 'time-wheels-colon', text: ':'),
+      minutes.view,
+    ]),
+    el('div', cls: 'felga-ask', children: [
+      button(tr('Done'), cls: 'cta', onPressed: (_) {
+        // Read the wheels while they are still on the page (gone, they
+        // read 0).
+        final time = '${_two(hours.index())}:${_two(minutes.index() * 5)}';
+        closeModal();
+        picked(time);
+      }),
+    ]),
+  ]);
+  hours.show();
+  minutes.show();
+}
+
+/// One wheel of [items], [start] in the middle band: turned by a finger or
+/// the mouse, it stops on an item; an item pressed turns to the band.
+({web.HTMLElement view, int Function() index, void Function() show}) _wheel(
+    List<String> items, int start, String label) {
+  const row = 40.0;
+  final rows = [for (final item in items) el('div', cls: 'time-wheel-item', text: item)];
+  final list = el('div', cls: 'time-wheel', attrs: {'role': 'listbox', 'aria-label': label, 'tabindex': '0'}, children: rows);
+  int index() => (list.scrollTop / row).round().clamp(0, items.length - 1);
+  void mark() {
+    final at = index();
+    for (var i = 0; i < rows.length; i++) {
+      rows[i].classList.toggle('on', i == at);
+    }
+  }
+
+  for (var i = 0; i < rows.length; i++) {
+    final at = i;
+    rows[i].onClick.listen((_) => list.scrollTo(web.ScrollToOptions(top: at * row, behavior: 'smooth')));
+  }
+  web.EventStreamProviders.scrollEvent.forTarget(list).listen((_) => mark());
+  list.onKeyDown.listen((event) {
+    final step = switch (event.key) { 'ArrowDown' => 1, 'ArrowUp' => -1, _ => 0 };
+    if (step == 0) return;
+    event.preventDefault();
+    list.scrollTo(web.ScrollToOptions(top: (index() + step).clamp(0, items.length - 1) * row, behavior: 'smooth'));
+  });
+  return (
+    view: el('div', cls: 'time-wheel-frame', children: [list, el('div', cls: 'time-wheel-band')]),
+    index: index,
+    show: () {
+      list.scrollTop = start * row;
+      mark();
+    },
+  );
 }
