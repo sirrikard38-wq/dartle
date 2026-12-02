@@ -349,8 +349,11 @@ web.HTMLElement buildFelgaScreen(ViewContext ctx) {
   final ledger = _book;
 
   web.HTMLElement part() => el('div', cls: 'felga-part');
-  final moneyPart = el('div', cls: 'felga-money-rows'), owesPart = part(), namesPart = part();
-  final newNamePart = part(), togglePart = part(), paidPart = part(), resetPart = part(), historyPart = part();
+  // The second part (the names with -1 and +1, the + and the box for a new
+  // name): all of it a tenth smaller.
+  web.HTMLElement smallPart() => el('div', cls: 'felga-part felga-small');
+  final moneyPart = el('div', cls: 'felga-money-rows'), owesPart = part(), namesPart = smallPart();
+  final newNamePart = smallPart(), togglePart = smallPart(), paidPart = part(), resetPart = part(), historyPart = part();
   void fill(web.HTMLElement into, List<web.HTMLElement> children) {
     into.textContent = '';
     for (final child in children) {
