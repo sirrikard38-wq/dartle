@@ -74,13 +74,14 @@ class PlanFood {
   String name;
 }
 
-/// Whether a match at [place] is at home ("Doma", "Domaća", "PK Quattro" -
-/// big or small letters alike): then we order the food; anywhere else the
-/// hosts treat us. Nothing written yet: null (neither).
+/// Whether a match at [place] is at home - any word of it "Doma", "Domaća"
+/// or "Quattro" ("Quattro, doma", "PK Quattro"; big or small letters
+/// alike): then we order the food; anywhere else the hosts treat us.
+/// Nothing written yet: null (neither).
 bool? planAtHome(String place) {
-  final p = place.trim().toLowerCase().replaceAll(RegExp(r'[.!]+$'), '').replaceAll(RegExp(r'\s+'), ' ');
-  if (p.isEmpty) return null;
-  return const {'doma', 'domaća', 'domaca', 'home', 'pk quattro'}.contains(p);
+  final words = place.toLowerCase().split(RegExp(r'[^\p{L}]+', unicode: true)).where((w) => w.isNotEmpty);
+  if (words.isEmpty) return null;
+  return words.any(const {'doma', 'domaća', 'domaca', 'home', 'quattro'}.contains);
 }
 
 /// A place to train that can be voted for (under "When training?").

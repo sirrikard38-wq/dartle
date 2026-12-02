@@ -247,7 +247,7 @@ void main() {
 
   test('food: only at home, voted for, kept and shared', () {
     // Home: Doma, Domaća, PK Quattro (big or small letters); else they treat us.
-    for (final home in ['Doma', 'domaća', ' DOMACA ', 'PK Quattro', 'pk  quattro.', 'Home']) {
+    for (final home in ['Doma', 'domaća', ' DOMACA ', 'PK Quattro', 'pk  quattro.', 'Home', 'Quattro, doma', 'Igramo doma!']) {
       expect(planAtHome(home), isTrue, reason: home);
     }
     for (final away in ['Zagreb, Ilica 5', 'Kod Marka', 'Domaćin']) {
