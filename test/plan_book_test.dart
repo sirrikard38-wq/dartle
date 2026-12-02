@@ -244,4 +244,29 @@ void main() {
     p.matches.add(PlanMatch(id: 'b', date: '2026-12-11', time: '20:30'));
     expect(nextMatch(p, DateTime(2027, 1, 3)), (date: '2027-01-08', time: '20:30'));
   });
+
+  test('food: only at home, voted for, kept and shared', () {
+    // Home: Doma, Domaća, PK Quattro (big or small letters); else they treat us.
+    for (final home in ['Doma', 'domaća', ' DOMACA ', 'PK Quattro', 'pk  quattro.', 'Home']) {
+      expect(planAtHome(home), isTrue, reason: home);
+    }
+    for (final away in ['Zagreb, Ilica 5', 'Kod Marka', 'Domaćin']) {
+      expect(planAtHome(away), isFalse, reason: away);
+    }
+    expect(planAtHome('  '), isNull);
+    final base = PlanBook()
+      ..matches.add(PlanMatch(id: 'm1', date: '2026-12-04', time: '19:00', place: 'Doma'))
+      ..foods.add(PlanFood(id: 'f1', match: 'm1', name: 'Pizza'));
+    final ana = base.add('Ana');
+    base.pick(PlanBook.foodKey('f1'), ana.id, true);
+    final saved = PlanBook.fromJson(base.toJson());
+    expect([for (final f in saved.foodOf('m1')) f.name], ['Pizza']);
+    expect(saved.foodOf('other'), isEmpty);
+    expect([for (final m in saved.pickers(PlanBook.foodKey('f1'))) m.name], ['Ana']);
+    // A food added on two phones at once: both kept.
+    final a = PlanBook.fromJson(base.toJson())..foods.add(PlanFood(id: 'f2', match: 'm1', name: 'Burek'));
+    final b = PlanBook.fromJson(base.toJson())..foods.add(PlanFood(id: 'f3', match: 'm1', name: 'Ćevapi'));
+    final out = PlanBook.merged(base, a, PlanBook.merged(base, b, base));
+    expect([for (final f in out.foodOf('m1')) f.name]..sort(), ['Burek', 'Pizza', 'Ćevapi']);
+  });
 }

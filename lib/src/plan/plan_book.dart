@@ -65,6 +65,24 @@ class PlanMatch {
   String place;
 }
 
+/// Food to order for a home match ([match]: its id), voted for by everyone.
+class PlanFood {
+  PlanFood({required this.id, required this.match, required this.name});
+
+  final String id;
+  final String match;
+  String name;
+}
+
+/// Whether a match at [place] is at home ("Doma", "Domaća", "PK Quattro" -
+/// big or small letters alike): then we order the food; anywhere else the
+/// hosts treat us. Nothing written yet: null (neither).
+bool? planAtHome(String place) {
+  final p = place.trim().toLowerCase().replaceAll(RegExp(r'[.!]+$'), '').replaceAll(RegExp(r'\s+'), ' ');
+  if (p.isEmpty) return null;
+  return const {'doma', 'domaća', 'domaca', 'home', 'pk quattro'}.contains(p);
+}
+
 /// A place to train that can be voted for (under "When training?").
 class PlanPlace {
   PlanPlace({required this.id, required this.name});
@@ -118,8 +136,10 @@ class PlanBook {
     Set<String>? removed,
     List<PlanPlace>? places,
     List<String>? times,
+    List<PlanFood>? foods,
     this.pollWeek,
   })  : places = places ?? [],
+        foods = foods ?? [],
         times = times ?? [],
         members = members ?? [],
         slots = slots ?? [],
@@ -146,6 +166,18 @@ class PlanBook {
 
   /// The places to train that can be voted for.
   final List<PlanPlace> places;
+
+  /// The food to order for the home matches, voted for under each.
+  final List<PlanFood> foods;
+
+  /// The food of the match [matchId], in the order it was added.
+  List<PlanFood> foodOf(String matchId) => [
+        for (final f in foods)
+          if (f.match == matchId) f,
+      ];
+
+  /// What a food is voted under.
+  static String foodKey(String foodId) => 'f:$foodId';
 
   /// The times ("19:00") that can be voted for, the earliest first.
   final List<String> times;
@@ -389,6 +421,7 @@ class PlanBook {
         if (removed.isNotEmpty) 'removed': [...removed],
         if (times.isNotEmpty) 'times': times,
         if (places.isNotEmpty) 'places': [for (final p in places) {'id': p.id, 'name': p.name}],
+        if (foods.isNotEmpty) 'foods': [for (final f in foods) {'id': f.id, 'match': f.match, 'name': f.name}],
         if (pollWeek != null) 'pollWeek': [pollWeek!.value, pollWeek!.at],
       });
 
@@ -450,6 +483,10 @@ class PlanBook {
             PlanPlace(id: p['id'] as String, name: p['name'] as String? ?? ''),
         ],
         times: [for (final t in data['times'] as List<Object?>? ?? const []) '$t'],
+        foods: [
+          for (final f in (data['foods'] as List<Object?>? ?? const []).cast<Map<String, Object?>>())
+            PlanFood(id: f['id'] as String, match: f['match'] as String? ?? '', name: f['name'] as String? ?? ''),
+        ],
         pollWeek: switch (data['pollWeek']) {
           [final value, final num at] => PlanMark('$value', at.toInt()),
           _ => null,
@@ -487,6 +524,7 @@ class PlanBook {
     items<String>((b) => b.times, (x) => x, (a, b) => true);
     out.times.sort();
     items<PlanPlace>((b) => b.places, (x) => x.id, (a, b) => a.name == b.name);
+    items<PlanFood>((b) => b.foods, (x) => x.id, (a, b) => a.name == b.name);
     items<PlanMatch>((b) => b.matches, (x) => x.id, (a, b) => a.date == b.date && a.time == b.time && a.place == b.place);
     void marks(Map<String, Map<String, PlanMark>> Function(PlanBook b) of) {
       for (final MapEntry(key: term, value: byMember) in of(mine).entries) {
@@ -542,9 +580,6 @@ String? _planPassword(String book) => PlanBook.fromJson(book).password;
 /// training of every week (the same one each week).
 String planOrderId(PlanTerm term) => term.match ? term.key : term.key.substring(0, term.key.lastIndexOf(':'));
 
-/// [terms] (soonest first) in the [order] this phone put them in (their
-/// [planOrderId]s): those in it keep that order among the places they hold;
-/// one not in it (new) stays where its day puts it.
 /// [terms] with the matches first, then the trainings - each in the order
 /// they had.
 List<PlanTerm> planMatchesFirst(List<PlanTerm> terms) => [
@@ -554,6 +589,9 @@ List<PlanTerm> planMatchesFirst(List<PlanTerm> terms) => [
         if (!t.match) t,
     ];
 
+/// [terms] (soonest first) in the [order] this phone put them in (their
+/// [planOrderId]s): those in it keep that order among the places they hold;
+/// one not in it (new) stays where its day puts it.
 List<PlanTerm> planInOrder(List<PlanTerm> terms, List<String> order) {
   int rank(PlanTerm t) => order.indexOf(planOrderId(t));
   final known = [

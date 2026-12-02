@@ -435,6 +435,9 @@ bool _addingMember = false;
 bool _addingPoll = false;
 bool _openPoll = false;
 
+/// The home matches whose + under Food is open (by match id).
+final Set<String> _addingFood = {};
+
 /// The lines of the History open (by term key), and those being ticked anew.
 final Set<String> _openHistory = {};
 final Set<String> _fixingHistory = {};
@@ -581,6 +584,131 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
     final byName = [...book.members]..sort((a, b) => nameOrder(a.name, b.name));
     body.textContent = '';
 
+    // A day, a time, a place or a food to pick: its word (a day: its date
+    // under it) and how many picked it.
+    web.HTMLButtonElement pickChip(String word, String key,
+        {bool past = false, String cls = 'chip plan-pick', String? under}) {
+      final on = mine != null && book.picked(key, mine.id);
+      final count = book.pickers(key).length;
+      final chip = button('',
+          cls: '$cls${on ? ' selected' : ''}${past ? ' past' : ''}',
+          attrs: {'aria-pressed': '$on', if (past || mine == null) 'disabled': ''}, onPressed: (_) {
+        if (mine == null || past) return;
+        book.pick(key, mine.id, !on);
+        changed();
+        draw();
+      })
+        ..append(el('span', text: word));
+      if (under != null) chip.append(el('span', cls: 'plan-pick-date', text: under));
+      return chip..append(el('span', cls: 'plan-pick-count', text: '$count'));
+    }
+
+    // The times, the places and the food: a line each, kept until its X
+    // (asked first) - pressed, picked or not, how many picked it on its
+    // right; by a place, an arrow: "Create a training on <the day and the
+    // time picked most>, <that place>?". Under each list a + for a new one.
+    web.HTMLElement pickLine(String word, String key,
+            {required String deleteLabel,
+            required String deleteQuestion,
+            required void Function() delete,
+            web.HTMLElement? arrow}) =>
+        el('div', cls: 'plan-pick-line', children: [
+          pickChip(word, key, cls: 'plan-pick plan-pick-row'),
+          // By a place the dart comes first, the X a little to its right.
+          if (arrow != null) arrow,
+          _cross(deleteLabel, () {
+            felgaAsk(deleteQuestion, () {
+              delete();
+              changed();
+              draw();
+            });
+          }),
+        ]);
+
+    web.HTMLElement plusPart(
+        {required String focusKey,
+        required String label,
+        required bool open,
+        required void Function(bool open) onOpen,
+        required web.HTMLElement Function(web.HTMLElement box) line}) {
+      final box = el('div', cls: 'plan-member-box');
+      final part = el('div', cls: 'plan-member-part plan-poll-plus', children: [
+        felgaTurningPlus(
+          cls: 'menu-plus plan-plus',
+          focusKey: focusKey,
+          open: open,
+          openLabel: tr('Close'),
+          closedLabel: label,
+          onToggle: (now) {
+            onOpen(now);
+            if (now) {
+              felgaSlideOpen(line(box));
+            } else {
+              final inner = box.firstElementChild;
+              if (inner != null) felgaSlideShut(inner as web.HTMLElement);
+            }
+          },
+        ),
+        box,
+      ]);
+      if (open) line(box);
+      return part;
+    }
+
+    // Food, under the answers to a match: at home ("Doma", "Domaća", "PK
+    // Quattro") what we order - each pressed, picked or not, how many
+    // picked it; a + under them for more (and an X by each). Anywhere
+    // else: "They treat us."
+    web.HTMLElement? foodPart(PlanMatch match) {
+      final home = planAtHome(match.place);
+      if (home == null) return null;
+      final part = el('div', cls: 'plan-food', children: [
+        el('p', cls: 'plan-term-title plan-food-label', text: tr('Food')),
+      ]);
+      if (!home) return part..append(el('p', cls: 'hint plan-food-hint', text: tr('They treat us.')));
+      final foods = book.foodOf(match.id);
+      if (foods.isEmpty) part.append(el('p', cls: 'hint plan-food-hint', text: tr('No food yet: add some with the +.')));
+      final list = el('div',
+          cls: 'plan-pick-list plan-food-list${_addingFood.contains(match.id) ? ' editing' : ''}',
+          children: [
+            for (final f in foods)
+              pickLine(f.name, PlanBook.foodKey(f.id),
+                  deleteLabel: tr('Delete the food {name}', {'name': f.name}),
+                  deleteQuestion: tr('Delete {name} from the food?', {'name': f.name}),
+                  delete: () => book.foods.removeWhere((x) => x.id == f.id)),
+          ]);
+      return part
+        ..append(list)
+        ..append(plusPart(
+            focusKey: 'plan-food-${match.id}',
+            label: tr('Add food'),
+            open: _addingFood.contains(match.id),
+            onOpen: (open) {
+              if (open) {
+                _addingFood.add(match.id);
+              } else {
+                _addingFood.remove(match.id);
+              }
+              list.classList.toggle('editing', open);
+            },
+            line: (box) {
+              final name = felgaNameLine(
+                label: tr('Food'),
+                room: () => web.window.innerWidth - 190.0,
+                onConfirm: (typed) {
+                  book.foods.add(PlanFood(id: PlanBook.newId(), match: match.id, name: typed.trim()));
+                  changed();
+                  draw();
+                },
+              );
+              final inner =
+                  el('div', cls: 'plan-new-member', children: [el('p', cls: 'hint', text: tr('Add food')), name.line]);
+              box.append(inner);
+              name.fit();
+              return inner;
+            }));
+    }
+
     // The boxes to change a match (date, time, address) or a training of
     // every week (day, time, address), then Save; under it, small, Delete
     // (asked first).
@@ -615,7 +743,9 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
             draw();
           }),
           deleteLink(tr('Delete match'), tr('Delete the match of {day}?', {'day': _day(term.start)}),
-              () => book.matches.removeWhere((m) => m.id == match.id)),
+              () => book
+                ..matches.removeWhere((m) => m.id == match.id)
+                ..foods.removeWhere((f) => f.match == match.id)),
         ]);
       }
       final once = slot?.only;
@@ -740,6 +870,9 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
       } else {
         card.append(el('p', cls: 'hint', text: tr('Only members can answer.')));
       }
+      final match = book.matchOf(term);
+      final food = match == null ? null : foodPart(match);
+      if (food != null) card.append(food);
       // Answers, at the foot in the middle of the right half: pressed, who
       // answered what, and who has not answered yet.
       final open = _openTerms.contains(term.key);
@@ -760,6 +893,17 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
             names.append(el('p', children: [
               el('span', cls: 'plan-names-word', text: '${_voteWord(v)}: '),
               el('span', text: byVote[v]!.join(', ')),
+            ]));
+          }
+        }
+        // Who picked which food (a home match).
+        if (match != null && planAtHome(match.place) == true) {
+          for (final f in book.foodOf(match.id)) {
+            final who = [for (final m in book.pickers(PlanBook.foodKey(f.id))) m.name]..sort(nameOrder);
+            if (who.isEmpty) continue;
+            names.append(el('p', children: [
+              el('span', cls: 'plan-names-word', text: '${f.name}: '),
+              el('span', text: who.join(', ')),
             ]));
           }
         }
@@ -809,25 +953,6 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
     ]));
     if (mine == null) poll.append(el('p', cls: 'hint plan-poll-hint', text: tr('Only members can answer.')));
 
-    // A day, a time or a place to pick: its word (a day: its date under it)
-    // and how many picked it.
-    web.HTMLButtonElement pickChip(String word, String key,
-        {bool past = false, String cls = 'chip plan-pick', String? under}) {
-      final on = mine != null && book.picked(key, mine.id);
-      final count = book.pickers(key).length;
-      final chip = button('',
-          cls: '$cls${on ? ' selected' : ''}${past ? ' past' : ''}',
-          attrs: {'aria-pressed': '$on', if (past || mine == null) 'disabled': ''}, onPressed: (_) {
-        if (mine == null || past) return;
-        book.pick(key, mine.id, !on);
-        changed();
-        draw();
-      })
-        ..append(el('span', text: word));
-      if (under != null) chip.append(el('span', cls: 'plan-pick-date', text: under));
-      return chip..append(el('span', cls: 'plan-pick-count', text: '$count'));
-    }
-
     // The days Monday to Sunday in one row: each its day, its date under
     // it, and under that how many picked it.
     final days = [for (var i = 0; i < 7; i++) DateTime(monday.year, monday.month, monday.day + i)];
@@ -841,70 +966,24 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
               past: day.isBefore(today)),
       ]));
 
-    // The times and the places: a line each, kept until its X (asked
-    // first) - pressed, picked or not, how many picked it on its right; by
-    // a place, an arrow: "Create a training on <the day and the time picked
-    // most>, <that place>?". Under each list a + for a new one.
-    web.HTMLElement pickLine(String word, String key,
-            {required String deleteLabel,
-            required String deleteQuestion,
-            required void Function() delete,
-            web.HTMLElement? arrow}) =>
-        el('div', cls: 'plan-pick-line', children: [
-          pickChip(word, key, cls: 'plan-pick plan-pick-row'),
-          // By a place the dart comes first, the X a little to its right.
-          if (arrow != null) arrow,
-          _cross(deleteLabel, () {
-            felgaAsk(deleteQuestion, () {
-              delete();
-              changed();
-              draw();
-            });
-          }),
-        ]);
-
-    web.HTMLElement plusPart(
-        {required String focusKey,
-        required String label,
-        required bool open,
-        required void Function(bool open) onOpen,
-        required web.HTMLElement Function(web.HTMLElement box) line}) {
-      final box = el('div', cls: 'plan-member-box');
-      final part = el('div', cls: 'plan-member-part plan-poll-plus', children: [
-        felgaTurningPlus(
-          cls: 'menu-plus plan-plus',
-          focusKey: focusKey,
-          open: open,
-          openLabel: tr('Close'),
-          closedLabel: label,
-          onToggle: (now) {
-            onOpen(now);
-            if (now) {
-              felgaSlideOpen(line(box));
-            } else {
-              final inner = box.firstElementChild;
-              if (inner != null) felgaSlideShut(inner as web.HTMLElement);
-            }
-          },
-        ),
-        box,
-      ]);
-      if (open) line(box);
-      return part;
-    }
-
     // Time: a box for the time and Add.
     poll.append(el('p', cls: 'plan-term-title plan-poll-label', text: tr('Time')));
     if (book.times.isEmpty) poll.append(el('p', cls: 'hint plan-poll-hint', text: tr('No time yet: add one with the +.')));
     // The times side by side, at most 3 in a row; the X by each (there only
     // while the + under the places is open) has its room kept, so opening
     // the + moves nothing.
+    // In rows of 3 (on a narrow phone, where 3 with their X's do not fit,
+    // the rows give way and 2 go in each), so a row never takes a time more
+    // or less when the X's come or go.
     final timeList = el('div', cls: 'plan-pick-list plan-time-list${_addingPoll ? ' editing' : ''}', children: [
-      for (final t in book.times)
-        pickLine(t, PlanBook.pollTimeKey(monday, t),
-            deleteLabel: tr('Delete the time {time}', {'time': t}),
-            deleteQuestion: tr('Delete the time {time}?', {'time': t}),
-            delete: () => book.times.remove(t)),
+      for (var i = 0; i < book.times.length; i += 3)
+        el('div', cls: 'plan-time-row', children: [
+          for (final t in book.times.skip(i).take(3))
+            pickLine(t, PlanBook.pollTimeKey(monday, t),
+                deleteLabel: tr('Delete the time {time}', {'time': t}),
+                deleteQuestion: tr('Delete the time {time}?', {'time': t}),
+                delete: () => book.times.remove(t)),
+        ]),
     ]);
     poll.append(timeList);
 

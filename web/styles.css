@@ -1922,6 +1922,9 @@ body.money-pad-open { padding-bottom: 240px; }
   column-gap: clamp(6px, calc((100vw - 300px) / 6), 16px); align-items: center; margin: 4px auto 6px; max-width: 100%;
 }
 .plan-stats > .felga-reset-x { justify-self: end; }
+/* Trainings and Matches each in the middle of its column, over its numbers. */
+.plan-stats > .felga-head { text-align: center; }
+.plan-stats .plan-counts { justify-content: center; }
 .plan-member-part { display: flex; flex-direction: column; align-items: center; margin: 2px 0 0; }
 .plan-member-part > .menu-plus { width: 48px; height: 48px; }
 .plan-member-box { align-self: stretch; }
@@ -2090,13 +2093,36 @@ body.money-pad-open { padding-bottom: 240px; }
    the other; the X's room kept while hidden, so the + opening moves nothing. */
 .plan-place-list { display: grid; grid-template-columns: minmax(0, max-content) auto auto; justify-content: center; align-items: center; row-gap: 6px; }
 .plan-place-list > .plan-pick-line { display: contents; }
-/* Times: side by side, 3 at most in a row, the X right of each - its room
-   kept while hidden, so the + opening moves nothing. */
-.plan-time-list { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 6px 4px; max-width: 350px; margin: 0 auto; }
-.plan-time-list .plan-pick-line { gap: 0; }
+/* Times: side by side, 3 in a row, each row in the middle as if there were
+   no X's. Below 360 px 3 with their X's do not fit: the rows give way and
+   the times wrap 2 in a row (too narrow for 3 either way, so the X's
+   coming change no row). */
+.plan-time-list { gap: 6px; }
+.plan-time-row { display: flex; justify-content: center; gap: 4px; max-width: 100%; }
+@media (max-width: 359.98px) {
+  .plan-time-list { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 6px 4px; max-width: 220px; margin: 0 auto; }
+  .plan-time-row { display: contents; }
+}
 .plan-time-list .plan-pick-row { padding: 0 8px; gap: 5px; white-space: nowrap; }
-.plan-time-list .felga-reset-x { width: 26px; }
-.plan-time-list:not(.editing) .felga-reset-x { display: flex; visibility: hidden; }
+/* Times and food: the + opened, an X grows in right of each and everything
+   glides back to the middle; closed, the X's shrink away the same way. */
+.plan-time-list .plan-pick-line, .plan-food-list .plan-pick-line { gap: 0; }
+.plan-time-list .felga-reset-x, .plan-food-list .felga-reset-x {
+  display: flex; width: 26px; overflow: hidden; transition: width 240ms ease, opacity 240ms ease, visibility 240ms;
+}
+.plan-food-list .felga-reset-x { width: 30px; }
+.plan-time-list:not(.editing) .felga-reset-x, .plan-food-list:not(.editing) .felga-reset-x {
+  display: flex; width: 0; opacity: 0; visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .plan-time-list .felga-reset-x, .plan-food-list .felga-reset-x { transition: none; }
+}
+/* Food, under the answers to a match: its title, then what we order (or
+   "They treat us."). */
+.plan-food { margin: 10px 0 0; display: flex; flex-direction: column; align-items: center; }
+.plan-food .plan-food-label { margin: 0 0 6px; text-align: center; }
+.plan-food .plan-food-hint { margin: 0 0 4px; text-align: center; }
+.plan-food-list { align-self: stretch; }
 .plan-new-member .hint.plan-add-place-hint { margin-top: 12px; }
 .felga-ask-note { margin: -2px 0 0; font-size: 0.85rem; }
 .plan-place-list .plan-pick-row { justify-self: end; }
