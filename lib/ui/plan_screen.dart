@@ -672,7 +672,8 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
     // This week: its title, under it the + (Training / Match), then each
     // training and match of the next 7 days, in the order this phone put
     // them in (held long, they jiggle and can be moved, as a phone's icons).
-    final terms = planInOrder(book.terms(now, now.add(const Duration(days: 7))), _orderOf(entry));
+    // The matches always above the trainings.
+    final terms = planMatchesFirst(planInOrder(book.terms(now, now.add(const Duration(days: 7))), _orderOf(entry)));
     body
       ..append(el('h3', cls: 'felga-title plan-week-title', text: tr('This week')))
       ..append(addPart(book, now));

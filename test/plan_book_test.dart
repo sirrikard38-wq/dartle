@@ -158,6 +158,9 @@ void main() {
     final next = p.terms(DateTime(2026, 12, 7), DateTime(2026, 12, 13, 23, 59));
     expect(planInOrder(next, order).map((t) => t.key), ['t:thu:2026-12-10', 'm:m2', 't:tue:2026-12-08']);
     expect(planInOrder(week, const []).map((t) => t.key), week.map((t) => t.key));
+    // Shown, the matches are always above the trainings.
+    expect(planMatchesFirst(planInOrder(next, order)).map((t) => t.key),
+        ['m:m2', 't:thu:2026-12-10', 't:tue:2026-12-08']);
   });
 
   test('when training: this week or the next for everyone, days and places picked, saved and shared', () async {

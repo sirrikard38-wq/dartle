@@ -545,6 +545,15 @@ String planOrderId(PlanTerm term) => term.match ? term.key : term.key.substring(
 /// [terms] (soonest first) in the [order] this phone put them in (their
 /// [planOrderId]s): those in it keep that order among the places they hold;
 /// one not in it (new) stays where its day puts it.
+/// [terms] with the matches first, then the trainings - each in the order
+/// they had.
+List<PlanTerm> planMatchesFirst(List<PlanTerm> terms) => [
+      for (final t in terms)
+        if (t.match) t,
+      for (final t in terms)
+        if (!t.match) t,
+    ];
+
 List<PlanTerm> planInOrder(List<PlanTerm> terms, List<String> order) {
   int rank(PlanTerm t) => order.indexOf(planOrderId(t));
   final known = [
