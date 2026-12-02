@@ -712,11 +712,17 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
             ? el('span', cls: 'plan-place-line empty', text: tr('Add an address'))
             : el('span', cls: 'plan-place-line', text: place));
       final card = el('div',
-          cls: 'plan-term${term.match ? ' match' : ''}', attrs: {'data-i': '$index'}, children: [head, editBox]);
+          cls: 'plan-term${term.match ? ' match' : ' agreed'}', attrs: {'data-i': '$index'}, children: [head, editBox]);
       if (editing) {
         final inner = editor(term);
         editBox.append(inner);
         if (_slideEdit) felgaSlideOpen(inner);
+      }
+      // A training here is agreed (the voting is in When training?): just
+      // its card, a little bigger, no answers. A match is still answered.
+      if (!term.match) {
+        week.append(card);
+        continue;
       }
       final answers = PlanVote.to(match: term.match);
       if (mine != null) {
