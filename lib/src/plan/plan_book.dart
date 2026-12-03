@@ -96,16 +96,6 @@ class PlanPlace {
   String name;
 }
 
-/// The next [weekday] (1 Monday ... 7 Sunday) from [now] on - today, if it
-/// is one.
-DateTime planNextDay(DateTime now, int weekday) =>
-    DateTime(now.year, now.month, now.day + (weekday - now.weekday) % 7);
-
-/// The last day a training of every week was held: since then a training
-/// is agreed week by week (each of one day alone), so one of every week
-/// made before stops here instead of coming back by itself.
-const String planWeeklyEnd = '2026-12-03';
-
 /// The Monday of [day]'s week.
 DateTime planMonday(DateTime day) => DateTime(day.year, day.month, day.day - (day.weekday - 1));
 
@@ -386,7 +376,6 @@ class PlanBook {
       for (final slot in slots) {
         if (slot.weekday != day.weekday || planDate(day).compareTo(slot.since) < 0) continue;
         if (slot.only != null && slot.only != planDate(day)) continue;
-        if (slot.only == null && planDate(day).compareTo(planWeeklyEnd) > 0) continue;
         final start = _readDate(planDate(day), slot.time);
         if (start != null && !start.isBefore(from) && !start.isAfter(to)) {
           out.add(PlanTerm(key: 't:${slot.id}:${planDate(day)}', match: false, start: start));

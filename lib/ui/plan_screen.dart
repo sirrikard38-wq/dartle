@@ -492,9 +492,8 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
         f.place,
         button(tr('Add training'), cls: 'cta plan-add-btn', onPressed: (_) {
           if (f.time.value.isEmpty) return;
-          // That day alone - its next one (today, if it is today): agreed
-          // week by week, never every week by itself.
-          book.addOnce(planNextDay(DateTime.now(), f.day()), f.time.value, f.place.value.trim());
+          book.slots
+              .add(PlanSlot(id: PlanBook.newId(), weekday: f.day(), time: f.time.value, place: f.place.value.trim()));
           _planAdd = _PlanAdd.none;
           changed();
           draw();
@@ -1080,9 +1079,20 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
         (on) {
       book.setNoTraining(monday, on);
       changed();
+      draw();
     });
     if (mine == null) noTraining.querySelector('input')?.setAttribute('disabled', '');
     poll.append(el('div', cls: 'plan-no-training', children: [noTraining]));
+    // Ticked: every day, time and place of that week (and "Can't", and the
+    // darts) greyed and still, as if it could not be voted for - the votes
+    // are kept, back as they were once it is unticked.
+    if (book.noTrainingIn(monday)) {
+      poll.classList.add('off');
+      final picks = poll.querySelectorAll('.plan-pick, .plan-make');
+      for (var i = 0; i < picks.length; i++) {
+        (picks.item(i) as web.Element).setAttribute('disabled', '');
+      }
+    }
 
     // Answers: who picked which day, which time and which place, and who
     // picked nothing.

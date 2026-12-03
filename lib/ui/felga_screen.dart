@@ -1808,12 +1808,12 @@ void _ask(String question, void Function() yes, {String? note}) =>
 
 /// A question in a popup with its [answers] side by side, each running its
 /// own; the popup closes on any. [secondLast]: the last one is the quiet one.
-/// [stacked]: one under the other. [note]: a quieter line under the question.
+/// [stacked]: one under the other. [note]: a quieter line under the answers,
+/// on the right - and then the question in the middle.
 void _choose(String question, List<(String, void Function())> answers,
     {bool secondLast = false, bool stacked = false, String? note}) {
   showModal(title: tr('Reset'), showTitle: false, body: [
-    modalLine(question),
-    if (note != null) el('p', cls: 'hint felga-ask-note', text: note),
+    if (note != null) el('p', cls: 'modal-line felga-ask-centered', text: question) else modalLine(question),
     el('div', cls: stacked ? 'felga-ask felga-ask-list' : 'felga-ask', children: [
       for (final (i, (label, run)) in answers.indexed)
         button(label, cls: secondLast && i == answers.length - 1 ? 'cta secondary' : 'cta', onPressed: (_) {
@@ -1821,6 +1821,7 @@ void _choose(String question, List<(String, void Function())> answers,
           run();
         }),
     ]),
+    if (note != null) el('p', cls: 'hint felga-ask-note', text: note),
   ]);
 }
 

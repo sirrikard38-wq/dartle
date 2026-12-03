@@ -2127,7 +2127,10 @@ body.money-pad-open { padding-bottom: 240px; }
 .plan-food .plan-food-hint { margin: 0 0 4px; text-align: center; }
 .plan-food-list { align-self: stretch; }
 .plan-new-member .hint.plan-add-place-hint { margin-top: 12px; }
-.felga-ask-note { margin: -2px 0 0; font-size: 0.85rem; }
+/* Under Yes and No, flush with the right edge of No (two buttons of at most
+   140 px and the 10 px between them). */
+.felga-ask-note { max-width: 290px; margin: 10px auto 0; font-size: 0.85rem; text-align: right; }
+.modal-line.felga-ask-centered { text-align: center; }
 .plan-place-list .plan-pick-row { justify-self: end; }
 .plan-place-list .plan-pick-row > span:first-child { text-align: right; }
 /* The days, Monday to Sunday, in one row: the day, its date under it, how
@@ -2165,3 +2168,7 @@ body.money-pad-open { padding-bottom: 240px; }
   flex-direction: row-reverse; gap: 4px; min-height: 22px; color: var(--muted); font-size: 0.75rem; letter-spacing: 0.06em; cursor: pointer;
 }
 .plan-remind-line .plan-check input { width: 16px; height: 16px; margin: 3px; }
+/* No training that week: each pick greyed and still (colour alone: nothing
+   moves); the votes stay. */
+.plan-poll.off .plan-pick, .plan-poll.off .plan-make { opacity: 0.35; cursor: default; pointer-events: none; }
+.plan-poll.off .plan-pick.past { opacity: 0.35; }
