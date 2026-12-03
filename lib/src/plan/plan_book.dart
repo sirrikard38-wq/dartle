@@ -195,11 +195,30 @@ class PlanBook {
 
   /// The week the training is agreed for: next week, if that is what was
   /// picked; otherwise this one (an old pick of a week gone by too).
+  /// From Saturday on it is next week, unless this week was picked since
+  /// that Saturday.
   DateTime pollMonday(DateTime now) {
     final monday = planMonday(now);
     final nextMonday = DateTime(monday.year, monday.month, monday.day + 7); // not + 7 * 24 h: a clock change
-    return pollWeek?.value == planDate(nextMonday) ? nextMonday : planMonday(now);
+    if (now.weekday >= DateTime.saturday) {
+      final saturday = DateTime(monday.year, monday.month, monday.day + 5).millisecondsSinceEpoch;
+      final week = pollWeek;
+      return week != null && week.value == planDate(monday) && week.at >= saturday ? monday : nextMonday;
+    }
+    return pollWeek?.value == planDate(nextMonday) ? nextMonday : monday;
   }
+
+  /// The week the noon reminder asks about: this week Monday to Friday,
+  /// next week from Saturday on.
+  static DateTime remindMonday(DateTime now) {
+    final monday = planMonday(now);
+    return now.weekday >= DateTime.saturday ? DateTime(monday.year, monday.month, monday.day + 7) : monday;
+  }
+
+  /// Whether a training of the week of [monday] was already held by [now]
+  /// (then that week asks nothing more).
+  bool trainingHeld(DateTime monday, DateTime now) =>
+      terms(monday, now).any((t) => !t.match && t.start.isBefore(now));
 
   void setPollWeek(DateTime monday) =>
       pollWeek = PlanMark(planDate(monday), DateTime.now().millisecondsSinceEpoch);
@@ -229,12 +248,13 @@ class PlanBook {
   }
 
   /// What [memberId] has still to answer by [now]: the training of the week
-  /// being agreed (unless there is none that week), and each match of the
-  /// next 7 days. Nothing: no reminder.
+  /// [remindMonday] - unless they picked anything for it ("Can't this week"
+  /// too), there is no training that week, or its training was already
+  /// held - and each match of the next 7 days. Nothing: no reminder.
   ({bool training, List<PlanTerm> matches}) unanswered(String memberId, DateTime now) {
-    final monday = pollMonday(now);
+    final monday = remindMonday(now);
     return (
-      training: !noTrainingIn(monday) && !answeredPoll(monday, memberId),
+      training: !noTrainingIn(monday) && !answeredPoll(monday, memberId) && !trainingHeld(monday, now),
       matches: [
         for (final t in terms(now, now.add(const Duration(days: 7))))
           if (t.match && voteOf(t.key, memberId) == null) t,

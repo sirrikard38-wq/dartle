@@ -305,12 +305,16 @@ void main() {
     p.vote('m:m', tin.id, PlanVote.no);
     expect(p.toRemind(now), isEmpty);
 
-    // Next week's training: reminded again, unless turned off.
+    // Next week picked on Thursday: still only this week is asked about.
     p.setPollWeek(DateTime(2026, 12, 7));
-    expect([for (final m in p.toRemind(now)) m.name], ['Riko', 'Tin']);
+    expect(p.toRemind(now), isEmpty);
+    // From Saturday: next week - the vote shows it, the reminder asks it.
+    final saturday = DateTime(2026, 12, 5, 12);
+    expect(p.pollMonday(saturday), DateTime(2026, 12, 7));
+    expect([for (final m in p.toRemind(saturday)) m.name], ['Riko', 'Tin']);
     tin.quiet = true;
-    expect([for (final m in p.toRemind(now)) m.name], ['Riko']);
-    expect(p.owesAnswer(ana.id, now), isTrue); // owes, but no phone
+    expect([for (final m in p.toRemind(saturday)) m.name], ['Riko']);
+    expect(p.owesAnswer(ana.id, saturday), isTrue); // owes, but no phone
 
     // Kept, and shared: the later "no training" wins, a quiet member stays quiet.
     final back = PlanBook.fromJson(p.toJson());
@@ -323,5 +327,25 @@ void main() {
     final merged = PlanBook.merged(base, mine, PlanBook.fromJson(p.toJson()));
     expect(merged.noTrainingIn(monday), isFalse);
     expect(merged.member(riko.id)!.quiet, isTrue);
+  });
+
+  test('no reminder for a week whose training was already held; from Saturday the next week', () {
+    final p = PlanBook();
+    final riko = p.add('Riko', uid: 'a');
+    p.addOnce(DateTime(2026, 12, 1), '19:00', 'Quattro'); // Tuesday
+    expect(p.owesAnswer(riko.id, DateTime(2026, 11, 30, 12)), isTrue); // Monday: not yet held
+    expect(p.owesAnswer(riko.id, DateTime(2026, 12, 1, 12)), isTrue); // Tuesday noon: still to come
+    expect(p.owesAnswer(riko.id, DateTime(2026, 12, 2, 12)), isFalse); // held: quiet till Saturday
+    expect(p.owesAnswer(riko.id, DateTime(2026, 12, 4, 12)), isFalse); // Friday
+    expect(PlanBook.remindMonday(DateTime(2026, 12, 5, 12)), DateTime(2026, 12, 7));
+    expect(p.owesAnswer(riko.id, DateTime(2026, 12, 5, 12)), isTrue); // Saturday: next week's
+    // "Can't this week" for next week answers it.
+    p.pick(PlanBook.pollCantKey(DateTime(2026, 12, 7)), riko.id, true);
+    expect(p.owesAnswer(riko.id, DateTime(2026, 12, 6, 12)), isFalse);
+    // This week picked again on Saturday: the vote shows this week once more.
+    p.pollWeek = PlanMark('2026-11-30', DateTime(2026, 12, 5, 9).millisecondsSinceEpoch);
+    expect(p.pollMonday(DateTime(2026, 12, 5, 12)), DateTime(2026, 11, 30));
+    p.pollWeek = PlanMark('2026-11-30', DateTime(2026, 12, 4, 9).millisecondsSinceEpoch); // picked Friday
+    expect(p.pollMonday(DateTime(2026, 12, 5, 12)), DateTime(2026, 12, 7));
   });
 }
