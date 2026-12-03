@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:dartle/dartle.dart';
 import 'package:test/test.dart';
 
@@ -368,5 +370,17 @@ void main() {
     expect(p.pollMonday(DateTime(2026, 12, 5, 12)), DateTime(2026, 11, 30));
     p.pollWeek = PlanMark('2026-11-30', DateTime(2026, 12, 4, 9).millisecondsSinceEpoch); // picked Friday
     expect(p.pollMonday(DateTime(2026, 12, 5, 12)), DateTime(2026, 12, 7));
+  });
+
+  test('a training that has begun leaves This week and is in the History', () {
+    final p = PlanBook()..slots.add(PlanSlot(id: 'thu', weekday: DateTime.thursday, time: '19:00', since: '2026-11-29'));
+    final weekEnd = DateTime(2026, 12, 9, 23, 59);
+    final before = DateTime(2026, 12, 3, 18), after = DateTime(2026, 12, 3, 20);
+    expect(p.terms(before, weekEnd).map((t) => t.key), contains('t:thu:2026-12-03'));
+    expect(p.terms(after, weekEnd).map((t) => t.key), isNot(contains('t:thu:2026-12-03')));
+    expect(p.history(after).map((t) => t.key), contains('t:thu:2026-12-03'));
+    expect(p.slots, hasLength(1)); // the weekly training itself stays
+    expect(File('lib/ui/plan_screen.dart').readAsStringSync(),
+        contains('book.terms(now, DateTime(now.year, now.month, now.day + 6, 23, 59))'));
   });
 }

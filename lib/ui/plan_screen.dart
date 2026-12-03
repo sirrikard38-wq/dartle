@@ -803,11 +803,10 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
     // training and match of the next 7 days, in the order this phone put
     // them in (held long, they jiggle and can be moved, as a phone's icons).
     // The matches always above the trainings.
-    // Today and the 6 days after it: a training (or match) stays all its
-    // day, held or not, and is gone the next - till the next one is agreed.
-    final todayStart = DateTime(now.year, now.month, now.day);
-    final terms = planMatchesFirst(planInOrder(
-        book.terms(todayStart, DateTime(now.year, now.month, now.day + 6, 23, 59)), _orderOf(entry)));
+    // From now through the 6 days after today: once a training (or match)
+    // has begun it leaves this list - it is in the History at the bottom.
+    final terms = planMatchesFirst(
+        planInOrder(book.terms(now, DateTime(now.year, now.month, now.day + 6, 23, 59)), _orderOf(entry)));
     body
       ..append(el('h3', cls: 'felga-title plan-week-title', text: tr('This week')))
       ..append(addPart(book, now));
