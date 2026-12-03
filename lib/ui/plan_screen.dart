@@ -270,14 +270,13 @@ Future<void> _join(ViewContext ctx, String password) async {
 
 // -------------------------------------------------------------------- menu
 
-/// Whether this phone has a training or match in the next 7 days of [entry]
-/// it has not answered yet (its button then glows).
+/// Whether this phone still owes [entry] an answer - the training of the
+/// week being agreed, or a match of the next 7 days (its button then glows).
 bool _needsVote(PlanEntry entry, String player) {
   final book = PlanBook.fromJson(_read(entry.storageKey));
   final mine = _mine(book, player);
   if (mine == null) return false;
-  final now = DateTime.now();
-  return book.terms(now, now.add(const Duration(days: 7))).any((t) => book.voteOf(t.key, mine.id) == null);
+  return book.owesAnswer(mine.id, DateTime.now());
 }
 
 /// The menu's buttons for Plan: one for each ("Plan" and its name); one with
@@ -953,6 +952,8 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
     ]));
     if (mine == null) poll.append(el('p', cls: 'hint plan-poll-hint', text: tr('Only members can answer.')));
 
+    final cantWord = monday == thisMonday ? tr("Can't this week") : tr("Can't next week");
+
     // The days Monday to Sunday in one row: each its day, its date under
     // it, and under that how many picked it.
     final days = [for (var i = 0; i < 7; i++) DateTime(monday.year, monday.month, monday.day + i)];
@@ -964,6 +965,11 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
               cls: 'plan-pick plan-pick-day',
               under: '${_two(day.day)}.${_two(day.month)}.',
               past: day.isBefore(today)),
+      ]))
+      // Under the days, in the middle: "Can't this week" - someone who saw
+      // the vote but cannot come (picked, their days, times and places go).
+      ..append(el('div', cls: 'plan-cant', children: [
+        pickChip(cantWord, PlanBook.pollCantKey(monday), cls: 'plan-pick plan-pick-row plan-pick-cant'),
       ]));
 
     // Time: a box for the time and Add.
@@ -1062,6 +1068,17 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
             return inner;
           }));
 
+    // At the foot: "No training this week" (or next week, the one being
+    // agreed) - ticked, nobody is reminded to vote for it.
+    final noTraining = _check(
+        monday == thisMonday ? tr('No training this week') : tr('No training next week'), book.noTrainingIn(monday),
+        (on) {
+      book.setNoTraining(monday, on);
+      changed();
+    });
+    if (mine == null) noTraining.querySelector('input')?.setAttribute('disabled', '');
+    poll.append(el('div', cls: 'plan-no-training', children: [noTraining]));
+
     // Answers: who picked which day, which time and which place, and who
     // picked nothing.
     if (_openPoll) {
@@ -1070,6 +1087,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
         for (final day in days)
           if (!day.isBefore(today))
             (_day(day), [for (final m in book.pickers(PlanBook.pollDayKey(monday, day.weekday))) m.name]),
+        (cantWord, [for (final m in book.pickers(PlanBook.pollCantKey(monday))) m.name]),
         for (final t in book.times) (t, [for (final m in book.pickers(PlanBook.pollTimeKey(monday, t))) m.name]),
         for (final p in places) (p.name, [for (final m in book.pickers(PlanBook.pollPlaceKey(monday, p.id))) m.name]),
       ];
@@ -1557,8 +1575,19 @@ web.HTMLElement _top(ViewContext ctx, PlanEntry entry) {
     closedLabel: tr('Open the settings'),
     onToggle: (open) {
       if (open) {
+        // Reminders: this phone's member alone turns theirs on or off.
+        final book = _bookOf(entry);
+        final mine = _mine(book, _player);
         final inner = el('div', cls: 'felga-settings', children: [
           el('div', cls: 'felga-pass-line', children: [renameWord, renamePlus]),
+          if (mine != null)
+            el('div', cls: 'felga-pass-line plan-remind-line', children: [
+              _check(tr('notifications'), !mine.quiet, (on) {
+                mine.quiet = !on;
+                _write(entry.storageKey, book.toJson());
+                _syncSoon();
+              }),
+            ]),
           el('div', cls: 'felga-pass-line', children: [passWord, passPlus]),
           passBox,
         ]);

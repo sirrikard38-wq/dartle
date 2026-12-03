@@ -269,4 +269,59 @@ void main() {
     final out = PlanBook.merged(base, a, PlanBook.merged(base, b, base));
     expect([for (final f in out.foodOf('m1')) f.name]..sort(), ['Burek', 'Pizza', 'Ćevapi']);
   });
+
+  test("can't this week, no training, and who is reminded at noon", () {
+    final p = PlanBook();
+    final riko = p.add('Riko', uid: 'a');
+    final tin = p.add('Tin', uid: 'b');
+    final ana = p.add('Ana'); // no account yet: no phone to tell
+    final now = DateTime(2026, 12, 3, 12); // Thursday
+    final monday = p.pollMonday(now);
+    p.times.add('19:00');
+
+    // Nobody answered: everyone with an account is reminded.
+    expect([for (final m in p.toRemind(now)) m.name], ['Riko', 'Tin']);
+
+    // A day picked, then "Can't this week": the day goes; either is an answer.
+    p.pick(PlanBook.pollDayKey(monday, DateTime.friday), riko.id, true);
+    p.pick(PlanBook.pollTimeKey(monday, '19:00'), riko.id, true);
+    expect(p.answeredPoll(monday, riko.id), isTrue);
+    p.pick(PlanBook.pollCantKey(monday), riko.id, true);
+    expect(p.picked(PlanBook.pollDayKey(monday, DateTime.friday), riko.id), isFalse);
+    expect(p.picked(PlanBook.pollTimeKey(monday, '19:00'), riko.id), isFalse);
+    expect(p.answeredPoll(monday, riko.id), isTrue);
+    // ... and a day picked again takes back "Can't this week".
+    p.pick(PlanBook.pollDayKey(monday, DateTime.saturday), riko.id, true);
+    expect(p.picked(PlanBook.pollCantKey(monday), riko.id), isFalse);
+    expect([for (final m in p.toRemind(now)) m.name], ['Tin']);
+
+    // A match this week Tin has not answered keeps him reminded even with
+    // no training; once answered, and with no training, nobody is.
+    p.matches.add(PlanMatch(id: 'm', date: '2026-12-05', time: '18:00'));
+    p.setNoTraining(monday, true);
+    expect(p.unanswered(tin.id, now).training, isFalse);
+    expect(p.unanswered(riko.id, now).matches.length, 1);
+    p.vote('m:m', riko.id, PlanVote.yes);
+    p.vote('m:m', tin.id, PlanVote.no);
+    expect(p.toRemind(now), isEmpty);
+
+    // Next week's training: reminded again, unless turned off.
+    p.setPollWeek(DateTime(2026, 12, 7));
+    expect([for (final m in p.toRemind(now)) m.name], ['Riko', 'Tin']);
+    tin.quiet = true;
+    expect([for (final m in p.toRemind(now)) m.name], ['Riko']);
+    expect(p.owesAnswer(ana.id, now), isTrue); // owes, but no phone
+
+    // Kept, and shared: the later "no training" wins, a quiet member stays quiet.
+    final back = PlanBook.fromJson(p.toJson());
+    expect(back.member(tin.id)!.quiet, isTrue);
+    expect(back.noTrainingIn(monday), isTrue);
+    final base = PlanBook.fromJson(p.toJson());
+    final mine = PlanBook.fromJson(p.toJson());
+    mine.noTraining[planDate(monday)] = PlanMark('n', p.noTraining[planDate(monday)]!.at + 1); // later
+    mine.member(riko.id)!.quiet = true;
+    final merged = PlanBook.merged(base, mine, PlanBook.fromJson(p.toJson()));
+    expect(merged.noTrainingIn(monday), isFalse);
+    expect(merged.member(riko.id)!.quiet, isTrue);
+  });
 }

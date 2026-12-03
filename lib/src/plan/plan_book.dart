@@ -24,7 +24,7 @@ enum PlanVote {
 /// One person of a Plan: a name of their own choosing, and the account (the
 /// device's online sign-in) it belongs to once someone has said "that is me".
 class PlanMember {
-  PlanMember({required this.id, required this.name, this.uid, List<int>? extra})
+  PlanMember({required this.id, required this.name, this.uid, List<int>? extra, this.quiet = false})
       : extra = extra != null && extra.length == 4 ? [...extra] : [0, 0, 0, 0];
 
   /// Never changes (a new name keeps the votes).
@@ -35,6 +35,10 @@ class PlanMember {
   /// What was typed over their counts, as what is added to each: trainings
   /// came, trainings held, matches came, matches held.
   final List<int> extra;
+
+  /// Whether they turned the reminders on their phone off (in the settings
+  /// of the Plan).
+  bool quiet;
 }
 
 /// A training every week: on [weekday] (1 Monday ... 7 Sunday) at [time]
@@ -138,8 +142,10 @@ class PlanBook {
     List<PlanPlace>? places,
     List<String>? times,
     List<PlanFood>? foods,
+    Map<String, PlanMark>? noTraining,
     this.pollWeek,
   })  : places = places ?? [],
+        noTraining = noTraining ?? {},
         foods = foods ?? [],
         times = times ?? [],
         members = members ?? [],
@@ -203,6 +209,52 @@ class PlanBook {
   static String pollPlaceKey(DateTime monday, String placeId) => 'w:${planDate(monday)}:p:$placeId';
   static String pollTimeKey(DateTime monday, String time) => 'w:${planDate(monday)}:t:$time';
 
+  /// "Can't this week": what someone who saw the vote but cannot come picks.
+  static String pollCantKey(DateTime monday) => 'w:${planDate(monday)}:x';
+
+  /// By the Monday of a week ("2026-12-07"): "y" when there is no training
+  /// that week (ticked at the foot of When training?: no reminders then).
+  final Map<String, PlanMark> noTraining;
+
+  bool noTrainingIn(DateTime monday) => noTraining[planDate(monday)]?.value == 'y';
+
+  void setNoTraining(DateTime monday, bool on) =>
+      noTraining[planDate(monday)] = PlanMark(on ? 'y' : 'n', DateTime.now().millisecondsSinceEpoch);
+
+  /// Whether [memberId] picked anything for the week of [monday] - a day, a
+  /// time, a place, or "Can't this week".
+  bool answeredPoll(DateTime monday, String memberId) {
+    final week = 'w:${planDate(monday)}:';
+    return votes.entries.any((e) => e.key.startsWith(week) && e.value[memberId]?.value == 'y');
+  }
+
+  /// What [memberId] has still to answer by [now]: the training of the week
+  /// being agreed (unless there is none that week), and each match of the
+  /// next 7 days. Nothing: no reminder.
+  ({bool training, List<PlanTerm> matches}) unanswered(String memberId, DateTime now) {
+    final monday = pollMonday(now);
+    return (
+      training: !noTrainingIn(monday) && !answeredPoll(monday, memberId),
+      matches: [
+        for (final t in terms(now, now.add(const Duration(days: 7))))
+          if (t.match && voteOf(t.key, memberId) == null) t,
+      ],
+    );
+  }
+
+  bool owesAnswer(String memberId, DateTime now) {
+    final u = unanswered(memberId, now);
+    return u.training || u.matches.isNotEmpty;
+  }
+
+  /// Who gets the reminder at noon of [now]: everyone with an account (so
+  /// their phone can be told) who still owes an answer and did not turn the
+  /// reminders off.
+  List<PlanMember> toRemind(DateTime now) => [
+        for (final m in members)
+          if (m.uid != null && !m.quiet && owesAnswer(m.id, now)) m,
+      ];
+
   /// The day and the time picked most for the week being agreed (of as many
   /// picks, the earliest; never a day gone by): what a training is made of.
   /// No time to pick: 19:00.
@@ -236,8 +288,19 @@ class PlanBook {
   /// Whether [memberId] picked [key] (a day or a place of a week).
   bool picked(String key, String memberId) => votes[key]?[memberId]?.value == 'y';
 
-  void pick(String key, String memberId, bool on) =>
-      (votes[key] ??= {})[memberId] = PlanMark(on ? 'y' : 'n', DateTime.now().millisecondsSinceEpoch);
+  /// "Can't this week" picked takes back every other pick of that week; a
+  /// day, a time or a place picked takes back "Can't this week".
+  void pick(String key, String memberId, bool on) {
+    final at = DateTime.now().millisecondsSinceEpoch;
+    (votes[key] ??= {})[memberId] = PlanMark(on ? 'y' : 'n', at);
+    final week = RegExp(r'^w:(\d{4}-\d\d-\d\d):').firstMatch(key)?.group(1);
+    if (!on || week == null) return;
+    final cant = 'w:$week:x';
+    for (final MapEntry(key: other, value: marks) in votes.entries) {
+      final clash = key == cant ? other.startsWith('w:$week:') && other != cant : other == cant;
+      if (clash && marks[memberId]?.value == 'y') marks[memberId] = PlanMark('n', at);
+    }
+  }
 
   /// The members who picked [key].
   List<PlanMember> pickers(String key) => [
@@ -401,6 +464,7 @@ class PlanBook {
               'name': m.name,
               if (m.uid != null) 'uid': m.uid,
               if (m.extra.any((x) => x != 0)) 'extra': m.extra,
+              if (m.quiet) 'quiet': true,
             },
         ],
         'slots': [
@@ -424,6 +488,8 @@ class PlanBook {
         if (places.isNotEmpty) 'places': [for (final p in places) {'id': p.id, 'name': p.name}],
         if (foods.isNotEmpty) 'foods': [for (final f in foods) {'id': f.id, 'match': f.match, 'name': f.name}],
         if (pollWeek != null) 'pollWeek': [pollWeek!.value, pollWeek!.at],
+        if (noTraining.isNotEmpty)
+          'noTraining': {for (final MapEntry(key: week, value: mark) in noTraining.entries) week: [mark.value, mark.at]},
       });
 
   static Map<String, Object?> _marksJson(Map<String, Map<String, PlanMark>> marks) => {
@@ -456,7 +522,8 @@ class PlanBook {
                 id: m['id'] as String,
                 name: m['name'] as String? ?? '',
                 uid: m['uid'] as String?,
-                extra: [for (final x in m['extra'] as List<Object?>? ?? const []) (x as num).toInt()]),
+                extra: [for (final x in m['extra'] as List<Object?>? ?? const []) (x as num).toInt()],
+                quiet: m['quiet'] == true),
         ],
         slots: [
           for (final s in (data['slots'] as List<Object?>? ?? const []).cast<Map<String, Object?>>())
@@ -492,6 +559,10 @@ class PlanBook {
           [final value, final num at] => PlanMark('$value', at.toInt()),
           _ => null,
         },
+        noTraining: {
+          for (final MapEntry(key: week, value: mark) in (data['noTraining'] as Map<String, Object?>? ?? const {}).entries)
+            if (mark case [final value, final num at]) week: PlanMark('$value', at.toInt()),
+        },
       );
     } on Object {
       return PlanBook();
@@ -520,7 +591,8 @@ class PlanBook {
       }
     }
 
-    items<PlanMember>((b) => b.members, (x) => x.id, (a, b) => a.name == b.name && a.uid == b.uid && a.extra.join(',') == b.extra.join(','));
+    items<PlanMember>((b) => b.members, (x) => x.id,
+        (a, b) => a.name == b.name && a.uid == b.uid && a.extra.join(',') == b.extra.join(',') && a.quiet == b.quiet);
     items<PlanSlot>((b) => b.slots, (x) => x.id, (a, b) => a.weekday == b.weekday && a.time == b.time && a.place == b.place && a.only == b.only);
     items<String>((b) => b.times, (x) => x, (a, b) => true);
     out.times.sort();
@@ -540,6 +612,10 @@ class PlanBook {
     marks((b) => b.votes);
     marks((b) => b.came);
     out.removed.addAll(mine.removed); // once out of the history, out on every phone
+    mine.noTraining.forEach((monday, mark) {
+      final now = out.noTraining[monday];
+      if (now == null || mark.at > now.at) out.noTraining[monday] = mark;
+    });
     final week = mine.pollWeek;
     if (week != null && (out.pollWeek == null || week.at > out.pollWeek!.at)) out.pollWeek = week;
     if (mine.password != base.password) out.password = mine.password;

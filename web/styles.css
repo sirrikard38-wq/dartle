@@ -2152,3 +2152,16 @@ body.money-pad-open { padding-bottom: 240px; }
 @media (prefers-reduced-motion: reduce) { .plan-make .dart-icon { transition: none; } }
 .plan-poll-plus { margin: 6px 0 0; }
 .plan-poll > .plan-corner { margin: 4px -8px -2px 0; }
+
+/* When training?: "Can't this week" in the middle under the days; at the
+   foot "No training this week" (ticked: nobody is reminded). */
+.plan-cant { display: flex; justify-content: center; margin: 8px 0 0; }
+.plan-cant .plan-pick-cant { padding: 0 12px; white-space: nowrap; }
+.plan-no-training { display: flex; justify-content: center; margin: 10px 0 0; }
+.plan-no-training .plan-check { font-size: 0.9rem; text-align: left; }
+.plan-no-training .plan-check input { flex: none; }
+/* In the Plan's settings: "notifications" and its box where the +'s are. */
+.plan-remind-line .plan-check {
+  flex-direction: row-reverse; gap: 4px; min-height: 22px; color: var(--muted); font-size: 0.75rem; letter-spacing: 0.06em; cursor: pointer;
+}
+.plan-remind-line .plan-check input { width: 16px; height: 16px; margin: 3px; }
