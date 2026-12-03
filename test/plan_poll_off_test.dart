@@ -24,4 +24,14 @@ void main() {
     expect(css, contains('.modal-line.felga-ask-centered { text-align: center; }'));
     expect(css, contains('text-align: right; }'));
   });
+
+  test('the dart that makes a training flies into a circle and wiggles first, as the welcome one', () {
+    final plan = File('lib/ui/plan_screen.dart').readAsStringSync();
+    final shot = plan.indexOf('await playDartShot(arrow);');
+    expect(shot, greaterThan(0));
+    expect(plan.indexOf('felgaAsk(', shot), greaterThan(shot)); // the question after it
+    final css = File('web/styles.css').readAsStringSync();
+    expect(css, contains('.plan-make.shooting .dart-icon { transform: translateX(10px); }'));
+    expect(css, contains('@keyframes plan-make-wiggle'));
+  });
 }

@@ -2172,3 +2172,21 @@ body.money-pad-open { padding-bottom: 240px; }
    moves); the votes stay. */
 .plan-poll.off .plan-pick, .plan-poll.off .plan-make { opacity: 0.35; cursor: default; pointer-events: none; }
 .plan-poll.off .plan-pick.past { opacity: 0.35; }
+/* The dart that makes a training, pressed: as the welcome dart, a tiny
+   circle appears in front of its tip, the dart flies 10 px into it (its tip
+   at 70 of 72, so 21.6 px right of the middle of the 46 px dart) and
+   wiggles there; the circle stays clear of the X right of it. */
+.plan-make { position: relative; }
+.plan-make .plan-make-dot { left: calc(50% + 31.6px); top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-width: 1.5px; }
+.plan-make.shooting .plan-make-dot { opacity: 1; transform: scale(1); }
+.plan-make.shooting .dart-icon { transform: translateX(10px); }
+.plan-make.stuck .dart-icon { transform-origin: 97% 50%; animation: plan-make-wiggle 550ms ease-out; }
+@keyframes plan-make-wiggle {
+  0%   { transform: translateX(10px) rotate(0deg); }
+  14%  { transform: translateX(10px) rotate(-2.5deg); }
+  32%  { transform: translateX(10px) rotate(1.8deg); }
+  50%  { transform: translateX(10px) rotate(-1.2deg); }
+  68%  { transform: translateX(10px) rotate(0.7deg); }
+  84%  { transform: translateX(10px) rotate(-0.3deg); }
+  100% { transform: translateX(10px) rotate(0deg); }
+}

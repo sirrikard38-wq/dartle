@@ -6,6 +6,7 @@ import 'package:web/web.dart' as web;
 
 import '../dartle.dart';
 import 'dart_icon.dart';
+import 'dart_shot.dart';
 import 'dom.dart';
 import 'felga_screen.dart';
 import 'menu_add.dart';
@@ -999,19 +1000,32 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
 
     // Place: a line for its name.
     final places = [...book.places]..sort((a, b) => nameOrder(a.name, b.name));
-    web.HTMLElement makeArrow(PlanPlace p) =>
-        button('', cls: 'plan-make', ariaLabel: tr('Create a training at {place}', {'place': p.name}),
-            onPressed: (_) {
-          final best = book.pollBest(DateTime.now());
-          felgaAsk(
-              tr('Create a training on {day} at {time}, {place}?',
-                  {'day': _day(best.day), 'time': best.time, 'place': p.name}), () {
-            book.addOnce(best.day, best.time, p.name);
-            changed();
-            draw();
-          }, note: tr('All the details can be changed later.'));
-        })
-          ..appendChild(dartIcon() as web.Node);
+    // Pressed, the dart flies a little to the right into a tiny circle and
+    // wiggles there, as the one of the welcome screen - then the question.
+    web.HTMLElement makeArrow(PlanPlace p) {
+      late final web.HTMLButtonElement arrow;
+      var flying = false;
+      return arrow = button('', cls: 'plan-make', ariaLabel: tr('Create a training at {place}', {'place': p.name}),
+          onPressed: (_) async {
+        if (flying) return;
+        flying = true;
+        await playDartShot(arrow);
+        arrow.classList
+          ..remove('shooting')
+          ..remove('stuck');
+        flying = false;
+        final best = book.pollBest(DateTime.now());
+        felgaAsk(
+            tr('Create a training on {day} at {time}, {place}?',
+                {'day': _day(best.day), 'time': best.time, 'place': p.name}), () {
+          book.addOnce(best.day, best.time, p.name);
+          changed();
+          draw();
+        }, note: tr('All the details can be changed later.'));
+      })
+        ..appendChild(dartIcon() as web.Node)
+        ..append(el('span', cls: 'target-dot plan-make-dot', attrs: {'aria-hidden': 'true'}));
+    }
     poll.append(el('p', cls: 'plan-term-title plan-poll-label', text: tr('Place')));
     if (places.isEmpty) poll.append(el('p', cls: 'hint plan-poll-hint', text: tr('No place yet: add one with the +.')));
     // The places in columns: the names in the middle of theirs, the darts
