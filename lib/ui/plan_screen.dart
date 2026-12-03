@@ -492,8 +492,9 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
         f.place,
         button(tr('Add training'), cls: 'cta plan-add-btn', onPressed: (_) {
           if (f.time.value.isEmpty) return;
-          book.slots
-              .add(PlanSlot(id: PlanBook.newId(), weekday: f.day(), time: f.time.value, place: f.place.value.trim()));
+          // That day alone - its next one (today, if it is today): agreed
+          // week by week, never every week by itself.
+          book.addOnce(planNextDay(DateTime.now(), f.day()), f.time.value, f.place.value.trim());
           _planAdd = _PlanAdd.none;
           changed();
           draw();

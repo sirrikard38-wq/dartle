@@ -19,14 +19,15 @@ void main() {
     expect(terms.map((t) => t.key), ['t:tue:2026-12-01', 't:thu:2026-12-03', 'm:m1']);
     expect(terms.last.match, isTrue);
     expect(terms.first.start, DateTime(2026, 12, 1, 19));
-    // From Wednesday on: Tuesday's training is gone.
-    expect(plan().terms(DateTime(2026, 12, 2), DateTime(2026, 12, 8, 23, 59)).map((t) => t.key),
-        ['t:thu:2026-12-03', 'm:m1', 't:tue:2026-12-08']);
+    // From Wednesday on: Tuesday's training is gone - and one of every week
+    // (made before trainings were agreed week by week) does not come back.
+    expect(plan().terms(DateTime(2026, 12, 2), DateTime(2026, 12, 8, 23, 59)).map((t) => t.key), ['t:thu:2026-12-03', 'm:m1']);
+    expect(planWeeklyEnd, '2026-12-03');
   });
 
   test('a training added this week has no days before it', () {
     final p = PlanBook()..slots.add(PlanSlot(id: 'mon', weekday: DateTime.monday, time: '19:00', since: '2026-11-29'));
-    expect(p.terms(DateTime(2026, 11, 1), DateTime(2026, 12, 7, 23, 59)).map((t) => t.key), ['t:mon:2026-11-30', 't:mon:2026-12-07']);
+    expect(p.terms(DateTime(2026, 11, 1), DateTime(2026, 12, 7, 23, 59)).map((t) => t.key), ['t:mon:2026-11-30']);
   });
 
   test('votes and who came are saved and read back', () {
@@ -149,18 +150,19 @@ void main() {
 
   test('the cards in the order this phone put them: the same each week, a new one where its day is', () {
     final p = plan();
-    final week = p.terms(DateTime(2026, 11, 30), DateTime(2026, 12, 6, 23, 59));
+    p.matches.first.date = '2026-11-21';
+    final week = p.terms(DateTime(2026, 11, 16), DateTime(2026, 11, 22, 23, 59));
     // The match put first, then Thursday, then Tuesday.
     final order = ['m:m1', 't:thu', 't:tue'];
-    expect(planInOrder(week, order).map((t) => t.key), ['m:m1', 't:thu:2026-12-03', 't:tue:2026-12-01']);
+    expect(planInOrder(week, order).map((t) => t.key), ['m:m1', 't:thu:2026-11-19', 't:tue:2026-11-17']);
     // The next week: the same trainings keep their order; the new match is where its day is.
-    p.matches.add(PlanMatch(id: 'm2', date: '2026-12-09', time: '18:00'));
-    final next = p.terms(DateTime(2026, 12, 7), DateTime(2026, 12, 13, 23, 59));
-    expect(planInOrder(next, order).map((t) => t.key), ['t:thu:2026-12-10', 'm:m2', 't:tue:2026-12-08']);
+    p.matches.add(PlanMatch(id: 'm2', date: '2026-11-25', time: '18:00'));
+    final next = p.terms(DateTime(2026, 11, 23), DateTime(2026, 11, 29, 23, 59));
+    expect(planInOrder(next, order).map((t) => t.key), ['t:thu:2026-11-26', 'm:m2', 't:tue:2026-11-24']);
     expect(planInOrder(week, const []).map((t) => t.key), week.map((t) => t.key));
     // Shown, the matches are always above the trainings.
     expect(planMatchesFirst(planInOrder(next, order)).map((t) => t.key),
-        ['m:m2', 't:thu:2026-12-10', 't:tue:2026-12-08']);
+        ['m:m2', 't:thu:2026-11-26', 't:tue:2026-11-24']);
   });
 
   test('when training: this week or the next for everyone, days and places picked, saved and shared', () async {
@@ -359,10 +361,13 @@ void main() {
     // "Can't this week" for next week answers it.
     p.pick(PlanBook.pollCantKey(DateTime(2026, 12, 7)), riko.id, true);
     expect(p.owesAnswer(riko.id, DateTime(2026, 12, 6, 12)), isFalse);
-    // A training of every week agrees every week: nobody is asked.
+    // An old training of every week no longer agrees the weeks after it.
     final q = PlanBook()..add('Ana', uid: 'c');
     q.slots.add(PlanSlot(id: 'tue', weekday: DateTime.tuesday, time: '19:00', since: '2026-11-01'));
-    expect(q.owesAnswer(q.members.single.id, DateTime(2026, 12, 5, 12)), isFalse);
+    expect(q.owesAnswer(q.members.single.id, DateTime(2026, 12, 2, 12)), isFalse); // its Tuesday held
+    expect(q.owesAnswer(q.members.single.id, DateTime(2026, 12, 5, 12)), isTrue);
+    expect(planNextDay(DateTime(2026, 12, 3, 20), DateTime.thursday), DateTime(2026, 12, 3));
+    expect(planNextDay(DateTime(2026, 12, 3, 20), DateTime.tuesday), DateTime(2026, 12, 8));
     // This week picked again on Saturday: the vote shows this week once more.
     p.pollWeek = PlanMark('2026-11-30', DateTime(2026, 12, 5, 9).millisecondsSinceEpoch);
     expect(p.pollMonday(DateTime(2026, 12, 5, 12)), DateTime(2026, 11, 30));
