@@ -139,6 +139,7 @@ class PlanBook {
     Map<String, Map<String, PlanMark>>? votes,
     Map<String, Map<String, PlanMark>>? came,
     Set<String>? removed,
+    Set<String>? announced,
     List<PlanPlace>? places,
     List<String>? times,
     List<PlanFood>? foods,
@@ -153,7 +154,8 @@ class PlanBook {
         matches = matches ?? [],
         votes = votes ?? {},
         came = came ?? {},
-        removed = removed ?? {};
+        removed = removed ?? {},
+        announced = announced ?? {};
 
   /// The password to join it now (every member's phone learns a new one).
   String? password;
@@ -170,6 +172,9 @@ class PlanBook {
   /// Trainings and matches someone took out of the history (term keys): not
   /// counted, not asked about any more.
   final Set<String> removed;
+
+  /// The trainings (their ids) everyone was already told were agreed.
+  final Set<String> announced;
 
   /// The places to train that can be voted for.
   final List<PlanPlace> places;
@@ -215,10 +220,10 @@ class PlanBook {
     return now.weekday >= DateTime.saturday ? DateTime(monday.year, monday.month, monday.day + 7) : monday;
   }
 
-  /// Whether a training of the week of [monday] was already held by [now]
-  /// (then that week asks nothing more).
-  bool trainingHeld(DateTime monday, DateTime now) =>
-      terms(monday, now).any((t) => !t.match && t.start.isBefore(now));
+  /// Whether at least one training of the week of [monday] is agreed - held
+  /// already or still to come (then that week's vote asks nobody more).
+  bool trainingAgreed(DateTime monday) => terms(monday, DateTime(monday.year, monday.month, monday.day + 6, 23, 59))
+      .any((t) => !t.match);
 
   void setPollWeek(DateTime monday) =>
       pollWeek = PlanMark(planDate(monday), DateTime.now().millisecondsSinceEpoch);
@@ -249,12 +254,12 @@ class PlanBook {
 
   /// What [memberId] has still to answer by [now]: the training of the week
   /// [remindMonday] - unless they picked anything for it ("Can't this week"
-  /// too), there is no training that week, or its training was already
-  /// held - and each match of the next 7 days. Nothing: no reminder.
+  /// too), there is no training that week, or at least one training of it
+  /// is agreed - and each match of the next 7 days. Nothing: no reminder.
   ({bool training, List<PlanTerm> matches}) unanswered(String memberId, DateTime now) {
     final monday = remindMonday(now);
     return (
-      training: !noTrainingIn(monday) && !answeredPoll(monday, memberId) && !trainingHeld(monday, now),
+      training: !noTrainingIn(monday) && !answeredPoll(monday, memberId) && !trainingAgreed(monday),
       matches: [
         for (final t in terms(now, now.add(const Duration(days: 7))))
           if (t.match && voteOf(t.key, memberId) == null) t,
@@ -271,9 +276,32 @@ class PlanBook {
   /// their phone can be told) who still owes an answer and did not turn the
   /// reminders off.
   List<PlanMember> toRemind(DateTime now) => [
-        for (final m in members)
-          if (m.uid != null && !m.quiet && owesAnswer(m.id, now)) m,
+        for (final m in listeners)
+          if (owesAnswer(m.id, now)) m,
       ];
+
+  /// Whose phones are told things: everyone with an account who did not turn
+  /// the notifications off.
+  List<PlanMember> get listeners => [
+        for (final m in members)
+          if (m.uid != null && !m.quiet) m,
+      ];
+
+  /// The agreed trainings nobody was told of yet ([listeners] are told, then
+  /// [markAnnounced]): each training whose next time is still to come within
+  /// 7 days - one of every week told once, the first time.
+  List<PlanTerm> toAnnounce(DateTime now) {
+    final seen = <String>{};
+    return [
+      for (final t in terms(now, now.add(const Duration(days: 7))))
+        if (slotOf(t) case final slot? when !announced.contains(slot.id) && seen.add(slot.id)) t,
+    ];
+  }
+
+  void markAnnounced(PlanTerm term) {
+    final slot = slotOf(term);
+    if (slot != null) announced.add(slot.id);
+  }
 
   /// The day and the time picked most for the week being agreed (of as many
   /// picks, the earliest; never a day gone by): what a training is made of.
@@ -504,6 +532,7 @@ class PlanBook {
         'votes': _marksJson(votes),
         'came': _marksJson(came),
         if (removed.isNotEmpty) 'removed': [...removed],
+        if (announced.isNotEmpty) 'announced': [...announced],
         if (times.isNotEmpty) 'times': times,
         if (places.isNotEmpty) 'places': [for (final p in places) {'id': p.id, 'name': p.name}],
         if (foods.isNotEmpty) 'foods': [for (final f in foods) {'id': f.id, 'match': f.match, 'name': f.name}],
@@ -566,6 +595,7 @@ class PlanBook {
         votes: _readMarks(data['votes']),
         came: _readMarks(data['came']),
         removed: {for (final key in data['removed'] as List<Object?>? ?? const []) '$key'},
+        announced: {for (final id in data['announced'] as List<Object?>? ?? const []) '$id'},
         places: [
           for (final p in (data['places'] as List<Object?>? ?? const []).cast<Map<String, Object?>>())
             PlanPlace(id: p['id'] as String, name: p['name'] as String? ?? ''),
@@ -632,6 +662,7 @@ class PlanBook {
     marks((b) => b.votes);
     marks((b) => b.came);
     out.removed.addAll(mine.removed); // once out of the history, out on every phone
+    out.announced.addAll(mine.announced); // told once, told on every phone
     mine.noTraining.forEach((monday, mark) {
       final now = out.noTraining[monday];
       if (now == null || mark.at > now.at) out.noTraining[monday] = mark;
