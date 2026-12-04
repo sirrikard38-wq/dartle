@@ -190,12 +190,21 @@ Future<void> _sync(FelgaEntry entry) async {
     final passwordIn = FelgaLedger.fromJson(book).password != FelgaLedger.fromJson(now.book).password;
     final bookIn = book != now.book, nameIn = name != now.name || passwordIn;
     if (bookIn && _ledgerId == entry.id) _ledger?.takeFrom(FelgaLedger.fromJson(book));
-    // A +1 pressed on another phone: the boing here too, while it is open.
-    if (open &&
-        bookIn &&
-        !web.document.hidden &&
-        FelgaLedger.freshPlus(FelgaLedger.fromJson(now.book), FelgaLedger.fromJson(book), DateTime.now())) {
-      playFelgaBoingFromAfar();
+    // A +1 or -1 pressed on another phone, while it is open here: the same
+    // flash and fireworks as one pressed here (gold for the +1 that puts a
+    // name first) and, for a +1, the boing.
+    if (open && bookIn && !web.document.hidden) {
+      final steps =
+          FelgaLedger.freshSteps(FelgaLedger.fromJson(now.book), FelgaLedger.fromJson(book), DateTime.now());
+      final shown = _ledgerId == entry.id ? _ledger : null;
+      for (final step in steps) {
+        final member = shown?.members.where((m) => m.name == step.args['member']).firstOrNull;
+        if (member == null) continue;
+        final by = step.what == 'plus' ? 1 : -1;
+        final others = shown!.members.where((m) => m != member).fold(0, (most, m) => math.max(most, m.points));
+        _flashes.add(_Flash(member, by, gold: by > 0 && member.points > others && member.points - 1 <= others));
+      }
+      if (steps.any((s) => s.what == 'plus')) playFelgaBoingFromAfar();
     }
     if (open && (bookIn || nameIn)) _cameIn?.call(book: bookIn, name: nameIn);
   } on Object {

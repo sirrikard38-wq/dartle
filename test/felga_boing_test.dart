@@ -33,9 +33,22 @@ void main() {
     expect(FelgaLedger.freshPlus(now, now, DateTime.now()), isFalse, reason: 'already here');
 
     final felga = File('lib/ui/felga_screen.dart').readAsStringSync();
-    expect(felga, contains('FelgaLedger.freshPlus(FelgaLedger.fromJson(now.book), FelgaLedger.fromJson(book), DateTime.now())'));
+    expect(felga, contains("if (steps.any((s) => s.what == 'plus')) playFelgaBoingFromAfar();"));
     final sound = File('lib/ui/sound.dart').readAsStringSync();
     final far = sound.substring(sound.indexOf('void playFelgaBoingFromAfar()'));
     expect(far, contains('if (SoundService.mutedNow) return;'));
+  });
+
+  test('a +1 or -1 pressed on another phone flashes here, with the same fireworks', () {
+    final had = FelgaLedger()..add('Riko');
+    final now = FelgaLedger.fromJson(had.toJson())
+      ..note('Miha', 'plus', {'member': 'Riko'})
+      ..note('Miha', 'minus', {'member': 'Riko'})
+      ..note('Miha', 'paid', {'member': 'Riko'});
+    expect(FelgaLedger.freshSteps(had, now, DateTime.now()).map((e) => e.what), ['plus', 'minus']);
+    expect(FelgaLedger.freshSteps(had, now, DateTime.now().add(const Duration(minutes: 5))), isEmpty);
+    final felga = File('lib/ui/felga_screen.dart').readAsStringSync();
+    final sync = felga.substring(felga.indexOf('Future<void> _sync(FelgaEntry entry)'));
+    expect(sync, contains('_flashes.add(_Flash(member, by, gold: by > 0 && member.points > others && member.points - 1 <= others));'));
   });
 }

@@ -172,15 +172,24 @@ class FelgaLedger {
 
   static const int logKept = 1000;
 
-  /// Whether [now] holds a +1 that [had] did not, made around [at] (within
-  /// two minutes, phone clocks differ a little): one just pressed on another
-  /// phone. A whole history that comes in at once (a phone that just joined)
-  /// is old, so it plays no boing.
-  static bool freshPlus(FelgaLedger had, FelgaLedger now, DateTime at) {
+  /// The +1s and -1s in [now] that [had] did not hold, made around [at]
+  /// (within two minutes, phone clocks differ a little): ones just pressed on
+  /// another phone, shown here as if pressed here. A whole history that comes
+  /// in at once (a phone that just joined) is old: nothing shows for it.
+  static List<FelgaLogEntry> freshSteps(FelgaLedger had, FelgaLedger now, DateTime at) {
     final known = {for (final e in had.log) e.id};
-    return now.log.any((e) =>
-        e.what == 'plus' && !known.contains(e.id) && at.difference(e.at).abs() < const Duration(minutes: 2));
+    return [
+      for (final e in now.log)
+        if ((e.what == 'plus' || e.what == 'minus') &&
+            !known.contains(e.id) &&
+            at.difference(e.at).abs() < const Duration(minutes: 2))
+          e,
+    ];
   }
+
+  /// Whether [freshSteps] holds a +1 (it plays the boing).
+  static bool freshPlus(FelgaLedger had, FelgaLedger now, DateTime at) =>
+      freshSteps(had, now, at).any((e) => e.what == 'plus');
 
   /// [who] did [what] (with [args]) now: a line in the log.
   void note(String who, String what, [Map<String, String> args = const {}]) {
