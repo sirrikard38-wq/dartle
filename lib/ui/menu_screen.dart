@@ -113,6 +113,8 @@ web.HTMLElement buildMenuScreen(ViewContext ctx) {
         // The clubs' own pages: names, points and money.
         ...buildFelgaButtons(ctx),
         plus,
+        // Under the +, small and grey: what it is for (pressed, the same).
+        button(tr('manage club'), cls: 'menu-plus-word', focusKey: 'menu-add-word', onPressed: (_) => plus.click()),
         area,
       ]),
     ]),

@@ -837,14 +837,20 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
       final answers = PlanVote.to(match: term.match);
       if (mine != null) {
         final my = book.voteOf(term.key, mine.id);
+        // Each answer with how many gave it on its right, as on the picks
+        // of When training?.
+        int given(PlanVote vote) => book.members.where((m) => book.voteOf(term.key, m.id) == vote).length;
         card.append(el('div', cls: 'plan-votes${answers.length > 3 ? ' four' : ''}', children: [
           for (final vote in answers)
-            button(_voteWord(vote),
-                cls: 'plan-vote${my == vote ? ' on' : ''}', attrs: {'aria-pressed': '${my == vote}'}, onPressed: (_) {
+            button('',
+                cls: 'plan-vote plan-vote-counted${my == vote ? ' on' : ''}',
+                attrs: {'aria-pressed': '${my == vote}'}, onPressed: (_) {
               book.vote(term.key, mine.id, vote);
               changed();
               draw();
-            }),
+            })
+              ..append(el('span', text: _voteWord(vote)))
+              ..append(el('span', cls: 'plan-pick-count', text: '${given(vote)}')),
         ]));
       } else {
         card.append(el('p', cls: 'hint', text: tr('Only members can answer.')));

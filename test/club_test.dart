@@ -78,4 +78,18 @@ void main() {
     expect(css, contains('.club-join-dart.missed .target-spot { transform: translateY(-0.5cm); }'));
     expect(css, contains('.club-missed { min-height: 1.4em;'));
   });
+
+  test('"manage club" in small grey letters under the menu +', () {
+    final menu = File('lib/ui/menu_screen.dart').readAsStringSync();
+    expect(menu, contains("button(tr('manage club'), cls: 'menu-plus-word'"));
+    expect(menu.indexOf('        plus,'), lessThan(menu.indexOf("tr('manage club')")));
+    final css = File('web/styles.css').readAsStringSync();
+    expect(css, contains('justify-self: center; margin-top: -12px; padding: 2px 6px; border: 0; background: none; color: var(--muted);'));
+  });
+
+  test("a match's answers each show how many gave it, right of the word", () {
+    expect(plan, contains("..append(el('span', cls: 'plan-pick-count', text: '\${given(vote)}'))"));
+    final css = File('web/styles.css').readAsStringSync();
+    expect(css, contains('.plan-vote.on .plan-pick-count { background: var(--ink); color: var(--white); }'));
+  });
 }

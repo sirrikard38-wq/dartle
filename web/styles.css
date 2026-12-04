@@ -334,6 +334,11 @@ h3 { font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; margi
   display: flex; align-items: center; justify-content: center; cursor: pointer;
 }
 .menu-plus svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+/* Under the menu's +: "manage club" in small grey letters, close under it. */
+.menu-plus-word {
+  justify-self: center; margin-top: -12px; padding: 2px 6px; border: 0; background: none; color: var(--muted);
+  font: inherit; font-size: 0.75rem; letter-spacing: 0.06em; cursor: pointer;
+}
 
 /* ---------- Target + tiles ---------- */
 .target {
@@ -1883,6 +1888,11 @@ body.money-pad-open { padding-bottom: 240px; }
 }
 /* Picked: white, nothing else - never bolder, so it is not one hair wider. */
 .plan-vote.on { background: var(--white); border-color: var(--white); color: var(--ink); }
+/* A match's answers: the word, and right of it how many gave it (as on the
+   picks of When training?); picked, the number goes dark on white. */
+.plan-vote-counted { display: flex; align-items: center; justify-content: center; gap: 5px; padding: 4px 4px; }
+.plan-vote-counted > span:first-child { min-width: 0; overflow-wrap: normal; }
+.plan-vote.on .plan-pick-count { background: var(--ink); color: var(--white); }
 .plan-names { margin: 4px 0 2px; font-size: 0.85rem; line-height: 1.4; overflow-wrap: break-word; }
 .plan-names p { margin: 2px 0; }
 .plan-none { color: var(--muted); }
