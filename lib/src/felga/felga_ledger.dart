@@ -172,6 +172,16 @@ class FelgaLedger {
 
   static const int logKept = 1000;
 
+  /// Whether [now] holds a +1 that [had] did not, made around [at] (within
+  /// two minutes, phone clocks differ a little): one just pressed on another
+  /// phone. A whole history that comes in at once (a phone that just joined)
+  /// is old, so it plays no boing.
+  static bool freshPlus(FelgaLedger had, FelgaLedger now, DateTime at) {
+    final known = {for (final e in had.log) e.id};
+    return now.log.any((e) =>
+        e.what == 'plus' && !known.contains(e.id) && at.difference(e.at).abs() < const Duration(minutes: 2));
+  }
+
   /// [who] did [what] (with [args]) now: a line in the log.
   void note(String who, String what, [Map<String, String> args = const {}]) {
     final at = DateTime.now();

@@ -45,7 +45,7 @@ class SoundService {
   DateTime? _busyUntil;
 
   /// The page's one audio context (see [_unlockOnFirstTap]), kept for good.
-  web.AudioContext? _shared;
+  static web.AudioContext? _shared;
 
   /// The volume knob of the fanfare that is playing; disconnecting it silences
   /// the fanfare at once.
@@ -198,3 +198,31 @@ void playFelgaBoing() {
 }
 
 const String felgaBoingPath = 'audio/felga-boing.mp3';
+
+/// The boing for a +1 pressed on another phone. No tap here starts it, and an
+/// iPhone lets sound start without a tap only from the page's sound context
+/// that the first tap woke (see [SoundService]), so it plays there; without
+/// that context, the usual way.
+void playFelgaBoingFromAfar() {
+  if (SoundService.mutedNow) return;
+  final context = SoundService._shared;
+  if (context == null || context.state != 'running') return playFelgaBoing();
+  unawaited(() async {
+    try {
+      final sound = await (_boingSound ??= () async {
+        final response = await web.window.fetch(felgaBoingPath.toJS).toDart;
+        final bytes = await response.arrayBuffer().toDart;
+        return context.decodeAudioData(bytes).toDart;
+      }());
+      context.createBufferSource()
+        ..buffer = sound
+        ..connect(context.destination)
+        ..start();
+    } on Object {
+      _boingSound = null; // tried again with the next one
+    }
+  }());
+}
+
+/// The boing, read once for [playFelgaBoingFromAfar].
+Future<web.AudioBuffer>? _boingSound;

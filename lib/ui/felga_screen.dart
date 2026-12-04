@@ -190,6 +190,13 @@ Future<void> _sync(FelgaEntry entry) async {
     final passwordIn = FelgaLedger.fromJson(book).password != FelgaLedger.fromJson(now.book).password;
     final bookIn = book != now.book, nameIn = name != now.name || passwordIn;
     if (bookIn && _ledgerId == entry.id) _ledger?.takeFrom(FelgaLedger.fromJson(book));
+    // A +1 pressed on another phone: the boing here too, while it is open.
+    if (open &&
+        bookIn &&
+        !web.document.hidden &&
+        FelgaLedger.freshPlus(FelgaLedger.fromJson(now.book), FelgaLedger.fromJson(book), DateTime.now())) {
+      playFelgaBoingFromAfar();
+    }
     if (open && (bookIn || nameIn)) _cameIn?.call(book: bookIn, name: nameIn);
   } on Object {
     // No connection (or not set up online): tried again later.
