@@ -78,6 +78,14 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Sound (the felga boing): Safari asks for a piece of the file ("Range")
+  // and plays nothing unless it gets just that piece back (206). The saved
+  // copy is the whole file, so the piece is cut out of it here.
+  if (request.headers.has('range')) {
+    event.respondWith(piece(request).catch(() => fetch(request)));
+    return;
+  }
+
   // Everything else: the saved copy, else the network (and save it).
   event.respondWith(
     caches.match(request).then(
@@ -93,3 +101,33 @@ self.addEventListener('fetch', (event) => {
     ),
   );
 });
+
+// The asked piece ("bytes=start-end", "bytes=start-" or "bytes=-last") of the
+// saved file (else the whole file from the network), as a 206 answer.
+async function piece(request) {
+  const whole = (await caches.match(request.url)) || (await fetch(request.url));
+  if (!whole.ok) return whole;
+  const body = await whole.blob();
+  const size = body.size;
+  const asked = /^bytes=(\d*)-(\d*)$/.exec((request.headers.get('range') || '').trim());
+  let start = asked && asked[1] !== '' ? Number(asked[1]) : NaN;
+  let end = asked && asked[2] !== '' ? Number(asked[2]) : size - 1;
+  if (asked && asked[1] === '' && asked[2] !== '') {
+    start = Math.max(0, size - Number(asked[2]));
+    end = size - 1;
+  }
+  if (!asked || Number.isNaN(start) || start >= size || end < start) {
+    return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${size}` } });
+  }
+  end = Math.min(end, size - 1);
+  return new Response(body.slice(start, end + 1), {
+    status: 206,
+    statusText: 'Partial Content',
+    headers: {
+      'Content-Type': whole.headers.get('Content-Type') || 'audio/mpeg',
+      'Content-Range': `bytes ${start}-${end}/${size}`,
+      'Content-Length': String(end - start + 1),
+      'Accept-Ranges': 'bytes',
+    },
+  });
+}

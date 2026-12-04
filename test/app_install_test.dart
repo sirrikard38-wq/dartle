@@ -197,5 +197,12 @@ void main() {
         expect(File('web/$line').existsSync(), isTrue, reason: line);
       }
     });
+
+    test('a sound asked for in pieces gets just that piece (Safari plays nothing otherwise)', () {
+      expect(sw, contains("if (request.headers.has('range')) {"));
+      expect(sw.indexOf("request.headers.has('range')"), lessThan(sw.indexOf('// Everything else')));
+      expect(sw, contains('status: 206,'));
+      expect(sw, contains("'Content-Range': `bytes \${start}-\${end}/\${size}`,"));
+    });
   });
 }
