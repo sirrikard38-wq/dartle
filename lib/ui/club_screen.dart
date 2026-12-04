@@ -17,9 +17,10 @@ import 'view_context.dart';
 
 /// One of a club's two parts found online by the club's password: the names
 /// nobody has said "that is me" of, whether this phone's account is one of
-/// its members already, and its join (the name pressed, or null: the player
-/// as a new name).
-typedef ClubPart = ({List<String> names, bool mine, void Function(String? name) join});
+/// its members already, the names (lower case) it would not take this phone
+/// in as on its own - someone else's, thrown out, left ([clubFollowFelga]) -
+/// and its join (the name pressed, or null: the player as a new name).
+typedef ClubPart = ({List<String> names, bool mine, Set<String> barred, void Function(String? name) join});
 
 /// Whether [password] is a club's on this phone: a Plan and a Felgalizacija
 /// both have it.
@@ -143,6 +144,9 @@ web.HTMLElement clubJoinPanel(ViewContext ctx) {
     'aria-label': tr("The club's password"),
   }) as web.HTMLInputElement;
   late final web.HTMLElement stage;
+  // Under the dart: "Missed code" after a password no club has (its line
+  // always kept, so nothing under it moves when it is written).
+  final missed = el('p', cls: 'club-missed', attrs: {'role': 'status', 'aria-live': 'polite'});
   var shooting = false;
   Future<void> go() async {
     if (shooting) return; // the dart is already on its way
@@ -153,12 +157,19 @@ web.HTMLElement clubJoinPanel(ViewContext ctx) {
     }
     shooting = true;
     password.blur();
-    await playDartShot(stage);
-    await joinClub(ctx, typed);
+    missed.textContent = '';
+    // Looked for first: a club found, the dart hits the tiny circle; none,
+    // the circle is half a centimetre higher and the dart misses it.
+    await joinClub(ctx, typed, aim: (found) async {
+      stage.classList.toggle('missed', !found);
+      await playDartShot(stage);
+      if (!found) missed.textContent = tr('Missed code');
+    });
     // Still here (a wrong password, say): the dart back, ready again.
     stage.classList
       ..remove('shooting')
       ..remove('stuck');
+    Timer(const Duration(milliseconds: 200), () => stage.classList.remove('missed')); // once the circle is gone
     shooting = false;
   }
 
@@ -168,10 +179,12 @@ web.HTMLElement clubJoinPanel(ViewContext ctx) {
     event.preventDefault();
     go();
   });
+  password.onInput.listen((_) => missed.textContent = '');
   return el('div', cls: 'felga-join-inner', children: [
     el('p', cls: 'felga-join-question', text: tr("The club's password")),
     password,
     stage,
+    missed,
   ]);
 }
 
@@ -181,9 +194,10 @@ final Set<String> _looked = {};
 /// The Plan [planId] has a password whose Felgalizacija this phone has not
 /// got - joined with an older password, or the Plan was made one club with
 /// its Felgalizacija on another phone since. Looked for online (once a
-/// visit): one that knows this phone - its account, or a name nobody has
-/// taken that is this phone's - comes to the menu at once. Anyone else joins
-/// it with the club's password ("Join club").
+/// visit) and added to the menu at once: everyone in the club's Plan is in
+/// its Felgalizacija too - with their name there nobody has taken, or as a
+/// new name. Not when the name is someone else's there, or was thrown out of
+/// it, or left it: they join it with the club's password ("Join club").
 Future<void> clubFollowFelga(ViewContext ctx, String planId, {required bool Function() onMenu}) async {
   final plan = planList().where((e) => e.id == planId).firstOrNull;
   if (plan == null) return;
@@ -198,11 +212,11 @@ Future<void> clubFollowFelga(ViewContext ctx, String planId, {required bool Func
   }
   if (felga == null || felgaList().any((e) => e.password == password)) return;
   final mine = {
-    ctx.game.playerName.trim().toLowerCase(),
-    planMyName(plan, ctx.game.playerName)?.trim().toLowerCase(),
+    for (final n in [ctx.game.playerName, planMyName(plan, ctx.game.playerName) ?? ''])
+      if (n.trim().isNotEmpty) n.trim().toLowerCase(),
   };
   final pick = felga.mine ? null : felga.names.where((n) => mine.contains(n.trim().toLowerCase())).firstOrNull;
-  if (!felga.mine && pick == null) return;
+  if (!felga.mine && pick == null && (mine.isEmpty || mine.any(felga.barred.contains))) return;
   felga.join(pick);
   if (onMenu()) ctx.rerender();
   ctx.toast(tr("The club's Felgalizacija added"));
@@ -211,8 +225,10 @@ Future<void> clubFollowFelga(ViewContext ctx, String planId, {required bool Func
 /// [password] typed: the club's Plan and Felgalizacija this phone has not got
 /// yet come to it. "Are you one of the members of the club?" is asked once,
 /// with the names of both; a name the other part does not have, that part
-/// asks after it with its own names. Then both are in the menu.
-Future<void> joinClub(ViewContext ctx, String password) async {
+/// asks after it with its own names. Then both are in the menu. [aim], once
+/// it is known whether a club has the password, is waited for before
+/// anything is asked (the dart hits, or misses - and then says so itself).
+Future<void> joinClub(ViewContext ctx, String password, {Future<void> Function(bool found)? aim}) async {
   final hasPlan = planList().any((e) => e.password == password);
   final hasFelga = felgaList().any((e) => e.password == password);
   if (hasPlan && hasFelga) {
@@ -228,9 +244,16 @@ Future<void> joinClub(ViewContext ctx, String password) async {
     return;
   }
   if (plan == null && felga == null) {
-    ctx.toast(hasPlan || hasFelga ? tr('Club already added.') : tr('No club has this password.'));
+    if (hasPlan || hasFelga) {
+      ctx.toast(tr('Club already added.'));
+    } else if (aim != null) {
+      await aim(false);
+    } else {
+      ctx.toast(tr('No club has this password.'));
+    }
     return;
   }
+  await aim?.call(true);
   final parts = <(ClubPart, String)>[
     if (plan != null) (plan, tr('Are you one of the members of the Plan?')),
     if (felga != null) (felga, tr('Are you one of the members of the Felgalizacija?')),

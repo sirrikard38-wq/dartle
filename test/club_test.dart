@@ -50,15 +50,32 @@ void main() {
 
   test("a Plan of a club whose Felgalizacija is not on the phone brings it, when it knows this phone", () {
     expect(plan, contains('clubFollowFelga(ctx, entry.id,'));
-    expect(club, contains('if (!felga.mine && pick == null) return;')); // a stranger joins by the password
+    expect(club, contains('if (!felga.mine && pick == null && (mine.isEmpty || mine.any(felga.barred.contains))) return;'));
     expect(club, contains('!_looked.add(password)')); // looked for once a visit
   });
 
   test('Join club: a box wide enough for any password, and the welcome dart under it', () {
     expect(club, contains("buildDartStage(label: tr('Join club'), focusKey: 'club-go', stageClass: 'club-join-dart'"));
-    expect(club.indexOf('await playDartShot(stage);'), lessThan(club.indexOf('await joinClub(ctx, typed);')));
+    expect(club.indexOf('await playDartShot(stage);'), lessThan(club.indexOf('if (!found) missed.textContent')));
     final css = File('web/styles.css').readAsStringSync();
     expect(css, contains('align-self: center; width: 22ch;'));
     expect(css, contains('.club-join-dart { --dart-w: 84px; margin-top: 6px; }'));
+  });
+
+  test("anyone in the club's Plan gets its Felgalizacija, unless thrown out of it or gone", () {
+    expect(felga, contains("if (l.what == 'remove') (l.args['member'] ?? '').trim().toLowerCase() else if (l.what == 'leave')"));
+    expect(felga, contains('if (m.uid != null && m.uid != me) m.name.trim().toLowerCase(),'));
+    // Leaving the Felgalizacija of a club keeps its password (one club still).
+    expect(felga, contains('if (planList().any((p) => p.password == entry.password)) return done();'));
+  });
+
+  test('a wrong club password: the dart misses the circle by half a centimetre, "Missed code"', () {
+    expect(club, contains("stage.classList.toggle('missed', !found);"));
+    expect(club, contains("if (!found) missed.textContent = tr('Missed code');"));
+    expect(club.indexOf('await aim(false);'), greaterThan(0));
+    expect(club.indexOf('await aim?.call(true);'), lessThan(club.indexOf("tr('Are you one of the members of the Plan?')")));
+    final css = File('web/styles.css').readAsStringSync();
+    expect(css, contains('.club-join-dart.missed .target-spot { transform: translateY(-0.5cm); }'));
+    expect(css, contains('.club-missed { min-height: 1.4em;'));
   });
 }

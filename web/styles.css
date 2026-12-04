@@ -1699,6 +1699,11 @@ body.money-pad-open { padding-bottom: 240px; }
 /* Join club: the whole password seen (its widest signs too), and under it the
    welcome screen's dart, which flies into its tiny circle when pressed. */
 .club-join-dart { --dart-w: 84px; margin-top: 6px; }
+/* A password no club has: the tiny circle comes half a centimetre higher,
+   the dart lands under it (missed), and "Missed code" is written under the
+   dart - on a line always kept, so nothing moves when it comes. */
+.club-join-dart.missed .target-spot { transform: translateY(-0.5cm); }
+.club-missed { min-height: 1.4em; margin: 0; text-align: center; color: var(--fg); font-size: 0.95rem; letter-spacing: 0.04em; }
 
 /* Felgas by date: today's in the middle; a little apart, the days before on
    the right, each "Felgas 23.11.2026" with an X; then "History" in grey on

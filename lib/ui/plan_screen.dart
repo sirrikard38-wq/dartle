@@ -253,6 +253,7 @@ Future<ClubPart?> planFind(ViewContext ctx, String password) async {
   final mine = book.memberOf(me) != null;
   return (
     names: mine ? <String>[] : [for (final m in book.unsynced) m.name],
+    barred: const <String>{},
     mine: mine,
     join: (String? name) {
       if (!mine) {

@@ -451,4 +451,5 @@ const Map<String, String> croatian = {
   'One club now: one password for both': 'Sad je to jedan klub: jedna šifra za oboje',
   'Which Felgalizacija is of this club?': 'Koja Felgalizacija pripada ovom klubu?',
   "The club's Felgalizacija added": 'Felgalizacija kluba dodana',
+  'Missed code': 'Fulana šifra',
 };

@@ -295,6 +295,13 @@ Future<ClubPart?> felgaFind(ViewContext ctx, String password) async {
   final mine = book.memberOf(me) != null;
   return (
     names: mine ? <String>[] : [for (final m in book.unsynced) m.name],
+    // Someone else's name, or one thrown out or gone: not taken in on its own.
+    barred: {
+      for (final m in book.members)
+        if (m.uid != null && m.uid != me) m.name.trim().toLowerCase(),
+      for (final l in book.log)
+        if (l.what == 'remove') (l.args['member'] ?? '').trim().toLowerCase() else if (l.what == 'leave') l.who.trim().toLowerCase(),
+    },
     mine: mine,
     join: (String? name) {
       final member = name == null ? null : book.unsynced.where((m) => m.name == name).firstOrNull;
@@ -1062,8 +1069,11 @@ Future<void> _leaveOnline(FelgaEntry entry, FelgaCopy copy) async {
       online = await syncFelga(remote, at, online.withNow(book: book.toJson()));
       if (online.changed) return; // not written yet: again later
     }
-    // ... then a new password.
+    // ... then a new password - not in a club: its Plan (which this phone
+    // stays in) keeps the password, and the two would no longer be one club.
+    // Their name gone, they are not taken back in on their own.
     final next = _newPassword();
+    if (planList().any((p) => p.password == entry.password)) return done();
     if (await movePassword(remote, at, online.name, entry.password, next)) {
       final now = FelgaLedger.fromJson(online.book)..password = next;
       await syncFelga(remote, at, online.withNow(book: now.toJson()));
