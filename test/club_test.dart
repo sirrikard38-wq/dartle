@@ -59,7 +59,7 @@ void main() {
     expect(club.indexOf('await playDartShot(stage);'), lessThan(club.indexOf('if (!found) missed.textContent')));
     final css = File('web/styles.css').readAsStringSync();
     expect(css, contains('align-self: center; width: 22ch;'));
-    expect(css, contains('.club-join-dart { --dart-w: 84px; margin-top: 6px; }'));
+    expect(css, contains('.club-join-dart { --dart-w: 84px; margin: 6px 0 8px; }'));
   });
 
   test("anyone in the club's Plan gets its Felgalizacija, unless thrown out of it or gone", () {
@@ -75,7 +75,8 @@ void main() {
     expect(club.indexOf('await aim(false);'), greaterThan(0));
     expect(club.indexOf('await aim?.call(true);'), lessThan(club.indexOf("tr('Are you one of the members of the Plan?')")));
     final css = File('web/styles.css').readAsStringSync();
-    expect(css, contains('.club-join-dart.missed .target-spot { transform: translateY(-0.5cm); }'));
+    expect(css, contains('.club-join-dart.missed.shooting .dart-go { transform: translate(0.5cm, 0.5cm); }'));
+    expect(css, isNot(contains('.club-join-dart.missed .target-spot')));
     expect(css, contains('.club-missed { min-height: 1.4em;'));
   });
 

@@ -159,7 +159,7 @@ web.HTMLElement clubJoinPanel(ViewContext ctx) {
     password.blur();
     missed.textContent = '';
     // Looked for first: a club found, the dart hits the tiny circle; none,
-    // the circle is half a centimetre higher and the dart misses it.
+    // the circle where it always is, the dart drops half a centimetre below it.
     await joinClub(ctx, typed, aim: (found) async {
       stage.classList.toggle('missed', !found);
       await playDartShot(stage);
