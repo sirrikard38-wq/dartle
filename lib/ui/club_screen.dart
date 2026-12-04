@@ -1,0 +1,252 @@
+import 'dart:async';
+
+import 'package:web/web.dart' as web;
+
+import '../dartle.dart';
+import 'dom.dart';
+import 'felga_screen.dart';
+import 'menu_add.dart';
+import 'plan_screen.dart';
+import 'view_context.dart';
+
+// A club is a Plan and a Felgalizacija with one password: typed once, both
+// come to the phone. Nothing new is kept for it - the two only share the
+// password (online they still live apart, each at its own address, as the
+// password gives one address for a Plan and another for a Felgalizacija).
+
+/// One of a club's two parts found online by the club's password: the names
+/// nobody has said "that is me" of, whether this phone's account is one of
+/// its members already, and its join (the name pressed, or null: the player
+/// as a new name).
+typedef ClubPart = ({List<String> names, bool mine, void Function(String? name) join});
+
+/// Whether [password] is a club's on this phone: a Plan and a Felgalizacija
+/// both have it.
+bool clubHas(String password) =>
+    password.isNotEmpty &&
+    planList().any((e) => e.password == password) &&
+    felgaList().any((e) => e.password == password);
+
+/// The Felgalizacije on this phone no Plan shares a password with.
+List<FelgaEntry> _lonelyFelgas() => [
+      for (final f in felgaList())
+        if (!planList().any((p) => p.password == f.password)) f,
+    ];
+
+/// Whether a Plan with [password] can still be made one club with a
+/// Felgalizacija on this phone.
+bool clubLinkable(String password) => !clubHas(password) && _lonelyFelgas().isNotEmpty;
+
+/// The Plan [planId] takes the password of a Felgalizacija (asked which, when
+/// there are more): from now on the two are one club. The members' phones
+/// learn it as any new password.
+void clubLink(ViewContext ctx, String planId) {
+  final felgas = _lonelyFelgas();
+  void linkTo(FelgaEntry felga) {
+    final name = felga.name.isEmpty ? 'Felgalizacija' : felga.name;
+    felgaAsk(tr('Make the Plan and the Felgalizacija {name} one club?', {'name': name}), () async {
+      final done = await planChangePassword(ctx, planId, to: felga.password);
+      if (done == null) return;
+      ctx.rerender();
+      ctx.toast(tr('One club now: one password for both'));
+    }, note: tr('The Plan gets the password of the Felgalizacija.'));
+  }
+
+  if (felgas.length == 1) {
+    linkTo(felgas.single);
+  } else if (felgas.isNotEmpty) {
+    felgaChoose(tr('Which Felgalizacija is of this club?'), [
+      for (final f in felgas) (f.name.isEmpty ? 'Felgalizacija' : f.name, () => linkTo(f)),
+    ], stacked: true);
+  }
+}
+
+/// A new password for the Plan [planId] or the Felgalizacija [felgaId] - and
+/// for the other part of its club, the same one. Null when it cannot be
+/// changed now.
+Future<String?> clubChangePassword(ViewContext ctx, {String? planId, String? felgaId}) async {
+  final old = planId != null
+      ? planList().where((e) => e.id == planId).firstOrNull?.password
+      : felgaList().where((e) => e.id == felgaId).firstOrNull?.password;
+  if (old == null) return null;
+  final plan = planList().where((e) => e.password == old).firstOrNull;
+  final felga = felgaList().where((e) => e.password == old).firstOrNull;
+  final next = felgaNewPassword();
+  // The one pressed first: when it cannot be reached, the other keeps its too.
+  if (planId != null) {
+    if (await planChangePassword(ctx, planId, to: next) == null) return null;
+    if (felga != null) await felgaChangePassword(ctx, felga.id, to: next);
+  } else {
+    if (await felgaChangePassword(ctx, felgaId!, to: next) == null) return null;
+    if (plan != null) await planChangePassword(ctx, plan.id, to: next);
+  }
+  return next;
+}
+
+/// Under the menu's + "New club": the word Club with a line under it - the
+/// name of the new club is typed there, the dart (or Enter) makes its Plan
+/// and its Felgalizacija, with one password. For 4 s it can be undone.
+web.HTMLElement clubNewPanel(ViewContext ctx) {
+  late final ({web.HTMLElement line, web.HTMLInputElement input, void Function() fit}) name;
+  name = felgaNameLine(
+    label: tr('Name of the club'),
+    // The whole name always seen, the dart right of it in the button too.
+    room: () => ((name.input.closest('.felga-naming') as web.HTMLElement?)?.clientWidth ?? 0) - 120.0,
+    onConfirm: (typed) {
+      final password = felgaNewPassword();
+      final plan = planCreate(ctx, typed, password);
+      final felga = felgaCreate(ctx, typed, password);
+      menuAdd = MenuAdd.none;
+      ctx.rerender();
+      var undone = false;
+      felgaUndoBar(tr('New club created'), lasts: const Duration(seconds: 4), () {
+        undone = true;
+        planUnmake(plan);
+        felgaUnmake(felga);
+        ctx.rerender();
+      });
+      // Not undone: online, so its password lets the others in.
+      Timer(const Duration(milliseconds: 4500), () {
+        if (undone) return;
+        planGoOnline(plan, ctx.game.playerName);
+        felgaGoOnline(felga);
+      });
+    },
+  );
+  final inner = el('div', cls: 'felga-join-inner', children: [
+    el('div', cls: 'menu-btn felga-btn felga-naming', children: [
+      el('span', cls: 'felga-btn-lines', children: [
+        el('span', cls: 'felga-btn-word', text: tr('Club')),
+        name.line,
+      ]),
+    ]),
+  ]);
+  // Sized once it is on the page.
+  Timer.run(name.fit);
+  return inner;
+}
+
+/// Under the menu's + "Join club": "The club's password" and a box for it;
+/// Enter looks for the club's Plan and Felgalizacija online.
+web.HTMLElement clubJoinPanel(ViewContext ctx) {
+  final password = el('input', cls: 'felga-name-input felga-pass-input', attrs: {
+    'type': 'text',
+    'maxlength': '10',
+    'autocomplete': 'off',
+    'autocapitalize': 'off',
+    'autocorrect': 'off',
+    'spellcheck': 'false',
+    'enterkeyhint': 'go',
+    'aria-label': tr("The club's password"),
+  }) as web.HTMLInputElement;
+  password.onKeyDown.listen((event) {
+    if (event.key != 'Enter') return;
+    event.preventDefault();
+    final typed = password.value.trim();
+    if (typed.isEmpty) return;
+    password.blur();
+    joinClub(ctx, typed);
+  });
+  return el('div', cls: 'felga-join-inner', children: [
+    el('p', cls: 'felga-join-question', text: tr("The club's password")),
+    password,
+  ]);
+}
+
+/// [password] typed: the club's Plan and Felgalizacija this phone has not got
+/// yet come to it. "Are you one of the members of the club?" is asked once,
+/// with the names of both; a name the other part does not have, that part
+/// asks after it with its own names. Then both are in the menu.
+Future<void> joinClub(ViewContext ctx, String password) async {
+  final hasPlan = planList().any((e) => e.password == password);
+  final hasFelga = felgaList().any((e) => e.password == password);
+  if (hasPlan && hasFelga) {
+    ctx.toast(tr('Club already added.'));
+    return;
+  }
+  ClubPart? plan, felga;
+  try {
+    if (!hasPlan) plan = await planFind(ctx, password);
+    if (!hasFelga) felga = await felgaFind(ctx, password);
+  } on Object {
+    ctx.toast(tr('The club could not be reached: try again.'));
+    return;
+  }
+  if (plan == null && felga == null) {
+    ctx.toast(hasPlan || hasFelga ? tr('Club already added.') : tr('No club has this password.'));
+    return;
+  }
+  final parts = <(ClubPart, String)>[
+    if (plan != null) (plan, tr('Are you one of the members of the Plan?')),
+    if (felga != null) (felga, tr('Are you one of the members of the Felgalizacija?')),
+  ];
+
+  void done() {
+    menuAdd = MenuAdd.none;
+    ctx.rerender();
+    ctx.toast(tr('You joined the club'));
+  }
+
+  // The parts still to ask, one after the other, each with its own names.
+  void askEach(List<(ClubPart, String)> left) {
+    if (left.isEmpty) return done();
+    final (part, question) = left.first;
+    final rest = left.sublist(1);
+    felgaChoose(
+      question,
+      [
+        for (final n in part.names)
+          (
+            n,
+            () {
+              part.join(n);
+              askEach(rest);
+            }
+          ),
+        (
+          tr('No'),
+          () {
+            part.join(null);
+            askEach(rest);
+          }
+        ),
+      ],
+      secondLast: true,
+      stacked: true,
+    );
+  }
+
+  final names = <String>{
+    for (final (p, _) in parts) ...p.names,
+  }.toList();
+  if (names.isEmpty) {
+    for (final (p, _) in parts) {
+      p.join(null);
+    }
+    return done();
+  }
+
+  // Once, with every name: each part that has the name pressed (or no names
+  // to pick from, or knows this phone already) is joined; the others ask.
+  void picked(String? name) {
+    final left = <(ClubPart, String)>[];
+    for (final (p, q) in parts) {
+      if (p.mine || p.names.isEmpty || name == null || p.names.contains(name)) {
+        p.join(name != null && p.names.contains(name) ? name : null);
+      } else {
+        left.add((p, q));
+      }
+    }
+    askEach(left);
+  }
+
+  felgaChoose(
+    tr('Are you one of the members of the club?'),
+    [
+      for (final n in names) (n, () => picked(n)),
+      (tr('No'), () => picked(null)),
+    ],
+    secondLast: true,
+    stacked: true,
+  );
+}

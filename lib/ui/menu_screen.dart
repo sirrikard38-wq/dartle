@@ -1,6 +1,7 @@
 import 'package:web/web.dart' as web;
 
 import '../dartle.dart';
+import 'club_screen.dart';
 import 'dom.dart';
 import 'felga_screen.dart';
 import 'menu_add.dart';
@@ -9,9 +10,9 @@ import 'view_context.dart';
 
 /// Main menu: Start (straight into Checkout calculator, the one game left, on
 /// Practice), Favorites, each Plan, each Felgalizacija, and one + at the
-/// foot: pressed, "Add Plan" and "Add Felgalizacija" come out under it; one
+/// foot: pressed, "New club" and "Join club" come out under it; one
 /// of them pressed, the + turns into an X and its box comes in their place (a
-/// new name, or a password to join). The X takes it away.
+/// new club's name, or its password). The X takes it away.
 web.HTMLElement buildMenuScreen(ViewContext ctx) {
   final game = ctx.game;
 
@@ -43,15 +44,15 @@ web.HTMLElement buildMenuScreen(ViewContext ctx) {
 
   late final void Function(MenuAdd what) open;
   web.HTMLElement choice() => el('div', cls: 'menu-add-choice', children: [
-        button(tr('Add Plan'), cls: 'felga-add-words', focusKey: 'add-plan', onPressed: (_) => open(MenuAdd.plan)),
-        button(tr('Add Felgalizacija'), cls: 'felga-add-words', focusKey: 'add-felga',
-            onPressed: (_) => open(MenuAdd.felga)),
+        button(tr('New club'), cls: 'felga-add-words', focusKey: 'add-club', onPressed: (_) => open(MenuAdd.create)),
+        button(tr('Join club'), cls: 'felga-add-words', focusKey: 'join-club',
+            onPressed: (_) => open(MenuAdd.join)),
       ]);
 
   web.HTMLElement boxFor(MenuAdd what) => switch (what) {
         MenuAdd.choose => choice(),
-        MenuAdd.plan => planNewPanel(ctx),
-        MenuAdd.felga => felgaNewPanel(ctx),
+        MenuAdd.create => clubNewPanel(ctx),
+        MenuAdd.join => clubJoinPanel(ctx),
         MenuAdd.none => el('div'),
       };
 

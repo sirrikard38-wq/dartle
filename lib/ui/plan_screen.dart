@@ -8,6 +8,7 @@ import '../dartle.dart';
 import 'dart_icon.dart';
 import 'dart_shot.dart';
 import 'dom.dart';
+import 'club_screen.dart';
 import 'felga_screen.dart';
 import 'menu_add.dart';
 import 'modal.dart';
@@ -212,61 +213,41 @@ void _openPlan(ViewContext ctx, PlanEntry entry) {
   ctx.showPage(MenuPage.plan);
 }
 
-/// Someone typed [password] of a Plan not on this phone: found online, "Are
-/// you one of the members of the Plan?" with every name nobody has taken,
-/// and No (the player as a new name).
-Future<void> _join(ViewContext ctx, String password) async {
+/// Someone typed the club's [password] and this phone has no Plan with it:
+/// the one online (null when none has it; it throws when it cannot be
+/// reached), with the names nobody has taken. Its join (the name pressed, or
+/// null: the player as a new name - or nothing, when this phone's account is
+/// one of its members already) puts it on this phone; it is not opened.
+Future<ClubPart?> planFind(ViewContext ctx, String password) async {
   final remote = felgaRemote();
-  if (remote == null) {
-    ctx.toast(tr('No Plan has this password.'));
-    return;
-  }
-  final ({String at, RemoteFelga felga})? found;
-  final String me;
-  try {
-    found = await findFelga(remote, password, kind: planKind);
-    me = await remote.me();
-  } on Object {
-    ctx.toast(tr('The Plan could not be reached: try again.'));
-    return;
-  }
-  if (found == null) {
-    ctx.toast(tr('No Plan has this password.'));
-    return;
-  }
+  if (remote == null) return null;
+  final found = await findFelga(remote, password, kind: planKind);
+  if (found == null) return null;
+  final me = await remote.me();
   _write(_meKey, me);
   final online = found.felga;
   final at = found.at == planKind.key(password) ? null : found.at;
   final book = PlanBook.fromJson(online.book);
-
-  void join(void Function() change) {
-    change();
-    final entry = PlanEntry(PlanBook.newId(), online.name, password);
-    _saveList([...planList(), entry]);
-    final copy = FelgaCopy(
-        name: online.name, book: online.book, rev: online.rev, baseName: online.name, baseBook: online.book, at: at);
-    _keepCopy(entry, copy.withNow(book: book.toJson()));
-    menuAdd = MenuAdd.none;
-    _openPlan(ctx, entry);
-  }
-
-  void asNew() => book.add(ctx.game.playerName, uid: me);
-  final names = book.unsynced;
-  if (book.memberOf(me) != null) {
-    join(() {});
-  } else if (names.isEmpty) {
-    join(asNew);
-  } else {
-    felgaChoose(
-      tr('Are you one of the members of the Plan?'),
-      [
-        for (final m in names) (m.name, () => join(() => m.uid = me)),
-        (tr('No'), () => join(asNew)),
-      ],
-      secondLast: true,
-      stacked: true,
-    );
-  }
+  final mine = book.memberOf(me) != null;
+  return (
+    names: mine ? <String>[] : [for (final m in book.unsynced) m.name],
+    mine: mine,
+    join: (String? name) {
+      if (!mine) {
+        final member = name == null ? null : book.unsynced.where((m) => m.name == name).firstOrNull;
+        if (member != null) {
+          member.uid = me;
+        } else {
+          book.add(ctx.game.playerName, uid: me);
+        }
+      }
+      final entry = PlanEntry(PlanBook.newId(), online.name, password);
+      _saveList([...planList(), entry]);
+      final copy = FelgaCopy(
+          name: online.name, book: online.book, rev: online.rev, baseName: online.name, baseBook: online.book, at: at);
+      _keepCopy(entry, copy.withNow(book: book.toJson()));
+    },
+  );
 }
 
 // -------------------------------------------------------------------- menu
@@ -312,58 +293,27 @@ web.HTMLElement _planLines(String name, [web.HTMLElement? under]) => el('span', 
       if (under != null) under else if (name.isNotEmpty) el('span', cls: 'felga-btn-name', text: name),
     ]);
 
-/// The box for a new Plan, under the menu's +: its name typed on a line (the
-/// dart or Enter makes it), then "Or", "Do you have a password to join?" and
-/// a box for it.
-web.HTMLElement planNewPanel(ViewContext ctx) {
-  final player = ctx.game.playerName;
-  late final ({web.HTMLElement line, web.HTMLInputElement input, void Function() fit}) name;
-  name = felgaNameLine(
-    label: tr('Name of the Plan'),
-    room: () => ((name.input.closest('.felga-naming') as web.HTMLElement?)?.clientWidth ?? 0) - 120.0,
-    onConfirm: (typed) {
-      final entry = PlanEntry(PlanBook.newId(), typed, felgaNewPassword());
-      final book = PlanBook(password: entry.password)..add(player);
-      _write(entry.storageKey, book.toJson());
-      _saveList([...planList(), entry]);
-      menuAdd = MenuAdd.none;
-      ctx.rerender();
-      ctx.toast(tr('New Plan created'));
-      Timer(const Duration(milliseconds: 600), () => _sync(entry, player));
-    },
-  );
-  final password = el('input', cls: 'felga-name-input felga-pass-input', attrs: {
-    'type': 'text',
-    'maxlength': '10',
-    'autocomplete': 'off',
-    'autocapitalize': 'off',
-    'autocorrect': 'off',
-    'spellcheck': 'false',
-    'enterkeyhint': 'go',
-    'aria-label': tr('Password'),
-  }) as web.HTMLInputElement;
-  password.onKeyDown.listen((event) {
-    if (event.key != 'Enter') return;
-    event.preventDefault();
-    final typed = password.value.trim();
-    if (typed.isEmpty) return;
-    final mine = planList().where((e) => e.password == typed).firstOrNull;
-    if (mine != null) {
-      ctx.toast(
-          mine.name.isEmpty ? tr('Plan already added.') : tr('Plan already added, it is {name}', {'name': mine.name}));
-      return;
-    }
-    password.blur();
-    _join(ctx, typed);
-  });
-  final inner = el('div', cls: 'felga-join-inner', children: [
-    el('div', cls: 'menu-btn felga-btn felga-naming', children: [_planLines('', name.line)]),
-    el('p', cls: 'felga-or', text: tr('Or')),
-    el('p', cls: 'felga-join-question', text: tr('Do you have a password to join?')),
-    password,
+/// A new Plan of a new club: [name], [password], its maker its first member.
+/// Online once [planGoOnline] (so it can still be undone first).
+PlanEntry planCreate(ViewContext ctx, String name, String password) {
+  final entry = PlanEntry(PlanBook.newId(), name, password);
+  _write(entry.storageKey, (PlanBook(password: password)..add(ctx.game.playerName)).toJson());
+  _saveList([...planList(), entry]);
+  return entry;
+}
+
+/// [entry], made a moment ago, as if it had never been made.
+void planUnmake(PlanEntry entry) {
+  _saveList([
+    for (final e in planList())
+      if (e.id != entry.id) e
   ]);
-  Timer.run(name.fit);
-  return inner;
+  _write(entry.storageKey, null);
+}
+
+/// [entry] online, so its password lets others in (unless it was undone).
+void planGoOnline(PlanEntry entry, String player) {
+  if (planList().any((e) => e.id == entry.id)) _sync(entry, player);
 }
 
 // -------------------------------------------------------------------- page
@@ -1535,7 +1485,7 @@ web.HTMLElement _top(ViewContext ctx, PlanEntry entry) {
     final change = button(tr('Change password'), cls: 'felga-change-pass', onPressed: (_) async {
       if (changing) return;
       changing = true;
-      final next = await _changePassword(ctx, entry.id);
+      final next = await clubChangePassword(ctx, planId: entry.id);
       changing = false;
       if (next == null) return;
       shown.textContent = next;
@@ -1554,7 +1504,7 @@ web.HTMLElement _top(ViewContext ctx, PlanEntry entry) {
     closedLabel: tr('Show the password'),
     onToggle: showPassword,
   );
-  final passWord = button(tr('password'), cls: 'felga-pass-word', onPressed: (_) => passPlus.click());
+  final passWord = button(clubHas(now().password) ? tr('club password') : tr('password'), cls: 'felga-pass-word', onPressed: (_) => passPlus.click());
 
   // A new name, typed on a line under the top.
   final renameBox = el('div', cls: 'felga-rename-box');
@@ -1618,6 +1568,15 @@ web.HTMLElement _top(ViewContext ctx, PlanEntry entry) {
             ]),
           el('div', cls: 'felga-pass-line', children: [passWord, passPlus]),
           passBox,
+          // Not in a club yet, and a Felgalizacija on this phone is not either:
+          // pressed, this Plan takes its password - the two are one club.
+          if (clubLinkable(now().password))
+            el('div', cls: 'felga-pass-line', children: [
+              button(tr('link with Felgalizacija'), cls: 'felga-pass-word plan-link-word',
+                  onPressed: (_) => clubLink(ctx, entry.id)),
+              // Unseen, as wide as a +: the words end under the others.
+              el('span', cls: 'felga-pass-plus plan-link-room', attrs: {'aria-hidden': 'true'}),
+            ]),
         ]);
         settingsBox
           ..textContent = ''
@@ -1646,10 +1605,10 @@ web.HTMLElement _top(ViewContext ctx, PlanEntry entry) {
 
 /// A new password for the Plan [id]: online the old one leads nowhere, the
 /// members stay in. Null when it cannot be changed now.
-Future<String?> _changePassword(ViewContext ctx, String id) async {
+Future<String?> _changePassword(ViewContext ctx, String id, {String? to}) async {
   final entry = planList().where((e) => e.id == id).firstOrNull;
   if (entry == null) return null;
-  final next = felgaNewPassword();
+  final next = to ?? felgaNewPassword();
   final remote = felgaRemote();
   final copy = _copyOf(entry);
   if (remote != null && (copy.rev != 0 || copy.at != null)) {
@@ -1860,3 +1819,6 @@ void _pickTime(String time, void Function(String time) picked) {
     },
   );
 }
+
+/// [id]'s password changed to [to] (a new random one when none).
+Future<String?> planChangePassword(ViewContext ctx, String id, {String? to}) => _changePassword(ctx, id, to: to);

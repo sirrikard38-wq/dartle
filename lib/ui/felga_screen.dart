@@ -15,6 +15,7 @@ import 'online_setup.dart';
 import 'sound.dart';
 import 'swipes.dart';
 import 'view_context.dart';
+import 'club_screen.dart';
 
 /// Where Felgalizacija is kept (this device only).
 const String _key = 'dartle.felga.v1';
@@ -270,67 +271,49 @@ bool get _typing =>
     web.document.activeElement?.tagName == 'INPUT' ||
     (web.document.body?.classList.contains('money-pad-open') ?? false);
 
-/// Someone typed [password] of a Felgalizacija not on this phone: found
-/// online, "Are you one of the members of the Felgalizacija?" with every name
-/// nobody has said "that is me" of, one under the other, and No under them.
-/// A name pressed is this phone's from now on; No adds the player as a new
-/// name. One already this phone's opens at once.
-Future<void> _joinOnline(ViewContext ctx, String password) async {
+/// Someone typed the club's [password] and this phone has no Felgalizacija
+/// with it: the one online (null when none has it; it throws when it cannot
+/// be reached), with the names nobody has said "that is me" of. Its join
+/// (with the name pressed, or null: the player as a new name - or back, when
+/// this phone's account is one of its members already) puts it on this phone
+/// and online; it is not opened.
+Future<ClubPart?> felgaFind(ViewContext ctx, String password) async {
   final remote = felgaRemote();
-  if (remote == null) {
-    ctx.toast(tr('No Felgalizacija has this password.'));
-    return;
-  }
-  final ({String at, RemoteFelga felga})? found;
-  final String me;
-  try {
-    found = await findFelga(remote, password);
-    me = await remote.me();
-  } on Object {
-    ctx.toast(tr('The Felgalizacija could not be reached: try again.'));
-    return;
-  }
-  if (found == null) {
-    ctx.toast(tr('No Felgalizacija has this password.'));
-    return;
-  }
+  if (remote == null) return null;
+  final found = await findFelga(remote, password);
+  if (found == null) return null;
+  final me = await remote.me();
   final RemoteFelga online = found.felga;
-  // One from before addresses (at the place of its password) moves when it opens.
+  // One from before addresses (at the place of its password) moves when it goes online.
   final at = found.at == felgaKey(password) ? null : found.at;
   final book = FelgaLedger.fromJson(online.book);
-
-  void join(void Function() change, String what) {
-    change();
-    _myUid = me;
-    book.note(ctx.game.playerName, what, {'member': book.memberOf(me)?.name ?? ctx.game.playerName});
-    final entry = FelgaEntry('${DateTime.now().millisecondsSinceEpoch}', online.name, password);
-    _saveList([...felgaList(), entry]);
-    final copy = FelgaCopy(
-        name: online.name, book: online.book, rev: online.rev, baseName: online.name, baseBook: online.book, at: at);
-    // What changed (a name now this phone's, or a new one) goes online when
-    // it opens.
-    _keepCopy(entry, copy.withNow(book: book.toJson()));
-    menuAdd = MenuAdd.none;
-    openFelga(ctx, entry);
-  }
-
-  void asNew() => book.add(ctx.game.playerName, uid: me);
-  final names = book.unsynced;
-  if (book.memberOf(me) != null) {
-    join(() {}, 'back');
-  } else if (names.isEmpty) {
-    join(asNew, 'joinNew');
-  } else {
-    _choose(
-      tr('Are you one of the members of the Felgalizacija?'),
-      [
-        for (final m in names) (m.name, () => join(() => m.uid = me, 'joinAs')),
-        (tr('No'), () => join(asNew, 'joinNew')),
-      ],
-      secondLast: true,
-      stacked: true,
-    );
-  }
+  final mine = book.memberOf(me) != null;
+  return (
+    names: mine ? <String>[] : [for (final m in book.unsynced) m.name],
+    mine: mine,
+    join: (String? name) {
+      final member = name == null ? null : book.unsynced.where((m) => m.name == name).firstOrNull;
+      final String what;
+      if (mine) {
+        what = 'back';
+      } else if (member != null) {
+        member.uid = me;
+        what = 'joinAs';
+      } else {
+        book.add(ctx.game.playerName, uid: me);
+        what = 'joinNew';
+      }
+      _myUid = me;
+      _playerName = ctx.game.playerName;
+      book.note(ctx.game.playerName, what, {'member': book.memberOf(me)?.name ?? ctx.game.playerName});
+      final entry = FelgaEntry('${DateTime.now().millisecondsSinceEpoch}', online.name, password);
+      _saveList([...felgaList(), entry]);
+      final copy = FelgaCopy(
+          name: online.name, book: online.book, rev: online.rev, baseName: online.name, baseBook: online.book, at: at);
+      _keepCopy(entry, copy.withNow(book: book.toJson()));
+      _sync(entry); // the name now this phone's (or the new one) online
+    },
+  );
 }
 
 /// Felgalizacija: the club's money at the top; the names by felgas with their
@@ -695,7 +678,7 @@ web.HTMLElement buildFelgaScreen(ViewContext ctx) {
                 changed();
                 // Someone thrown out: a new password, so the old one lets
                 // nobody back in (the others stay in and see the new one).
-                _changePassword(ctx, _open.id).then((next) {
+                clubChangePassword(ctx, felgaId: _open.id).then((next) {
                   if (next != null) ctx.toast(tr('Password changed'));
                 });
               });
@@ -1094,10 +1077,10 @@ final Set<String> _leavingPasswords = {};
 /// A new password for the Felgalizacija [id] (online too: the old one leads
 /// nowhere, the members stay in); the new one, or null when it cannot be
 /// changed now ("could not be reached").
-Future<String?> _changePassword(ViewContext ctx, String id) async {
+Future<String?> _changePassword(ViewContext ctx, String id, {String? to}) async {
   var entry = felgaList().where((e) => e.id == id).firstOrNull;
   if (entry == null) return null;
-  final next = _newPassword();
+  final next = to ?? _newPassword();
   final remote = felgaRemote();
   var copy = _copyOf(entry);
   if (remote != null && (copy.rev != 0 || copy.at != null)) {
@@ -1420,81 +1403,25 @@ web.HTMLElement _felgaLines(String name, [web.HTMLElement? under]) => el('span',
       if (under != null) under else if (name.isNotEmpty) el('span', cls: 'felga-btn-name', text: name),
     ]);
 
-/// The box for a new Felgalizacija, under the menu's +: the word with a line
-/// under it - the name of a new one is typed there, the dart (or Enter) makes
-/// it - then "Or", "Do you have a password to join?" and a box for it.
-web.HTMLElement felgaNewPanel(ViewContext ctx) {
-  late final _NameLine name;
-  name = _nameLine(
-    label: tr('Name of the Felgalizacija'),
-    // The whole name always seen, the dart right of it in the button too.
-    room: () => ((name.input.closest('.felga-naming') as web.HTMLElement?)?.clientWidth ?? 0) - 120.0,
-    onConfirm: (typed) {
-      final entry = FelgaEntry('${DateTime.now().millisecondsSinceEpoch}', typed, _newPassword());
-      // Its maker is its first member.
-      try {
-        web.window.localStorage.setItem(entry.storageKey, (FelgaLedger()..add(ctx.game.playerName)).toJson());
-      } on Object {
-        // Kept for this visit only.
-      }
-      _saveList([...felgaList(), entry]);
-      menuAdd = MenuAdd.none;
-      ctx.rerender();
-      // For 4 s it can be undone: as if it had never been made.
-      _undoBar(tr('New Felgalizacija created'), lasts: const Duration(seconds: 4), () {
-        _saveList([for (final e in felgaList()) if (e.id != entry.id) e]);
-        try {
-          web.window.localStorage.removeItem(entry.storageKey);
-        } on Object {
-          // Nothing was kept.
-        }
-        ctx.rerender();
-      });
-      // Not undone: online at once, so its password lets others in.
-      Timer(const Duration(milliseconds: 4500), () {
-        if (felgaList().any((e) => e.id == entry.id)) _sync(entry);
-      });
-    },
-  );
+/// A new Felgalizacija of a new club: [name], [password], its maker its first
+/// member. Online once [felgaGoOnline] (so it can still be undone first).
+FelgaEntry felgaCreate(ViewContext ctx, String name, String password) {
+  final entry = FelgaEntry('${DateTime.now().millisecondsSinceEpoch}', name, password);
+  _playerName = ctx.game.playerName;
+  _write(entry.storageKey, (FelgaLedger()..add(ctx.game.playerName)).toJson());
+  _saveList([...felgaList(), entry]);
+  return entry;
+}
 
-  final password = el('input', cls: 'felga-name-input felga-pass-input', attrs: {
-    'type': 'text',
-    'maxlength': '10',
-    'autocomplete': 'off',
-    'autocapitalize': 'off',
-    'autocorrect': 'off',
-    'spellcheck': 'false',
-    'enterkeyhint': 'go',
-    'aria-label': tr('Password'),
-  }) as web.HTMLInputElement;
-  password.onKeyDown.listen((event) {
-    if (event.key != 'Enter') return;
-    event.preventDefault();
-    final typed = password.value.trim();
-    if (typed.isEmpty) return;
-    final mine = felgaList().where((e) => e.password == typed).firstOrNull;
-    // Already on this phone: only said which one it is (its button is
-    // right above).
-    if (mine != null) {
-      ctx.toast(mine.name.isEmpty
-          ? tr('Felgalizacija already added.')
-          : tr('Felgalizacija already added, it is {name}', {'name': mine.name}));
-      return;
-    }
-    // Not on this phone: looked for online.
-    password.blur();
-    _joinOnline(ctx, typed);
-  });
+/// [entry], made a moment ago, as if it had never been made.
+void felgaUnmake(FelgaEntry entry) {
+  _saveList([for (final e in felgaList()) if (e.id != entry.id) e]);
+  _write(entry.storageKey, null);
+}
 
-  final inner = el('div', cls: 'felga-join-inner', children: [
-    el('div', cls: 'menu-btn felga-btn felga-naming', children: [_felgaLines('', name.line)]),
-    el('p', cls: 'felga-or', text: tr('Or')),
-    el('p', cls: 'felga-join-question', text: tr('Do you have a password to join?')),
-    password,
-  ]);
-  // Sized once it is on the page.
-  Timer.run(name.fit);
-  return inner;
+/// [entry] online, so its password lets others in (unless it was undone).
+void felgaGoOnline(FelgaEntry entry) {
+  if (felgaList().any((e) => e.id == entry.id)) _sync(entry);
 }
 
 /// At the top: on the left "password" in small grey letters with a +; on the
@@ -1508,6 +1435,8 @@ web.HTMLElement felgaNewPanel(ViewContext ctx) {
 web.HTMLElement _topPart(ViewContext ctx, web.HTMLElement money, FelgaEntry entry,
     {required int Function() price, required void Function(int cents, bool applyToAll) onPrice}) {
   var password = entry.password;
+  // In a club (its Plan on this phone has the same password): the club's.
+  final passLabel = clubHas(entry.password) ? tr('club password') : tr('password');
   final box = el('div', cls: 'felga-pass-box');
   void copyNow() {
     _copy(password);
@@ -1549,7 +1478,7 @@ web.HTMLElement _topPart(ViewContext ctx, web.HTMLElement money, FelgaEntry entr
     final change = button(tr('Change password'), cls: 'felga-change-pass', onPressed: (_) async {
       if (changing) return;
       changing = true;
-      final next = await _changePassword(ctx, entry.id);
+      final next = await clubChangePassword(ctx, felgaId: entry.id);
       changing = false;
       if (next == null) return;
       password = next;
@@ -1569,7 +1498,7 @@ web.HTMLElement _topPart(ViewContext ctx, web.HTMLElement money, FelgaEntry entr
     closedLabel: tr('Show the password'),
     onToggle: show,
   );
-  final word = button(tr('password'), cls: 'felga-pass-word', onPressed: (_) => plus.click());
+  final word = button(passLabel, cls: 'felga-pass-word', onPressed: (_) => plus.click());
 
   final renameBox = el('div', cls: 'felga-rename-box');
   late final web.HTMLButtonElement renamePlus;
@@ -1697,7 +1626,7 @@ web.HTMLElement _topPart(ViewContext ctx, web.HTMLElement money, FelgaEntry entr
         // Unseen and flat: the lines of the settings, so the column is as wide
         // shut as open and "settings +" does not move when they open.
         el('div', cls: 'felga-pass-sizer', attrs: {'aria-hidden': 'true'}, children: [
-          for (final words in [tr('change name'), '${tr('felga cost')} ${formatEuro(price())}', tr('password')])
+          for (final words in [tr('change name'), '${tr('felga cost')} ${formatEuro(price())}', passLabel])
             el('div', cls: 'felga-pass-line', children: [
               el('span', cls: 'felga-pass-word', text: words),
               el('span', cls: 'felga-pass-plus'),
@@ -2249,3 +2178,8 @@ void felgaChoose(String question, List<(String, void Function())> answers, {bool
     _choose(question, answers, secondLast: secondLast, stacked: stacked);
 void felgaCopyText(String text) => _copy(text);
 String felgaNewPassword() => _newPassword();
+void felgaUndoBar(String message, void Function() undo, {Duration lasts = const Duration(seconds: 10)}) =>
+    _undoBar(message, undo, lasts: lasts);
+
+/// [id]'s password changed to [to] (a new random one when none).
+Future<String?> felgaChangePassword(ViewContext ctx, String id, {String? to}) => _changePassword(ctx, id, to: to);
