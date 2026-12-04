@@ -425,6 +425,19 @@ class PlanBook {
     return out..sort((a, b) => a.start.compareTo(b.start));
   }
 
+  /// "This week": each training and match from [now] through the 6 days after
+  /// today (one that has begun is in the History), and every match later than
+  /// that too - a match is fixed long ahead, so it shows as soon as it is added.
+  List<PlanTerm> upcoming(DateTime now) {
+    final weekEnd = DateTime(now.year, now.month, now.day + 6, 23, 59);
+    return [
+      ...terms(now, weekEnd),
+      for (final m in matches)
+        if (_readDate(m.date, m.time) case final start? when start.isAfter(weekEnd))
+          PlanTerm(key: 'm:${m.id}', match: true, start: start),
+    ]..sort((a, b) => a.start.compareTo(b.start));
+  }
+
   PlanVote? voteOf(String term, String memberId) => PlanVote.fromCode(votes[term]?[memberId]?.value);
 
   void vote(String term, String memberId, PlanVote vote) =>
@@ -712,25 +725,25 @@ class PlanBook {
 }
 
 /// Where the box for a new match starts: a week after the latest match, on
-/// the same day and at the same time, from today on (one on Friday 4.12. at
-/// 19:00 makes it Friday 11.12. at 19:00) - with none yet, the next Friday
-/// (today, if it is one) at 19:00.
+/// the same day and at the same time (one on Friday 4.12. at 19:00 makes it
+/// Friday 11.12. at 19:00) - with none yet, the next Friday at 19:00. Never a
+/// time gone by: that match would go straight to the History, unseen.
 ({String date, String time}) nextMatch(PlanBook book, DateTime now) {
-  final today = DateTime(now.year, now.month, now.day);
+  var (day, time) = (DateTime(now.year, now.month, now.day), '19:00');
   if (book.matches.isEmpty) {
-    var day = today;
     while (day.weekday != DateTime.friday) {
       day = DateTime(day.year, day.month, day.day + 1);
     }
-    return (date: planDate(day), time: '19:00');
+  } else {
+    final latest =
+        book.matches.reduce((a, b) => '${a.date} ${a.time}'.compareTo('${b.date} ${b.time}') >= 0 ? a : b);
+    final parts = latest.date.split('-').map(int.parse).toList();
+    (day, time) = (DateTime(parts[0], parts[1], parts[2] + 7), latest.time);
   }
-  final latest = book.matches.reduce((a, b) => '${a.date} ${a.time}'.compareTo('${b.date} ${b.time}') >= 0 ? a : b);
-  final parts = latest.date.split('-').map(int.parse).toList();
-  var day = DateTime(parts[0], parts[1], parts[2] + 7);
-  while (day.isBefore(today)) {
+  while (!(_readDate(planDate(day), time)?.isAfter(now) ?? true)) {
     day = DateTime(day.year, day.month, day.day + 7);
   }
-  return (date: planDate(day), time: latest.time);
+  return (date: planDate(day), time: time);
 }
 
 /// A Plan, shared online the way a Felgalizacija is (its own password keys).

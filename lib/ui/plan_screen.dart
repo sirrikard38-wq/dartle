@@ -486,11 +486,17 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
         f.place,
         button(tr('Add match'), cls: 'cta plan-add-btn', onPressed: (_) {
           if (f.date.value.isEmpty || f.time.value.isEmpty) return;
-          book.matches.add(
-              PlanMatch(id: PlanBook.newId(), date: f.date.value, time: f.time.value, place: f.place.value.trim()));
+          final match =
+              PlanMatch(id: PlanBook.newId(), date: f.date.value, time: f.time.value, place: f.place.value.trim());
+          book.matches.add(match);
           _planAdd = _PlanAdd.none;
           changed();
           draw();
+          // A time gone by: it went straight to the History - said, so it is
+          // not looked for in vain.
+          if (!book.upcoming(DateTime.now()).any((t) => t.key == 'm:${match.id}')) {
+            ctx.toast(tr('This match has already begun: it is in the History at the bottom.'));
+          }
         }),
       ]);
     }
@@ -776,13 +782,14 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
     }
 
     // This week: its title, under it the + (Training / Match), then each
-    // training and match of the next 7 days, in the order this phone put
-    // them in (held long, they jiggle and can be moved, as a phone's icons).
+    // training and match of the next 7 days and every match after them
+    // ([PlanBook.upcoming]), in the order this phone put them in (held long,
+    // they jiggle and can be moved, as a phone's icons).
     // The matches always above the trainings.
-    // From now through the 6 days after today: once a training (or match)
-    // has begun it leaves this list - it is in the History at the bottom.
+    // Once a training (or match) has begun it leaves this list: it is in the
+    // History at the bottom.
     final terms = planMatchesFirst(
-        planInOrder(book.terms(now, DateTime(now.year, now.month, now.day + 6, 23, 59)), _orderOf(entry)));
+        planInOrder(book.upcoming(now), _orderOf(entry)));
     body
       ..append(el('h3', cls: 'felga-title plan-week-title', text: tr('This week')))
       ..append(addPart(book, now));

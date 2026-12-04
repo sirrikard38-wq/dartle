@@ -453,4 +453,5 @@ const Map<String, String> croatian = {
   "The club's Felgalizacija added": 'Felgalizacija kluba dodana',
   'Missed code': 'Fulana šifra',
   'manage club': 'upravljaj klubom',
+  'This match has already begun: it is in the History at the bottom.': 'Ova utakmica je već počela: nalazi se u Povijesti na dnu.',
 };

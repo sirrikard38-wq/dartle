@@ -238,6 +238,8 @@ void main() {
     expect(nextMatch(PlanBook(), DateTime(2026, 11, 29, 10)), (date: '2026-12-04', time: '19:00'));
     // On a Friday: that Friday.
     expect(nextMatch(PlanBook(), DateTime(2026, 12, 4, 9)).date, '2026-12-04');
+    // ... but not once 19:00 is gone (it would go straight to the History).
+    expect(nextMatch(PlanBook(), DateTime(2026, 12, 4, 19, 58)).date, '2026-12-11');
     final p = PlanBook()..matches.add(PlanMatch(id: 'a', date: '2026-12-04', time: '19:00'));
     // Before it and after it: Friday 11.12.
     expect(nextMatch(p, DateTime(2026, 12, 1)), (date: '2026-12-11', time: '19:00'));
@@ -410,6 +412,28 @@ void main() {
     expect(p.history(after).map((t) => t.key), contains('t:thu:2026-12-03'));
     expect(p.slots, hasLength(1)); // the weekly training itself stays
     expect(File('lib/ui/plan_screen.dart').readAsStringSync(),
-        contains('book.terms(now, DateTime(now.year, now.month, now.day + 6, 23, 59))'));
+        contains('planInOrder(book.upcoming(now), _orderOf(entry))'));
+  });
+
+  test('a match added for later than this week shows in This week at once', () {
+    final now = DateTime(2026, 12, 4, 10); // a Friday
+    final p = PlanBook()
+      ..slots.add(PlanSlot(id: 'thu', weekday: DateTime.thursday, time: '19:00', since: '2026-11-29'))
+      ..matches.add(PlanMatch(id: 'today', date: '2026-12-04', time: '19:00'));
+    final next = nextMatch(p, now); // a week after the last one
+    expect(next.date, '2026-12-11');
+    p.matches
+      ..add(PlanMatch(id: 'next', date: next.date, time: next.time))
+      ..add(PlanMatch(id: 'gone', date: '2026-12-01', time: '19:00'));
+    final keys = p.upcoming(now).map((t) => t.key).toList();
+    expect(keys, ['m:today', 't:thu:2026-12-10', 'm:next']);
+    // Trainings stay within the 7 days: no training of the week after.
+    expect(keys, isNot(contains('t:thu:2026-12-17')));
+  });
+
+  test('a match added for a time gone by says where it went', () {
+    final screen = File('lib/ui/plan_screen.dart').readAsStringSync();
+    expect(screen, contains("if (!book.upcoming(DateTime.now()).any((t) => t.key == 'm:\${match.id}')) {"));
+    expect(screen, contains("ctx.toast(tr('This match has already begun: it is in the History at the bottom.'));"));
   });
 }
