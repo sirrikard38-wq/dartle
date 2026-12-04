@@ -290,7 +290,10 @@ List<web.HTMLElement> buildPlanButtons(ViewContext ctx) {
   final list = planList();
   final player = ctx.game.playerName;
   for (final entry in list) {
-    _sync(entry, player); // what the others voted, for the glow
+    // what the others voted, for the glow - and the club's Felgalizacija
+    // when this phone has not got it
+    _sync(entry, player).then((_) =>
+        clubFollowFelga(ctx, entry.id, onMenu: () => web.document.querySelector('.screen.menu') != null));
   }
 
   web.HTMLButtonElement planButton(PlanEntry entry) {
@@ -1851,3 +1854,6 @@ void planFollowFelga(String password) {
   final plan = planList().where((e) => e.password == password).firstOrNull;
   if (plan != null && _takeClubMembers(plan)) _sync(plan, _player);
 }
+
+/// This phone's name in the Plan [entry] (null when it has none).
+String? planMyName(PlanEntry entry, String player) => _mine(PlanBook.fromJson(_read(entry.storageKey)), player)?.name;

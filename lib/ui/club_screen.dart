@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:web/web.dart' as web;
 
 import '../dartle.dart';
+import 'dart_shot.dart';
 import 'dom.dart';
 import 'felga_screen.dart';
 import 'menu_add.dart';
@@ -126,8 +127,10 @@ web.HTMLElement clubNewPanel(ViewContext ctx) {
   return inner;
 }
 
-/// Under the menu's + "Join club": "The club's password" and a box for it;
-/// Enter looks for the club's Plan and Felgalizacija online.
+/// Under the menu's + "Join club": "The club's password", a box for it, and
+/// under it the dart of the welcome screen; the dart (or Enter) flies into its
+/// tiny circle, wiggles, and the club's Plan and Felgalizacija are looked for
+/// online.
 web.HTMLElement clubJoinPanel(ViewContext ctx) {
   final password = el('input', cls: 'felga-name-input felga-pass-input', attrs: {
     'type': 'text',
@@ -139,18 +142,70 @@ web.HTMLElement clubJoinPanel(ViewContext ctx) {
     'enterkeyhint': 'go',
     'aria-label': tr("The club's password"),
   }) as web.HTMLInputElement;
+  late final web.HTMLElement stage;
+  var shooting = false;
+  Future<void> go() async {
+    if (shooting) return; // the dart is already on its way
+    final typed = password.value.trim();
+    if (typed.isEmpty) {
+      password.focus();
+      return;
+    }
+    shooting = true;
+    password.blur();
+    await playDartShot(stage);
+    await joinClub(ctx, typed);
+    // Still here (a wrong password, say): the dart back, ready again.
+    stage.classList
+      ..remove('shooting')
+      ..remove('stuck');
+    shooting = false;
+  }
+
+  stage = buildDartStage(label: tr('Join club'), focusKey: 'club-go', stageClass: 'club-join-dart', onPressed: go);
   password.onKeyDown.listen((event) {
     if (event.key != 'Enter') return;
     event.preventDefault();
-    final typed = password.value.trim();
-    if (typed.isEmpty) return;
-    password.blur();
-    joinClub(ctx, typed);
+    go();
   });
   return el('div', cls: 'felga-join-inner', children: [
     el('p', cls: 'felga-join-question', text: tr("The club's password")),
     password,
+    stage,
   ]);
+}
+
+/// Passwords already looked for in this visit ([clubFollowFelga]).
+final Set<String> _looked = {};
+
+/// The Plan [planId] has a password whose Felgalizacija this phone has not
+/// got - joined with an older password, or the Plan was made one club with
+/// its Felgalizacija on another phone since. Looked for online (once a
+/// visit): one that knows this phone - its account, or a name nobody has
+/// taken that is this phone's - comes to the menu at once. Anyone else joins
+/// it with the club's password ("Join club").
+Future<void> clubFollowFelga(ViewContext ctx, String planId, {required bool Function() onMenu}) async {
+  final plan = planList().where((e) => e.id == planId).firstOrNull;
+  if (plan == null) return;
+  final password = plan.password;
+  if (password.isEmpty || felgaList().any((e) => e.password == password) || !_looked.add(password)) return;
+  final ClubPart? felga;
+  try {
+    felga = await felgaFind(ctx, password);
+  } on Object {
+    _looked.remove(password); // no connection: looked for again later
+    return;
+  }
+  if (felga == null || felgaList().any((e) => e.password == password)) return;
+  final mine = {
+    ctx.game.playerName.trim().toLowerCase(),
+    planMyName(plan, ctx.game.playerName)?.trim().toLowerCase(),
+  };
+  final pick = felga.mine ? null : felga.names.where((n) => mine.contains(n.trim().toLowerCase())).firstOrNull;
+  if (!felga.mine && pick == null) return;
+  felga.join(pick);
+  if (onMenu()) ctx.rerender();
+  ctx.toast(tr("The club's Felgalizacija added"));
 }
 
 /// [password] typed: the club's Plan and Felgalizacija this phone has not got

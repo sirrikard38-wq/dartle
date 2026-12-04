@@ -47,4 +47,18 @@ void main() {
     expect(plan, contains('_takeClubMembers(entry);'));
     expect(plan, isNot(contains('felgaFollowPlan')));
   });
+
+  test("a Plan of a club whose Felgalizacija is not on the phone brings it, when it knows this phone", () {
+    expect(plan, contains('clubFollowFelga(ctx, entry.id,'));
+    expect(club, contains('if (!felga.mine && pick == null) return;')); // a stranger joins by the password
+    expect(club, contains('!_looked.add(password)')); // looked for once a visit
+  });
+
+  test('Join club: a box wide enough for any password, and the welcome dart under it', () {
+    expect(club, contains("buildDartStage(label: tr('Join club'), focusKey: 'club-go', stageClass: 'club-join-dart'"));
+    expect(club.indexOf('await playDartShot(stage);'), lessThan(club.indexOf('await joinClub(ctx, typed);')));
+    final css = File('web/styles.css').readAsStringSync();
+    expect(css, contains('align-self: center; width: 22ch;'));
+    expect(css, contains('.club-join-dart { --dart-w: 84px; margin-top: 6px; }'));
+  });
 }
