@@ -140,6 +140,7 @@ class PlanBook {
     Map<String, Map<String, PlanMark>>? came,
     Set<String>? removed,
     Set<String>? announced,
+    Set<String>? fromFelga,
     List<PlanPlace>? places,
     List<String>? times,
     List<PlanFood>? foods,
@@ -155,7 +156,8 @@ class PlanBook {
         votes = votes ?? {},
         came = came ?? {},
         removed = removed ?? {},
-        announced = announced ?? {};
+        announced = announced ?? {},
+        fromFelga = fromFelga ?? {};
 
   /// The password to join it now (every member's phone learns a new one).
   String? password;
@@ -175,6 +177,10 @@ class PlanBook {
 
   /// The trainings (their ids) everyone was already told were agreed.
   final Set<String> announced;
+
+  /// The names (lower case) of the club's Felgalizacija already brought into
+  /// the Plan ([takeFelgaMembers]): one thrown out of the Plan stays out.
+  final Set<String> fromFelga;
 
   /// The places to train that can be voted for.
   final List<PlanPlace> places;
@@ -369,6 +375,34 @@ class PlanBook {
     return member;
   }
 
+  /// The people of the club's Felgalizacija ([people]: name and account)
+  /// the Plan has not brought in yet, brought in - each once: one thrown out
+  /// of the Plan later stays out. Someone the Plan has already (the same
+  /// account, or the same name) is not added twice; a name of the Plan nobody
+  /// took gets the account they have in the Felgalizacija. One added on two
+  /// phones at once is one (its id comes from the name). True when anything
+  /// changed. (The other way round nothing is brought: someone in the Plan
+  /// need not be in the Felgalizacija.)
+  bool takeFelgaMembers(List<({String name, String? uid})> people) {
+    var changed = false;
+    for (final p in people) {
+      final name = p.name.trim();
+      final key = name.toLowerCase();
+      if (key.isEmpty || fromFelga.contains(key)) continue;
+      fromFelga.add(key);
+      changed = true;
+      final uid = p.uid;
+      if (uid != null && memberOf(uid) != null) continue;
+      final same = members.where((m) => m.name.trim().toLowerCase() == key).firstOrNull;
+      if (same != null) {
+        if (same.uid == null && uid != null) same.uid = uid;
+        continue;
+      }
+      members.add(PlanMember(id: 'felga:$key', name: name, uid: uid));
+    }
+    return changed;
+  }
+
   /// The trainings and matches from [from] to [to], the soonest first.
   List<PlanTerm> terms(DateTime from, DateTime to) {
     final out = <PlanTerm>[];
@@ -533,6 +567,7 @@ class PlanBook {
         'came': _marksJson(came),
         if (removed.isNotEmpty) 'removed': [...removed],
         if (announced.isNotEmpty) 'announced': [...announced],
+        if (fromFelga.isNotEmpty) 'fromFelga': [...fromFelga],
         if (times.isNotEmpty) 'times': times,
         if (places.isNotEmpty) 'places': [for (final p in places) {'id': p.id, 'name': p.name}],
         if (foods.isNotEmpty) 'foods': [for (final f in foods) {'id': f.id, 'match': f.match, 'name': f.name}],
@@ -596,6 +631,7 @@ class PlanBook {
         came: _readMarks(data['came']),
         removed: {for (final key in data['removed'] as List<Object?>? ?? const []) '$key'},
         announced: {for (final id in data['announced'] as List<Object?>? ?? const []) '$id'},
+        fromFelga: {for (final name in data['fromFelga'] as List<Object?>? ?? const []) '$name'},
         places: [
           for (final p in (data['places'] as List<Object?>? ?? const []).cast<Map<String, Object?>>())
             PlanPlace(id: p['id'] as String, name: p['name'] as String? ?? ''),
@@ -663,6 +699,7 @@ class PlanBook {
     marks((b) => b.came);
     out.removed.addAll(mine.removed); // once out of the history, out on every phone
     out.announced.addAll(mine.announced); // told once, told on every phone
+    out.fromFelga.addAll(mine.fromFelga); // brought in once, on every phone
     mine.noTraining.forEach((monday, mark) {
       final now = out.noTraining[monday];
       if (now == null || mark.at > now.at) out.noTraining[monday] = mark;

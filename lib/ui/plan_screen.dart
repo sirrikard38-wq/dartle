@@ -143,6 +143,7 @@ Future<void> _sync(PlanEntry entry, String player) async {
     _again = true;
     return;
   }
+  _takeClubMembers(entry);
   final remote = felgaRemote();
   if (remote == null || !planList().any((e) => e.id == entry.id)) return;
   _syncing = true;
@@ -192,6 +193,27 @@ Future<void> _sync(PlanEntry entry, String player) async {
       _syncSoon(Duration.zero);
     }
   }
+}
+
+/// In a club: whoever is in its Felgalizacija (as this phone has it) and was
+/// never brought into the Plan comes in now ([PlanBook.takeFelgaMembers]),
+/// the open page drawn again.
+bool _takeClubMembers(PlanEntry entry) {
+  if (entry.password.isEmpty) return false;
+  final felga = felgaList().where((e) => e.password == entry.password).firstOrNull;
+  final text = felga == null ? null : _read(felga.storageKey);
+  if (text == null) return false;
+  final mine = _read(entry.storageKey);
+  if (mine == null) return false; // no book of the Plan here (yet)
+  final people = [for (final m in FelgaLedger.fromJson(text).members) (name: m.name, uid: m.uid)];
+  final book = PlanBook.fromJson(mine);
+  if (!book.takeFelgaMembers(people)) return false;
+  _write(entry.storageKey, book.toJson());
+  if (_bookId == entry.id) {
+    _book = book;
+    _cameIn?.call();
+  }
+  return true;
 }
 
 void _openPlan(ViewContext ctx, PlanEntry entry) {
@@ -1822,3 +1844,10 @@ void _pickTime(String time, void Function(String time) picked) {
 
 /// [id]'s password changed to [to] (a new random one when none).
 Future<String?> planChangePassword(ViewContext ctx, String id, {String? to}) => _changePassword(ctx, id, to: to);
+
+/// The club's Felgalizacija with [password] changed (here or on another
+/// phone): whoever came into it comes into the club's Plan too, and online.
+void planFollowFelga(String password) {
+  final plan = planList().where((e) => e.password == password).firstOrNull;
+  if (plan != null && _takeClubMembers(plan)) _sync(plan, _player);
+}

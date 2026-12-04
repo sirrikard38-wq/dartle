@@ -12,6 +12,7 @@ import 'keyboard.dart';
 import 'menu_add.dart';
 import 'modal.dart';
 import 'online_setup.dart';
+import 'plan_screen.dart';
 import 'sound.dart';
 import 'swipes.dart';
 import 'view_context.dart';
@@ -77,6 +78,8 @@ void _save(FelgaLedger ledger) {
   } on Object {
     // Kept for this visit only.
   }
+  // Someone new here is in the club's Plan at once too.
+  planFollowFelga(_open.password);
   _syncSoon();
 }
 
@@ -192,6 +195,8 @@ Future<void> _sync(FelgaEntry entry) async {
     // No connection (or not set up online): tried again later.
   } finally {
     _syncing = false;
+    // Someone who came in on another phone: in the club's Plan too.
+    planFollowFelga(entry.password);
     if (_syncAgain) {
       _syncAgain = false;
       _syncSoon(Duration.zero);

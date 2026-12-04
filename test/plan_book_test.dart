@@ -372,6 +372,35 @@ void main() {
     expect(p.pollMonday(DateTime(2026, 12, 5, 12)), DateTime(2026, 12, 7));
   });
 
+  test("the club's Felgalizacija people come into the Plan, each once", () {
+    final p = PlanBook()..add('Riko', uid: 'u1');
+    p.add('ana'); // the same name, nobody's yet
+    expect(
+        p.takeFelgaMembers([
+          (name: 'Riko', uid: 'u1'),
+          (name: 'Ana', uid: 'u2'),
+          (name: 'Marko', uid: null),
+        ]),
+        isTrue);
+    expect(p.members.map((m) => '${m.name}:${m.uid}'), ['Riko:u1', 'ana:u2', 'Marko:null']);
+    expect(p.member('felga:marko')?.name, 'Marko');
+    // Nothing new: nothing changes.
+    expect(p.takeFelgaMembers([(name: 'Marko', uid: null)]), isFalse);
+    // Thrown out of the Plan: not brought back - someone new is.
+    p.members.removeWhere((m) => m.name == 'Marko');
+    expect(p.takeFelgaMembers([(name: 'Marko', uid: null), (name: 'Ivo', uid: null)]), isTrue);
+    expect(p.members.map((m) => m.name), ['Riko', 'ana', 'Ivo']);
+    // Kept in the book, and two phones bringing the same one make one.
+    final back = PlanBook.fromJson(p.toJson());
+    expect(back.fromFelga, {'riko', 'ana', 'marko', 'ivo'});
+    final base = PlanBook.fromJson(PlanBook().toJson());
+    final a = PlanBook.fromJson(base.toJson())..takeFelgaMembers([(name: 'Luka', uid: null)]);
+    final b = PlanBook.fromJson(base.toJson())..takeFelgaMembers([(name: 'Luka', uid: null)]);
+    final merged = PlanBook.merged(base, a, b);
+    expect(merged.members.map((m) => m.name), ['Luka']);
+    expect(merged.fromFelga, {'luka'});
+  });
+
   test('a training that has begun leaves This week and is in the History', () {
     final p = PlanBook()..slots.add(PlanSlot(id: 'thu', weekday: DateTime.thursday, time: '19:00', since: '2026-11-29'));
     final weekEnd = DateTime(2026, 12, 9, 23, 59);

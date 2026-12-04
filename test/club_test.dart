@@ -40,4 +40,11 @@ void main() {
     final css = File('web/styles.css').readAsStringSync();
     expect(css, contains('.felga-pass-plus.plan-link-room { visibility: hidden; }'));
   });
+
+  test('whoever comes into the Felgalizacija comes into the Plan too, not the other way', () {
+    expect(felga, contains('planFollowFelga(_open.password);')); // added here
+    expect(felga, contains('planFollowFelga(entry.password);')); // came in from another phone
+    expect(plan, contains('_takeClubMembers(entry);'));
+    expect(plan, isNot(contains('felgaFollowPlan')));
+  });
 }
