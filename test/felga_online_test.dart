@@ -276,6 +276,9 @@ void main() {
     expect(await remote.push('pw', const RemoteFelga('N', '{}', 1)), isTrue);
     expect(jsonDecode(http.lastBody!), {'name': 'N', 'book': '{}', 'rev': 1});
     expect((await remote.fetch('pw'))!.rev, 1);
+    // Only the number of writes: a few bytes, at the place's rev.
+    expect(await remote.revOf('pw'), 1);
+    expect(http.lastUrl!.path, '/felga/pw/rev.json');
     http.refuse = true;
     expect(await remote.push('pw', const RemoteFelga('N', '{}', 2)), isFalse);
     expect(await remote.me(), 'uid-1');
@@ -295,6 +298,9 @@ class _FakeHttp implements JsonHttp {
     }
     lastUrl = url;
     lastBody = body;
+    if (method == 'GET' && url.path.endsWith('/rev.json')) {
+      return HttpReply(200, jsonEncode((jsonDecode(stored) as Map?)?['rev']));
+    }
     if (method == 'GET') return HttpReply(200, stored);
     if (refuse) return const HttpReply(401, '{"error": "Permission denied"}');
     stored = body!;

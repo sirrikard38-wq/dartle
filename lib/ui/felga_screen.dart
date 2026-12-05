@@ -259,7 +259,11 @@ Future<void> _checkTakenOut(ViewContext ctx, bool Function() stillShown) async {
     var dropped = false;
     for (final entry in online) {
       final copy = _copyOf(entry);
-      final there = await remote.fetch(copy.at ?? felgaKey(entry.password));
+      final place = copy.at ?? felgaKey(entry.password);
+      // Not written since: nobody could have taken this phone out (a few
+      // bytes asked, not the whole book).
+      if (!copy.changed && await remote.revOf(place) == copy.rev) continue;
+      final there = await remote.fetch(place);
       if (there == null || there.isNote || !felgaTakenOut(copy.book, there.book, me)) continue;
       _drop(entry);
       ctx.toast(_takenOutText(entry));

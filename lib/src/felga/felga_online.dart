@@ -88,6 +88,11 @@ abstract interface class FelgaRemote {
   /// What is at [key]; null when there is nothing.
   Future<RemoteFelga?> fetch(String key);
 
+  /// How many times [key] was written (its [RemoteFelga.rev]); null when
+  /// nothing is there. A few bytes instead of the whole book: what the phones
+  /// ask every few seconds, the book itself only when it changed.
+  Future<int?> revOf(String key);
+
   /// Writes [next] at [key] (its [RemoteFelga.rev] one more than what is
   /// there, 1 for a new one). False when it is refused: another phone was
   /// quicker (or the online place is not set up for it).
@@ -176,6 +181,9 @@ bool felgaTakenOut(String before, String now, String me) =>
 /// cannot be reached; the answer is what this phone should keep.
 Future<FelgaCopy> syncFelga(FelgaRemote remote, String key, FelgaCopy mine, {SharedKind kind = felgaKind}) async {
   var copy = mine;
+  // Nothing new here: first only how many times it was written (many phones
+  // ask every few seconds) - the same as here, there is nothing to bring in.
+  if (!copy.changed && await remote.revOf(key) == copy.rev) return copy;
   for (var attempt = 0; attempt < 3; attempt++) {
     final theirs = await remote.fetch(key);
     if (theirs == null) {
@@ -293,6 +301,17 @@ class FirebaseFelgaRemote implements FelgaRemote {
   }
 
   @override
+  Future<int?> revOf(String key) async {
+    final session = await _signedIn();
+    final reply = await _http.send('GET', _url('$key/rev', session.token)).timeout(timeout);
+    if (!reply.ok) throw OnlineException('Felgalizacija answered ${reply.status}');
+    final json = jsonDecode(reply.body);
+    if (json == null) return null;
+    if (json is! num) throw const OnlineException('Felgalizacija is not readable');
+    return json.toInt();
+  }
+
+  @override
   Future<bool> push(String key, RemoteFelga next) async {
     final session = await _signedIn();
     final reply = await _http
@@ -327,6 +346,9 @@ class StorageFelgaRemote implements FelgaRemote {
     final json = jsonDecode(raw) as Map<String, Object?>;
     return RemoteFelga(json['name'] as String, json['book'] as String, (json['rev'] as num).toInt());
   }
+
+  @override
+  Future<int?> revOf(String key) async => (await fetch(key))?.rev;
 
   @override
   Future<bool> push(String key, RemoteFelga next) async {
