@@ -56,7 +56,7 @@ void main() {
 
   test('Join club: a box wide enough for any password, and the welcome dart under it', () {
     expect(club, contains("buildDartStage(label: tr('Join club'), focusKey: 'club-go', stageClass: 'club-join-dart'"));
-    expect(club.indexOf('await playDartShot(stage);'), lessThan(club.indexOf('if (!found) missed.textContent')));
+    expect(club.indexOf('await playDartShot(stage);'), lessThan(club.indexOf("missed.textContent = tr('Missed code');")));
     final css = File('web/styles.css').readAsStringSync();
     expect(css, contains('align-self: center; width: 22ch;'));
     expect(css, contains('.club-join-dart { --dart-w: 84px; margin: 6px 0 8px; }'));
@@ -71,7 +71,7 @@ void main() {
 
   test('a wrong club password: the dart misses the circle by half a centimetre, "Missed code"', () {
     expect(club, contains("stage.classList.toggle('missed', !found);"));
-    expect(club, contains("if (!found) missed.textContent = tr('Missed code');"));
+    expect(club, contains("missed.textContent = tr('Missed code'); // the keyboard stays, to type it again"));
     expect(club.indexOf('await aim(false);'), greaterThan(0));
     expect(club.indexOf('await aim?.call(true);'), lessThan(club.indexOf("tr('Are you one of the members of the Plan?')")));
     final css = File('web/styles.css').readAsStringSync();
@@ -107,5 +107,20 @@ void main() {
     expect(plan, contains('clubThrowOut(ctx, passwordNow(), name: m.name, uid: m.uid, planId: entry.id);'));
     // Never brought back into the Plan from the Felgalizacija.
     expect(plan, contains('book.fromFelga'));
+  });
+
+  test('Join club: the keyboard stays up while the dart flies, and goes only after a hit', () {
+    final go = club.substring(club.indexOf('Future<void> go() async {'), club.indexOf("stage = buildDartStage(label: tr('Join club')"));
+    expect(go.indexOf('password.blur();'), greaterThan(go.indexOf('await playDartShot(stage);')),
+        reason: 'the page must not slide down under the dart in flight');
+    expect(club, contains("(stage.querySelector('.dart-go') as web.HTMLElement).onMouseDown.listen((event) => event.preventDefault());"));
+    expect(go, contains('_bringIntoSight(missed);'));
+  });
+
+  test("the password of a club this phone is already in: the dart hits, then a joke, no joining", () {
+    final join = club.substring(club.indexOf('Future<void> joinClub('));
+    expect(join.indexOf('_alreadyMember(ctx, password);'), greaterThan(join.indexOf('await aim?.call(true);')));
+    expect(club, contains("tr('Hey {name}, you are already a member of this club! Less drinking, more darts!', {'name': name})"));
+    expect(club, isNot(contains('Club already added.')));
   });
 }

@@ -440,7 +440,6 @@ const Map<String, String> croatian = {
   'New club created': 'Novi klub stvoren',
   "The club's password": 'Šifra kluba',
   'club password': 'šifra kluba',
-  'Club already added.': 'Klub već dodan.',
   'No club has this password.': 'Nijedan klub nema tu šifru.',
   'The club could not be reached: try again.': 'Klub se ne može dohvatiti: pokušaj ponovo.',
   'Are you one of the members of the club?': 'Jesi li jedan od članova kluba?',
@@ -459,4 +458,7 @@ const Map<String, String> croatian = {
   '{name} is already in it.': '{name} je već unutra.',
   'Throw {name} out of the club': 'Izbaci {name} iz kluba',
   'Do you want to throw {name} out of the club?': 'Želiš li izbaciti {name} iz kluba?',
+  'Hey {name}, you are already a member of this club! Less drinking, more darts!':
+      'Hej {name}, pa već si član tog kluba! Manje pit, više igrat pikado!',
+  'Off to throw!': 'Idem bacat!',
 };

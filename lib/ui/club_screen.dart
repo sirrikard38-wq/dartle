@@ -156,14 +156,22 @@ web.HTMLElement clubJoinPanel(ViewContext ctx) {
       return;
     }
     shooting = true;
-    password.blur();
     missed.textContent = '';
+    // The keyboard stays up while the dart flies: were it to go now, the
+    // whole page would slide down under the dart and the shot be lost. The
+    // dart (and the line under it) is only brought into sight when the
+    // keyboard hides it - pressed with the keyboard's own Go key, say.
+    _bringIntoSight(missed);
     // Looked for first: a club found, the dart hits the tiny circle; none,
     // the circle where it always is, the dart drops half a centimetre below it.
     await joinClub(ctx, typed, aim: (found) async {
       stage.classList.toggle('missed', !found);
       await playDartShot(stage);
-      if (!found) missed.textContent = tr('Missed code');
+      if (found) {
+        password.blur(); // the shot seen: the keyboard goes, under the box that opens now
+      } else {
+        missed.textContent = tr('Missed code'); // the keyboard stays, to type it again
+      }
     });
     // Still here (a wrong password, say): the dart back, ready again.
     stage.classList
@@ -174,6 +182,9 @@ web.HTMLElement clubJoinPanel(ViewContext ctx) {
   }
 
   stage = buildDartStage(label: tr('Join club'), focusKey: 'club-go', stageClass: 'club-join-dart', onPressed: go);
+  // Pressing the dart does not take the focus off the password, so the
+  // keyboard does not drop (as with the tick of a Felgalizacija name).
+  (stage.querySelector('.dart-go') as web.HTMLElement).onMouseDown.listen((event) => event.preventDefault());
   password.onKeyDown.listen((event) {
     if (event.key != 'Enter') return;
     event.preventDefault();
@@ -222,6 +233,32 @@ Future<void> clubFollowFelga(ViewContext ctx, String planId, {required bool Func
   ctx.toast(tr("The club's Felgalizacija added"));
 }
 
+/// [password] is of a club this phone is already in: nothing to join, a
+/// joke instead - with the name they have in the club's Plan (or on the
+/// welcome screen). Its button closes the "Join club" panel.
+void _alreadyMember(ViewContext ctx, String password) {
+  final plan = planList().where((e) => e.password == password).firstOrNull;
+  final name = (plan == null ? null : planMyName(plan, ctx.game.playerName)) ?? ctx.game.playerName;
+  felgaChoose(tr('Hey {name}, you are already a member of this club! Less drinking, more darts!', {'name': name}), [
+    (
+      tr('Off to throw!'),
+      () {
+        menuAdd = MenuAdd.none;
+        ctx.rerender();
+      }
+    ),
+  ]);
+}
+
+/// Scrolls the page just enough that [element] is not under the keyboard
+/// (outside what the screen shows of the page); nothing when it is seen.
+void _bringIntoSight(web.HTMLElement element) {
+  final view = web.window.visualViewport;
+  if (view == null) return;
+  final under = element.getBoundingClientRect().bottom - (view.offsetTop + view.height) + 8;
+  if (under > 0) web.window.scrollBy(web.ScrollToOptions(top: under, behavior: 'instant'));
+}
+
 /// [password] typed: the club's Plan and Felgalizacija this phone has not got
 /// yet come to it. "Are you one of the members of the club?" is asked once,
 /// with the names of both; a name the other part does not have, that part
@@ -232,7 +269,8 @@ Future<void> joinClub(ViewContext ctx, String password, {Future<void> Function(b
   final hasPlan = planList().any((e) => e.password == password);
   final hasFelga = felgaList().any((e) => e.password == password);
   if (hasPlan && hasFelga) {
-    ctx.toast(tr('Club already added.'));
+    await aim?.call(true);
+    _alreadyMember(ctx, password);
     return;
   }
   ClubPart? plan, felga;
@@ -245,7 +283,8 @@ Future<void> joinClub(ViewContext ctx, String password, {Future<void> Function(b
   }
   if (plan == null && felga == null) {
     if (hasPlan || hasFelga) {
-      ctx.toast(tr('Club already added.'));
+      await aim?.call(true);
+      _alreadyMember(ctx, password);
     } else if (aim != null) {
       await aim(false);
     } else {
