@@ -1984,6 +1984,11 @@ body.money-pad-open { padding-bottom: 240px; }
 /* A card's title: Match or Training, the day and time under it. */
 .plan-term-title { margin: 0 0 2px; font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700; color: var(--muted); }
 .plan-term.match .plan-term-title { color: var(--white); }
+/* A training or match that has begun: "Now" by its title, all its day. */
+.plan-now {
+  display: inline-block; margin-left: 8px; padding: 1px 8px; border: 1px solid currentColor; border-radius: 999px;
+  font-size: 0.7rem; letter-spacing: 0.08em; color: var(--fg); vertical-align: 1px;
+}
 .plan-term .plan-when { display: block; }
 /* Answers (and Confirm): in the card's bottom-right corner. */
 .plan-corner { display: flex; justify-content: flex-end; margin: 14px 0 0; }
@@ -2216,18 +2221,34 @@ body.money-pad-open { padding-bottom: 240px; }
 }
 
 /* ---------- Countdown ---------- */
-/* The setup: the time (minutes and seconds, each with - and +), the kinds of
-   segment (S, D, T: a picked one only changes its colours), Start, and the
-   player's last rounds. */
-.cd-setup { display: flex; flex-direction: column; align-items: center; width: min(100%, 340px); }
-.cd-time { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
-.cd-stepper { display: flex; align-items: center; gap: 6px; }
-.cd-step {
-  width: 40px; height: 40px; padding: 0; border: 2px solid var(--line-strong); border-radius: 8px;
-  background: transparent; color: var(--fg); font-size: 1.2rem; line-height: 1; cursor: pointer;
+/* The setup: the time on two wheels (minutes, seconds in fives), the kinds
+   of segment (S, D, T: a picked one only changes its colours) and "Input",
+   all in the middle; Start at the foot (Back beside it while a round
+   waits). With a fresh visit's last rounds under it, the page is as tall
+   as the screen and the rounds are below the fold. */
+.cd-page.tall { min-height: calc(100dvh - 73px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
+.cd-centre { margin: auto 0; display: flex; flex-direction: column; align-items: center; width: 100%; }
+.cd-centre > .label:first-child { margin-top: 0; }
+.cd-foot { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 14px 0 6px; }
+.cd-foot .cta { margin: 0; }
+.cd-wheels { gap: 4px; margin: 0; }
+.cd-wheel { display: flex; flex-direction: column; align-items: center; }
+.cd-wheel-unit { min-height: 1.2em; color: var(--muted); font-size: 0.75rem; letter-spacing: 0.08em; }
+.cd-wheels .time-wheel-frame { height: 120px; }
+.cd-wheels .time-wheel { padding: 40px 0; }
+.cd-wheels .time-wheel-band { top: 40px; }
+.cd-wheels .time-wheel-item { font-size: 1.6rem; font-weight: 800; }
+.cd-kinds.unused .cd-kind { opacity: 0.4; }
+.cd-input-wrap { display: flex; flex-direction: column; align-items: center; }
+.cd-input {
+  width: 5.2ch; padding: 2px 0 4px; border: 0; border-bottom: 2px solid var(--line-strong); border-radius: 0;
+  background: transparent; color: var(--fg); font: inherit; font-size: 1.6rem; font-weight: 800; text-align: center;
+  text-transform: uppercase; outline: none;
 }
-.cd-step-value { font-size: 1.6rem; font-weight: 800; min-width: 2ch; text-align: center; font-variant-numeric: tabular-nums; }
-.cd-step-unit { color: var(--muted); font-size: 0.85rem; text-align: left; }
+.cd-input:focus { border-bottom-color: var(--fg); }
+.cd-input-note { font-size: 0.8rem; max-width: 30ch; min-height: 2.7em; margin: 6px 0 0; }
+.cd-input-wrap.bad .cd-input { border-bottom-color: var(--danger); }
+.cd-input-wrap.bad .cd-input-note { color: var(--danger); }
 .cd-kinds { display: flex; gap: 10px; justify-content: center; }
 .cd-kind { min-width: 52px; font-size: 1.05rem; font-weight: 700; color: var(--fg); }
 .cd-kind.selected { color: var(--ink); }
@@ -2273,7 +2294,7 @@ body.money-pad-open { padding-bottom: 240px; }
   font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase;
 }
 .cd-best.new { color: var(--fg); }
-.cd-links { margin-top: auto; display: flex; gap: 22px; justify-content: center; flex-wrap: wrap; padding: 18px 0 6px; }
+.cd-links { margin-top: 0; display: flex; gap: 22px; justify-content: center; flex-wrap: wrap; padding: 18px 0 6px; }
 .cd-link {
   padding: 6px 4px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 0.8rem;
   letter-spacing: 0.06em; text-decoration: underline; text-underline-offset: 4px; cursor: pointer;

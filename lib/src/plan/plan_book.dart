@@ -447,13 +447,15 @@ class PlanBook {
     return out..sort((a, b) => a.start.compareTo(b.start));
   }
 
-  /// "This week": each training and match from [now] through the 6 days after
-  /// today (one that has begun is in the History), and every match later than
-  /// that too - a match is fixed long ahead, so it shows as soon as it is added.
+  /// "This week": each training and match of today (one that has begun
+  /// stays all day, "Now" on it - and is in the History as well, to confirm
+  /// who came) through the 6 days after, and every match later than that too
+  /// - a match is fixed long ahead, so it shows as soon as it is added.
   List<PlanTerm> upcoming(DateTime now) {
+    final today = DateTime(now.year, now.month, now.day);
     final weekEnd = DateTime(now.year, now.month, now.day + 6, 23, 59);
     return [
-      ...terms(now, weekEnd),
+      ...terms(today, weekEnd),
       for (final m in matches)
         if (_readDate(m.date, m.time) case final start? when start.isAfter(weekEnd))
           PlanTerm(key: 'm:${m.id}', match: true, start: start),

@@ -33,12 +33,42 @@ void main() {
     expect(screen, contains("button(tr('New time')"));
     expect(screen, contains("button(tr('New segment')"));
     // The kinds: never none.
-    expect(screen, contains('if (on && _kindsSet!.length == 1) return; // never none'));
+    expect(screen, contains('if (on && _draftKinds.length == 1) return; // never none'));
   });
 
   test('a round played goes in the archive; leaving the page ends it, unkept', () {
     final finish = screen.substring(screen.indexOf('void _finish()'));
     expect(finish, contains('_write(countdownArchiveKey, archive.toJson());'));
     expect(screen, contains("if (web.document.querySelector('.screen.countdown') == null) {"));
+  });
+
+  test('the time on wheels (minutes 0-99, seconds in fives), never under 15 s', () {
+    expect(screen, contains('scrollWheel([for (var m = 0; m <= 99; m++) two(m)]'));
+    expect(screen, contains('scrollWheel([for (var s = 0; s < 60; s += 5) two(s)]'));
+    expect(screen, contains('seconds.turnTo(CountdownClock.shortest ~/ 5);'));
+    expect(screen, isNot(contains("'−'")));
+    expect(File('lib/ui/plan_screen.dart').readAsStringSync(), isNot(contains('_wheel(')));
+  });
+
+  test('"Input": a line 5 long; a segment typed plays every round', () {
+    expect(screen, contains("'maxlength': '5',"));
+    expect(css, contains('width: 5.2ch;'));
+    expect(screen, contains('if (_chosen case final chosen?) {'));
+    expect(screen, contains('if (text.isNotEmpty && target == null) return bad?.call();'));
+  });
+
+  test('"New time" and "New segment" pause the round; Back goes on with it', () {
+    final edit = screen.substring(screen.indexOf('void _edit('));
+    expect(edit.substring(0, edit.indexOf('\n}')), contains('_paused = _endsAt.difference(DateTime.now());'));
+    expect(screen, contains('_endsAt = DateTime.now().add(_paused);'));
+    expect(screen, contains("if (_back != null) button(tr('Back')"));
+    final links = screen.substring(screen.indexOf('web.HTMLElement _links()'));
+    expect(links.substring(0, links.indexOf(']);')), isNot(contains('_stop()')));
+  });
+
+  test('setup, round and break: the middle centred, the foot at the foot', () {
+    expect(css, contains('.cd-centre { margin: auto 0;'));
+    expect(css, contains('.cd-links { margin-top: 0;'));
+    expect(RegExp("cls: 'cd-centre'").allMatches(screen).length, 3);
   });
 }

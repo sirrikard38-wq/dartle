@@ -54,6 +54,19 @@ class CountdownTarget {
     }
   }
 
+  /// The segment a player typed: a letter and a number - S, D or T (small
+  /// or capital) and 1 to 20 ("s17", "D1", "T20") - or "Bull"; spaces round
+  /// it do not count. Null for anything else (25 among it: typed, only the
+  /// Bull).
+  static CountdownTarget? typed(String text) {
+    final t = text.trim().toUpperCase();
+    if (t == 'BULL') return const CountdownTarget(CountdownRing.bull, 50);
+    final match = RegExp(r'^([SDT])([1-9]|1[0-9]|20)$').firstMatch(t);
+    if (match == null) return null;
+    final ring = switch (match[1]) { 'S' => CountdownRing.single, 'D' => CountdownRing.double, _ => CountdownRing.treble };
+    return CountdownTarget(ring, int.parse(match[2]!));
+  }
+
   /// The segment written as [label]; null for anything else.
   static CountdownTarget? fromLabel(String label) => all.where((t) => t.label == label).firstOrNull;
 

@@ -153,4 +153,15 @@ void main() {
       expect(CountdownClock.span(45), '45 s');
     });
   });
+
+  test('a segment typed: S, D or T and 1-20, or Bull; anything else is none', () {
+    expect(CountdownTarget.typed('s17')?.label, 'S17');
+    expect(CountdownTarget.typed(' D1 ')?.label, 'D1');
+    expect(CountdownTarget.typed('T20')?.label, 'T20');
+    expect(CountdownTarget.typed('bull')?.label, 'Bull');
+    expect(CountdownTarget.typed('BULL')?.label, 'Bull');
+    for (final no in ['', 'S0', 'D21', 'T05', '25', 'S25', 'X5', 'S', 'DB', '20']) {
+      expect(CountdownTarget.typed(no), isNull, reason: no);
+    }
+  });
 }

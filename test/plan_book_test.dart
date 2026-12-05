@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:dartle/dartle.dart';
+import 'package:dartle/src/i18n/croatian.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -403,16 +404,27 @@ void main() {
     expect(merged.fromFelga, {'luka'});
   });
 
-  test('a training that has begun leaves This week and is in the History', () {
-    final p = PlanBook()..slots.add(PlanSlot(id: 'thu', weekday: DateTime.thursday, time: '19:00', since: '2026-11-29'));
+  test('a training or match that has begun stays in This week all its day, "Now", and is in the History too', () {
+    final p = PlanBook()
+      ..slots.add(PlanSlot(id: 'thu', weekday: DateTime.thursday, time: '19:00', since: '2026-11-29'))
+      ..matches.add(PlanMatch(id: 'm', date: '2026-12-03', time: '18:00'));
     final weekEnd = DateTime(2026, 12, 9, 23, 59);
     final before = DateTime(2026, 12, 3, 18), after = DateTime(2026, 12, 3, 20);
     expect(p.terms(before, weekEnd).map((t) => t.key), contains('t:thu:2026-12-03'));
     expect(p.terms(after, weekEnd).map((t) => t.key), isNot(contains('t:thu:2026-12-03')));
-    expect(p.history(after).map((t) => t.key), contains('t:thu:2026-12-03'));
+    // That day, begun: still in This week, and in the History to confirm.
+    expect(p.upcoming(after).map((t) => t.key), containsAll(['t:thu:2026-12-03', 'm:m']));
+    expect(p.history(after).map((t) => t.key), containsAll(['t:thu:2026-12-03', 'm:m']));
+    // The next day: gone from This week, still in the History.
+    final nextDay = DateTime(2026, 12, 4, 0, 1);
+    expect(p.upcoming(nextDay).map((t) => t.key), isNot(contains('t:thu:2026-12-03')));
+    expect(p.upcoming(nextDay).map((t) => t.key), isNot(contains('m:m')));
+    expect(p.history(nextDay).map((t) => t.key), contains('t:thu:2026-12-03'));
     expect(p.slots, hasLength(1)); // the weekly training itself stays
-    expect(File('lib/ui/plan_screen.dart').readAsStringSync(),
-        contains('planInOrder(book.upcoming(now), _orderOf(entry))'));
+    final screen = File('lib/ui/plan_screen.dart').readAsStringSync();
+    expect(screen, contains('planInOrder(book.upcoming(now), _orderOf(entry))'));
+    expect(screen, contains("if (term.start.isBefore(now)) el('span', cls: 'plan-now', text: tr('Now')),"));
+    expect(croatian['Now'], 'U tijeku');
   });
 
   test('a match added for later than this week shows in This week at once', () {

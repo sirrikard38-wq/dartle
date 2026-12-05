@@ -16,6 +16,7 @@ import 'online_setup.dart';
 import 'push.dart';
 import 'tab_reorder.dart';
 import 'view_context.dart';
+import 'wheel.dart';
 
 // Plan: when the team trains this week and plays, who comes, and who came.
 // Made or joined with a password, shared online, like a Felgalizacija.
@@ -817,8 +818,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
     // ([PlanBook.upcoming]), in the order this phone put them in (held long,
     // they jiggle and can be moved, as a phone's icons).
     // The matches always above the trainings.
-    // Once a training (or match) has begun it leaves this list: it is in the
-    // History at the bottom.
+// One that has begun stays here all its day, "Now" by its title; it is    // in the History at the bottom as well, to confirm who came.
     final terms = planMatchesFirst(
         planInOrder(book.upcoming(now), _orderOf(entry)));
     body
@@ -854,13 +854,18 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
         _slideEdit = true;
         draw();
       })
-        ..append(el('span', cls: 'plan-term-title', text: term.match ? tr('Match') : tr('Training')))
+        ..append(el('span', cls: 'plan-term-title', children: [
+          el('span', text: term.match ? tr('Match') : tr('Training')),
+          if (term.start.isBefore(now)) el('span', cls: 'plan-now', text: tr('Now')),
+        ]))
         ..append(el('span', cls: 'plan-when', text: _when(term.start)))
         ..append(place.isEmpty
             ? el('span', cls: 'plan-place-line empty', text: tr('Add an address'))
             : el('span', cls: 'plan-place-line', text: place));
       final card = el('div',
-          cls: 'plan-term${term.match ? ' match' : ' agreed'}', attrs: {'data-i': '$index'}, children: [head, editBox]);
+          cls: 'plan-term${term.match ? ' match' : ' agreed'}${term.start.isBefore(now) ? ' now' : ''}',
+          attrs: {'data-i': '$index'},
+          children: [head, editBox]);
       if (editing) {
         final inner = editor(term);
         editBox.append(inner);
@@ -1879,8 +1884,8 @@ String _fiveMinutes(String time) {
 /// in the middle band; Done hands [picked] the time in the band.
 void _pickTime(String time, void Function(String time) picked) {
   final now = _fiveMinutes(time).split(':');
-  final hours = _wheel([for (var h = 0; h < 24; h++) _two(h)], int.parse(now[0]), tr('Hours'));
-  final minutes = _wheel([for (var m = 0; m < 60; m += 5) _two(m)], int.parse(now[1]) ~/ 5, tr('Minutes'));
+  final hours = scrollWheel([for (var h = 0; h < 24; h++) _two(h)], int.parse(now[0]), tr('Hours'));
+  final minutes = scrollWheel([for (var m = 0; m < 60; m += 5) _two(m)], int.parse(now[1]) ~/ 5, tr('Minutes'));
   showModal(title: tr('Time'), body: [
     el('div', cls: 'time-wheels', children: [
       hours.view,
@@ -1899,42 +1904,6 @@ void _pickTime(String time, void Function(String time) picked) {
   ]);
   hours.show();
   minutes.show();
-}
-
-/// One wheel of [items], [start] in the middle band: turned by a finger or
-/// the mouse, it stops on an item; an item pressed turns to the band.
-({web.HTMLElement view, int Function() index, void Function() show}) _wheel(
-    List<String> items, int start, String label) {
-  const row = 40.0;
-  final rows = [for (final item in items) el('div', cls: 'time-wheel-item', text: item)];
-  final list = el('div', cls: 'time-wheel', attrs: {'role': 'listbox', 'aria-label': label, 'tabindex': '0'}, children: rows);
-  int index() => (list.scrollTop / row).round().clamp(0, items.length - 1);
-  void mark() {
-    final at = index();
-    for (var i = 0; i < rows.length; i++) {
-      rows[i].classList.toggle('on', i == at);
-    }
-  }
-
-  for (var i = 0; i < rows.length; i++) {
-    final at = i;
-    rows[i].onClick.listen((_) => list.scrollTo(web.ScrollToOptions(top: at * row, behavior: 'smooth')));
-  }
-  web.EventStreamProviders.scrollEvent.forTarget(list).listen((_) => mark());
-  list.onKeyDown.listen((event) {
-    final step = switch (event.key) { 'ArrowDown' => 1, 'ArrowUp' => -1, _ => 0 };
-    if (step == 0) return;
-    event.preventDefault();
-    list.scrollTo(web.ScrollToOptions(top: (index() + step).clamp(0, items.length - 1) * row, behavior: 'smooth'));
-  });
-  return (
-    view: el('div', cls: 'time-wheel-frame', children: [list, el('div', cls: 'time-wheel-band')]),
-    index: index,
-    show: () {
-      list.scrollTop = start * row;
-      mark();
-    },
-  );
 }
 
 /// [id]'s password changed to [to] (a new random one when none).

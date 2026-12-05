@@ -464,10 +464,6 @@ const Map<String, String> croatian = {
   'Countdown': 'Countdown',
   'Segments': 'Segmenti',
   '25 counts as a single and the Bull as a double.': '25 se broji kao singl, a Bull kao dupla.',
-  'One minute less': 'Minuta manje',
-  'One minute more': 'Minuta više',
-  'Five seconds less': 'Pet sekundi manje',
-  'Five seconds more': 'Pet sekundi više',
   'Singles': 'Singlovi',
   'Doubles': 'Duple',
   'Trebles': 'Triple',
@@ -495,4 +491,7 @@ const Map<String, String> croatian = {
   'To get notifications on an iPhone, add Dartle to the Home Screen and open it from there.':
       'Za obavijesti na iPhoneu dodaj Dartle na početni zaslon i otvori ga odande.',
   'Notifications could not be turned on: try again.': 'Obavijesti se nisu uključile: pokušaj ponovo.',
+  'Seconds': 'Sekunde',
+  'For example S17, D1, T20 or Bull: every round on it.': 'Npr. S17, D1, T20 ili Bull: svaka runda na tom segmentu.',
+  'Now': 'U tijeku',
 };
