@@ -120,7 +120,10 @@ PlanMember? _mine(PlanBook book, String playerName) {
 
 // ------------------------------------------------------------------ online
 
-bool _syncing = false, _again = false;
+/// The Plans being brought together with the one online now, and those to
+/// be once more when that is done (each Plan on its own: a phone in two clubs
+/// syncs both from the menu).
+final Set<String> _syncing = {}, _again = {};
 Timer? _soon;
 
 /// The open page, told that something came in from another phone.
@@ -143,14 +146,14 @@ ViewContext? _ctx;
 /// [entry] and the one online brought together; what changed here while it
 /// was on its way is kept too. With no connection: tried again later.
 Future<void> _sync(PlanEntry entry, String player) async {
-  if (_syncing) {
-    _again = true;
+  if (_syncing.contains(entry.id)) {
+    _again.add(entry.id);
     return;
   }
   _takeClubMembers(entry);
   final remote = felgaRemote();
   if (remote == null || !planList().any((e) => e.id == entry.id)) return;
-  _syncing = true;
+  _syncing.add(entry.id);
   try {
     final me = await remote.me();
     _write(_meKey, me);
@@ -206,11 +209,8 @@ Future<void> _sync(PlanEntry entry, String player) async {
   } on Object {
     // No connection: tried again later.
   } finally {
-    _syncing = false;
-    if (_again) {
-      _again = false;
-      _syncSoon(Duration.zero);
-    }
+    _syncing.remove(entry.id);
+    if (_again.remove(entry.id)) Timer.run(() => _sync(entry, player));
   }
 }
 

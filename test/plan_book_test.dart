@@ -451,4 +451,10 @@ void main() {
     final out = screen.indexOf("felgaAsk(tr('Do you want to throw {name} out of the Plan?'");
     expect(screen.indexOf('clubChangePassword(ctx, planId: entry.id).then((next) {', out), greaterThan(out));
   });
+
+  test('each Plan syncs on its own (a phone in two clubs syncs both from the menu)', () {
+    final screen = File('lib/ui/plan_screen.dart').readAsStringSync();
+    expect(screen, contains('final Set<String> _syncing = {}, _again = {};'));
+    expect(screen, contains('if (_again.remove(entry.id)) Timer.run(() => _sync(entry, player));'));
+  });
 }
