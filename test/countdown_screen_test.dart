@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:dartle/dartle.dart';
 import 'package:test/test.dart';
 
-/// Countdown in the menu and on its page: between Start and Favorites; look
+/// Countdown in the menu and on its page: between Checkouts and Favorites; look
 /// C (the time a ring round the segment), "Hit" under the middle of the ring
 /// with the undo beside it, a 10 second break with the numbers, and "New
 /// time" and "New segment" at the foot.
@@ -11,7 +11,7 @@ void main() {
   final screen = File('lib/ui/countdown_screen.dart').readAsStringSync();
   final css = File('web/styles.css').readAsStringSync();
 
-  test('between Start and Favorites in the menu', () {
+  test('between Checkouts and Favorites in the menu', () {
     final menu = File('lib/ui/menu_screen.dart').readAsStringSync();
     expect(menu, contains('        start,\n        countdown,\n        favorites,'));
     expect(File('lib/ui/app.dart').readAsStringSync(), contains('MenuPage.countdown => buildCountdownScreen(_ctx),'));
@@ -57,13 +57,36 @@ void main() {
     expect(screen, contains('if (text.isNotEmpty && target == null) return bad?.call();'));
   });
 
-  test('"New time" and "New segment" pause the round; Back goes on with it', () {
+  test('"New time" and "New segment": the round goes on behind them; every way back shows it', () {
     final edit = screen.substring(screen.indexOf('void _edit('));
-    expect(edit.substring(0, edit.indexOf('\n}')), contains('_paused = _endsAt.difference(DateTime.now());'));
-    expect(screen, contains('_endsAt = DateTime.now().add(_paused);'));
-    expect(screen, contains("if (_back != null) button(tr('Back')"));
+    expect(edit.substring(0, edit.indexOf('\n}')), isNot(contains('_endsAt')));
+    expect(screen, isNot(contains('_paused')));
+    // Its end and the next round do not redraw over the open page.
+    expect(screen, contains('if (_editing == null) _ctx?.rerender();'));
+    expect(screen, contains("if (_editing != null) button(tr('Back')"));
     final links = screen.substring(screen.indexOf('web.HTMLElement _links('));
     expect(links.substring(0, links.indexOf(']);')), isNot(contains('_stop()')));
+    // The phone's back (and the Back dart) goes to the round, one step.
+    final app = File('lib/ui/app.dart').readAsStringSync();
+    expect(app, contains('MenuPage.countdown when countdownEditing => 2,'));
+    expect(RegExp(r'if \(_overRound\) return countdownBack\(\);').allMatches(app).length, 2);
+  });
+
+  test('the next round after the break starts with the sound the last one ended on', () {
+    final tick = screen.substring(screen.indexOf('void _tick()'));
+    final rest = tick.substring(tick.indexOf('_Step.rest'));
+    expect(rest.indexOf('playCountdownSignal(CountdownSignal.end);'), lessThan(rest.indexOf('_start(newTarget: true)')));
+  });
+
+  test('a sound context the phone cut off (a video took the sound) is made anew', () {
+    final sound = File('lib/ui/sound.dart').readAsStringSync();
+    expect(sound, contains("context.state == 'interrupted'"));
+    expect(sound, contains('context = _shared = web.AudioContext();'));
+    expect(sound, contains('if (_shared != null && !_cutOff(_shared!)) return;'));
+  });
+
+  test('the menu\'s first button is "Checkouts"', () {
+    expect(File('lib/ui/menu_screen.dart').readAsStringSync(), contains("start = button(tr('Checkouts'),"));
   });
 
   test('setup, round and break: the middle centred, the foot at the foot', () {

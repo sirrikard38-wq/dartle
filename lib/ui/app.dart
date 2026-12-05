@@ -253,6 +253,8 @@ class DartleApp {
       if (leaving) return; // the dart is already on its way out
       leaving = true;
       await playDartFade(stage);
+      // Over a round of Countdown ("New time", "New segment"): back to it.
+      if (_overRound) return countdownBack();
       _showPage(ViewContext.backTarget(_game.phase, _page));
     }
 
@@ -271,6 +273,10 @@ class DartleApp {
   /// which has no way back.
   Future<void> Function()? _back;
 
+  /// "New time" or "New segment" open over a round of Countdown: every way
+  /// back (the phone's, the Back dart) goes to the round, not the menu.
+  bool get _overRound => _game.phase == GamePhase.menu && _page == MenuPage.countdown && countdownEditing;
+
   /// The steps of the browser's history the app keeps for the ways back: one
   /// for each level under the menu ([_depth]).
   int _historyDepth = 0;
@@ -280,11 +286,13 @@ class DartleApp {
   int _ownPops = 0;
 
   /// How deep the screen is: the menu 0; everything else (Checkout
-  /// calculator, Favorites, a Felgalizacija) 1, right under it.
+  /// calculator, Favorites, a Felgalizacija) 1, right under it; "New time"
+  /// or "New segment" open over a round of Countdown 2, under the round.
   int get _depth {
     if (_game.phase != GamePhase.menu) return 1;
     return switch (_page) {
       MenuPage.welcome || MenuPage.home => 0,
+      MenuPage.countdown when countdownEditing => 2,
       _ => 1,
     };
   }
@@ -303,6 +311,7 @@ class DartleApp {
       }
       if (_historyDepth == 0) return; // a step from before: nothing to leave
       _historyDepth--;
+      if (_overRound) return countdownBack();
       _showPage(ViewContext.backTarget(_game.phase, _page));
     });
     if (!isInstalledApp || !isIos) return;

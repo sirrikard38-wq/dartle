@@ -59,7 +59,7 @@ void countdownOpen() {
   _stop();
   _step = _Step.setup;
   _askTime = _askKinds = true;
-  _back = null;
+  _editing = null;
   _chosen = null;
   _loadSettings();
   _fillDrafts();
@@ -124,11 +124,13 @@ web.HTMLElement buildCountdownScreen(ViewContext ctx) {
   _ctx = ctx;
   _loadSettings();
   if (_draftKinds.isEmpty) _fillDrafts();
-  final body = switch (_step) {
-    _Step.setup => _setup(ctx),
-    _Step.running => [_running()],
-    _Step.rest => [_rest()],
-  };
+  final body = _editing != null
+      ? _setup(ctx)
+      : switch (_step) {
+          _Step.setup => _setup(ctx),
+          _Step.running => [_running()],
+          _Step.rest => [_rest()],
+        };
   return el('main', cls: 'screen countdown', children: [
     el('div', cls: 'play-area', children: body),
   ]);
@@ -146,11 +148,16 @@ String _draftTyped = '';
 /// that one; the rounds after it come at random).
 CountdownTarget? _chosen;
 
-/// "New time" or "New segment" pressed in a round (or its break): the step
-/// to go back to, and the time it had left - it waits, its clock stopped,
-/// until Start or Back.
-_Step? _back;
-Duration _paused = Duration.zero;
+/// "New time" or "New segment" pressed in a round (or its break): which of
+/// them is open over it. The round goes on behind it all the while - its
+/// clock running, its signals heard, its end kept - and Back (on the page,
+/// the Back dart, or the phone's own back) shows it again as it is now.
+enum _Edit { time, segment }
+
+_Edit? _editing;
+
+/// Open over a round: the phone's back goes to the round, not the menu.
+bool get countdownEditing => _editing != null;
 
 void _fillDrafts() {
   _draftSeconds = _secondsSet!;
@@ -159,21 +166,23 @@ void _fillDrafts() {
 }
 
 void _edit({required bool time}) {
-  _paused = _endsAt.difference(DateTime.now());
-  _back = _step;
   _fillDrafts();
-  _step = _Step.setup;
+  _editing = time ? _Edit.time : _Edit.segment;
   _askTime = time;
   _askKinds = !time;
   _ctx?.rerender();
 }
 
-/// Back to the round (or its break) as it was, its clock going again.
-void _goBack() {
-  _endsAt = DateTime.now().add(_paused);
-  _step = _back!;
-  _back = null;
+/// Back to the round (or its break) as it is now.
+void countdownBack() {
+  if (_editing == null) return;
+  _editing = null;
   _ctx?.rerender();
+}
+
+/// Redrawn - unless "New time" or "New segment" is open over the round.
+void _redraw() {
+  if (_editing == null) _ctx?.rerender();
 }
 
 /// Start: what was picked becomes the round's. A segment typed that is no
@@ -188,20 +197,19 @@ void _confirm(void Function()? bad) {
   _secondsSet = _draftSeconds;
   _kindsSet = {..._draftKinds};
   // "New time" keeps the segment; anything else gives a new one.
-  final newTarget = _back == null || _askKinds;
-  _back = null;
+  final newTarget = _editing != _Edit.time;
+  _editing = null;
   _start(newTarget: newTarget);
 }
 
-/// The time and the segments in the middle, Start at the foot (and Back
-/// beside it when a round waits). On a fresh visit the player's last rounds
-/// are under it, below the fold.
+/// One block in the middle of the page: the time, the segments, "Input",
+/// Start (and Back under it when a round waits) and, on a fresh visit, the
+/// player's last rounds - each part half a centimetre from the next.
 List<web.Node> _setup(ViewContext ctx) {
-  final first = _back == null && _askTime && _askKinds;
-  final archive = first ? _archivePart() : const <web.Node>[];
+  final first = _editing == null;
   final input = _askKinds ? _input() : null;
   return [
-    el('div', cls: 'cd-page cd-setup${archive.isEmpty ? '' : ' tall'}', children: [
+    el('div', cls: 'cd-page cd-setup', children: [
       el('div', cls: 'cd-centre', children: [
         if (_askTime) ...[
           el('p', cls: 'label', text: tr('Time')),
@@ -214,13 +222,13 @@ List<web.Node> _setup(ViewContext ctx) {
           el('p', cls: 'label', text: tr('Input')),
           input!.view,
         ],
-      ]),
-      el('div', cls: 'cd-foot', children: [
-        button(tr('Start'), cls: 'cta', focusKey: 'cd-start', onPressed: (_) => _confirm(input?.bad)),
-        if (_back != null) button(tr('Back'), cls: 'cd-link', focusKey: 'cd-back', onPressed: (_) => _goBack()),
+        el('div', cls: 'cd-foot', children: [
+          button(tr('Start'), cls: 'cta', focusKey: 'cd-start', onPressed: (_) => _confirm(input?.bad)),
+          if (_editing != null) button(tr('Back'), cls: 'cd-link', focusKey: 'cd-back', onPressed: (_) => countdownBack()),
+        ]),
+        if (first) ..._archivePart(),
       ]),
     ]),
-    ...archive,
   ];
 }
 
@@ -299,7 +307,7 @@ web.HTMLElement _kindPicker() {
     'enterkeyhint': 'go',
     'aria-label': tr('Input'),
   }) as web.HTMLInputElement;
-  final note = el('p', cls: 'hint cd-input-note', text: tr('For example S17, D1, T20 or Bull: the first segment.'));
+  final note = el('p', cls: 'hint cd-input-note', text: tr('For example S17, D1, T20 or Bull'));
   final view = el('div', cls: 'cd-input-wrap', children: [box, note]);
   void bad() {
     view.classList.add('bad');
@@ -378,7 +386,7 @@ void _start({required bool newTarget}) {
   _step = _Step.running;
   _askTime = _askKinds = false;
   _ticker ??= Timer.periodic(const Duration(milliseconds: 100), (_) => _tick());
-  _ctx?.rerender();
+  _redraw();
 }
 
 const double _ringRadius = 66;
@@ -468,8 +476,8 @@ web.HTMLElement _rest() {
 /// At the foot of a round and of its break: [again] - in a round "Restart"
 /// (the same segment from the full time, the hits at 0, nothing kept), in
 /// the break "Redo" (the round just played, kept, once more on the same
-/// segment) - then a new time and a new segment. For those two the round
-/// waits; Back there goes on with it.
+/// segment) - then a new time and a new segment. The round goes on behind
+/// those two; Back shows it again.
 web.HTMLElement _links({required String again}) => el('div', cls: 'cd-links', children: [
       button(again, cls: 'cd-link', focusKey: 'cd-again', onPressed: (_) => _start(newTarget: false)),
       button(tr('New time'), cls: 'cd-link', focusKey: 'cd-new-time', onPressed: (_) => _edit(time: true)),
@@ -498,7 +506,11 @@ void _tick() {
     if (clock != null && clock.textContent != face) clock.textContent = face;
   } else if (_step == _Step.rest) {
     _left = left;
-    if (left <= 0) return _start(newTarget: true);
+    if (left <= 0) {
+      // The next round starts with the sound the last one ended on.
+      playCountdownSignal(CountdownSignal.end);
+      return _start(newTarget: true);
+    }
     final count = web.document.querySelector('.cd-rest-count');
     final shown = '${max(0, left.ceil())}';
     if (count != null && count.textContent != shown) count.textContent = shown;
@@ -515,7 +527,7 @@ void _finish() {
   _step = _Step.rest;
   _endsAt = DateTime.now().add(const Duration(seconds: CountdownClock.breakSeconds));
   _left = CountdownClock.breakSeconds.toDouble();
-  _ctx?.rerender();
+  _redraw();
 }
 
 void _stop() {

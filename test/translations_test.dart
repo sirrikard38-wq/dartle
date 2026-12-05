@@ -56,6 +56,7 @@ void main() {
       const same = {
         'Single', 'Double', 'Triple', 'Bull, 50', 'Bust', 'Checkout!', 'Plan', // Plan is Plan in Croatian too
         'Countdown', // the user named it so in Croatian too
+        'Checkouts', // the menu's first button: the user named it so in Croatian too
       };
       for (final entry in croatian.entries) {
         expect(entry.value.trim(), isNotEmpty, reason: entry.key);

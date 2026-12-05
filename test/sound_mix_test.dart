@@ -13,10 +13,10 @@ void main() {
   });
 
   test('the sound context is woken only for a sound, then sleeps again', () {
-    expect(sound, contains('if (context.state == \'running\') context.suspend();'));
+    expect(sound, contains("if (sleeping.state == 'running') sleeping.suspend();"));
     // Woken by the first tap only, not by every tap.
     final unlock = sound.substring(sound.indexOf('void _unlockOnFirstTap()'), sound.indexOf('static const String clipPath'));
-    expect(unlock, contains('if (_shared != null) return;'));
+    expect(unlock, contains('if (_shared != null && !_cutOff(_shared!)) return;'));
     // Nothing wakes it but [_wake].
     expect(RegExp(r'\.resume\(\)').allMatches(sound), hasLength(1));
     expect(sound, contains('final ctx = _wake(duration);'));

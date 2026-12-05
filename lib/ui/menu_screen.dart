@@ -20,14 +20,15 @@ web.HTMLElement buildMenuScreen(ViewContext ctx) {
 
   // Each goes down and up (quickly) before its screen opens.
   late final web.HTMLButtonElement start, countdown, favorites;
-  start = button(tr('Start'),
+  // "Checkouts": the user's name for it, in Croatian too.
+  start = button(tr('Checkouts'),
       cls: 'menu-btn primary',
       focusKey: 'start',
       onPressed: (_) => pressThen(start, () {
             game.tutorial.tab = TutorialTab.practice;
             ctx.showPage(MenuPage.tutorial);
           }));
-  // Between Start and Favorites: a segment to hit as often as you can
+  // Between Checkouts and Favorites: a segment to hit as often as you can
   // before the clock runs out.
   countdown = button(tr('Countdown'),
       cls: 'menu-btn',

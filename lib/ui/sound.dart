@@ -40,9 +40,10 @@ class SoundService {
   /// iPhones and iPads only let a page make sound from an audio context that a
   /// tap has started. So the first tap anywhere creates and wakes one (only
   /// for a moment: see [_wake]), and every sound later uses that same context.
+  /// A context the phone cut off (see [_wake]) is made anew at the next tap.
   void _unlockOnFirstTap() {
     final unlock = ((web.Event event) {
-      if (_shared != null) return;
+      if (_shared != null && !_cutOff(_shared!)) return;
       try {
         _wake(Duration.zero);
         _warmBoing();
@@ -68,15 +69,31 @@ class SoundService {
 
   static Timer? _sleep;
 
+  /// Cut off by the phone: Chrome on Android puts a page's sound
+  /// "interrupted" when another app (a video, say) takes the sound, and it
+  /// stays so - waking it does nothing - so not a beep is heard after.
+  /// Closed too: of no more use.
+  static bool _cutOff(web.AudioContext context) => context.state == 'interrupted' || context.state == 'closed';
+
   /// The page's sound context, woken for a sound of [length]. It goes back to
   /// sleep a moment after the last sound: a context left running is, to some
-  /// phones, a page playing, and they quiet the music for it.
+  /// phones, a page playing, and they quiet the music for it. One the phone
+  /// cut off ([_cutOff]) is let go and a new one made in its place.
   static web.AudioContext _wake(Duration length) {
-    final context = _shared ??= web.AudioContext();
+    var context = _shared ??= web.AudioContext();
+    if (_cutOff(context)) {
+      try {
+        if (context.state != 'closed') context.close();
+      } on Object {
+        // Gone already.
+      }
+      context = _shared = web.AudioContext();
+    }
     if (context.state != 'running') context.resume();
     _sleep?.cancel();
+    final sleeping = context;
     _sleep = Timer(length + const Duration(milliseconds: 800), () {
-      if (context.state == 'running') context.suspend();
+      if (sleeping.state == 'running') sleeping.suspend();
     });
     return context;
   }
