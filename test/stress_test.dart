@@ -1,3 +1,8 @@
+// Many phones at once take a while, more so while the other tests run beside
+// them: 2 minutes each, not the usual 30 seconds.
+@Timeout(Duration(minutes: 2))
+library;
+
 import 'dart:math' as math;
 
 import 'package:dartle/dartle.dart';

@@ -4,6 +4,7 @@ import 'dart:js_interop';
 import 'package:web/web.dart' as web;
 
 import '../dartle.dart';
+import 'countdown_screen.dart';
 import 'dart_shot.dart';
 import 'dom.dart';
 import 'favorites_ui.dart';
@@ -138,6 +139,7 @@ class DartleApp {
       GamePhase.menu => switch (_page) {
           MenuPage.welcome => buildWelcomeScreen(_ctx),
           MenuPage.home => buildMenuScreen(_ctx),
+          MenuPage.countdown => buildCountdownScreen(_ctx),
           MenuPage.favorites => buildFavoritesScreen(_ctx),
           MenuPage.tutorial => buildTutorialScreen(_ctx),
           MenuPage.plan => buildPlanScreen(_ctx),

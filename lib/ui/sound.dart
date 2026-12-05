@@ -1,7 +1,10 @@
 import 'dart:async';
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 
 import 'package:web/web.dart' as web;
+
+import '../dartle.dart';
 
 /// Plays the celebration for an optimal checkout, for [duration].
 ///
@@ -16,17 +19,33 @@ class SoundService {
     } on Object {
       _muted = false;
     }
+    _mixWithOtherSound();
     _unlockOnFirstTap();
   }
 
+  /// Dartle's sounds play over whatever else the phone plays (music, say),
+  /// never quieting or stopping it: an iPhone (Safari 16.4 and later) is told
+  /// the page's sound is "ambient". Other phones have no such switch; there
+  /// the page's sound context sleeps whenever no sound plays ([_wake]), so it
+  /// is never taken for a page that is playing.
+  static void _mixWithOtherSound() {
+    try {
+      final session = (web.window.navigator as JSObject).getProperty<JSObject?>('audioSession'.toJS);
+      session?.setProperty('type'.toJS, 'ambient'.toJS);
+    } on Object {
+      // Not on this phone.
+    }
+  }
+
   /// iPhones and iPads only let a page make sound from an audio context that a
-  /// tap has started. So the first tap anywhere creates and wakes one, and the
-  /// fanfare later uses that same context.
+  /// tap has started. So the first tap anywhere creates and wakes one (only
+  /// for a moment: see [_wake]), and every sound later uses that same context.
   void _unlockOnFirstTap() {
     final unlock = ((web.Event event) {
+      if (_shared != null) return;
       try {
-        _shared ??= web.AudioContext();
-        if (_shared!.state != 'running') _shared!.resume();
+        _wake(Duration.zero);
+        _warmBoing();
       } on Object {
         // No audio support: the game still works without sound.
       }
@@ -46,6 +65,21 @@ class SoundService {
 
   /// The page's one audio context (see [_unlockOnFirstTap]), kept for good.
   static web.AudioContext? _shared;
+
+  static Timer? _sleep;
+
+  /// The page's sound context, woken for a sound of [length]. It goes back to
+  /// sleep a moment after the last sound: a context left running is, to some
+  /// phones, a page playing, and they quiet the music for it.
+  static web.AudioContext _wake(Duration length) {
+    final context = _shared ??= web.AudioContext();
+    if (context.state != 'running') context.resume();
+    _sleep?.cancel();
+    _sleep = Timer(length + const Duration(milliseconds: 800), () {
+      if (context.state == 'running') context.suspend();
+    });
+    return context;
+  }
 
   /// The volume knob of the fanfare that is playing; disconnecting it silences
   /// the fanfare at once.
@@ -133,8 +167,7 @@ class SoundService {
   /// major chord that fades out at the 4 second mark.
   void _fanfare() {
     try {
-      final ctx = _shared ??= web.AudioContext();
-      if (ctx.state != 'running') ctx.resume();
+      final ctx = _wake(duration);
       final master = ctx.createGain();
       master.connect(ctx.destination);
       _master = master;
@@ -180,10 +213,14 @@ class SoundService {
 
 /// The "boing" of a +1 felga (`web/audio/felga-boing.mp3`): played on every
 /// +1, a quick second one starting it over; nothing while the sound is off.
+/// Played on the page's sound context (as every sound of Dartle), which
+/// plays over music without quieting it; only before the first tap, on an
+/// audio element.
 web.HTMLAudioElement? _boing;
 
 void playFelgaBoing() {
   if (SoundService.mutedNow) return;
+  if (SoundService._shared != null) return _boingOnContext();
   try {
     final clip = _boing ??= web.HTMLAudioElement()
       ..src = felgaBoingPath
@@ -205,16 +242,25 @@ const String felgaBoingPath = 'audio/felga-boing.mp3';
 /// that context, the usual way.
 void playFelgaBoingFromAfar() {
   if (SoundService.mutedNow) return;
-  final context = SoundService._shared;
-  if (context == null || context.state != 'running') return playFelgaBoing();
+  if (SoundService._shared == null) return playFelgaBoing();
+  _boingOnContext();
+}
+
+/// The boing playing now on the sound context: a new one stops it.
+web.AudioBufferSourceNode? _boingNow;
+
+void _boingOnContext() {
+  final context = SoundService._wake(const Duration(seconds: 2));
   unawaited(() async {
     try {
-      final sound = await (_boingSound ??= () async {
-        final response = await web.window.fetch(felgaBoingPath.toJS).toDart;
-        final bytes = await response.arrayBuffer().toDart;
-        return context.decodeAudioData(bytes).toDart;
-      }());
-      context.createBufferSource()
+      final sound = await (_boingSound ??= _readBoing(context));
+      SoundService._wake(Duration(milliseconds: (sound.duration * 1000).round()));
+      try {
+        _boingNow?.stop();
+      } on Object {
+        // Already over.
+      }
+      _boingNow = context.createBufferSource()
         ..buffer = sound
         ..connect(context.destination)
         ..start();
@@ -224,5 +270,60 @@ void playFelgaBoingFromAfar() {
   }());
 }
 
-/// The boing, read once for [playFelgaBoingFromAfar].
+Future<web.AudioBuffer> _readBoing(web.AudioContext context) async {
+  final response = await web.window.fetch(felgaBoingPath.toJS).toDart;
+  final bytes = await response.arrayBuffer().toDart;
+  return context.decodeAudioData(bytes).toDart;
+}
+
+/// Read once, at the first tap, so the first +1 is not late.
+void _warmBoing() {
+  final context = SoundService._shared;
+  if (context == null || _boingSound != null) return;
+  final reading = _boingSound = _readBoing(context);
+  reading.then((_) {}, onError: (Object _) {
+    if (identical(_boingSound, reading)) _boingSound = null;
+  });
+}
+
+/// The boing, read once for [_boingOnContext].
 Future<web.AudioBuffer>? _boingSound;
+
+/// The sounds of Countdown, made on the page's sound context (the first tap
+/// woke it): two quick notes up at 10 seconds left, a short beep at each of
+/// the last 5, and a long high one when the time is up. Nothing while the
+/// sound is off.
+void playCountdownSignal(CountdownSignal signal) {
+  if (SoundService.mutedNow) return;
+  try {
+    final context = SoundService._wake(const Duration(milliseconds: 800));
+    final now = context.currentTime;
+    void beep(double hz, double start, double length, {double volume = 0.3}) {
+      final osc = context.createOscillator()
+        ..type = 'sine'
+        ..frequency.value = hz;
+      final gain = context.createGain();
+      final t0 = now + start;
+      gain.gain.setValueAtTime(0, t0);
+      gain.gain.linearRampToValueAtTime(volume, t0 + 0.01);
+      gain.gain.setValueAtTime(volume, t0 + length - 0.03);
+      gain.gain.linearRampToValueAtTime(0, t0 + length);
+      osc.connect(gain);
+      gain.connect(context.destination);
+      osc.start(t0);
+      osc.stop(t0 + length + 0.02);
+    }
+
+    switch (signal) {
+      case CountdownSignal.warn:
+        beep(660, 0, 0.14);
+        beep(990, 0.18, 0.2);
+      case CountdownSignal.tick:
+        beep(880, 0, 0.12);
+      case CountdownSignal.end:
+        beep(1320, 0, 0.7);
+    }
+  } on Object {
+    // No sound: the clock still shows the time.
+  }
+}

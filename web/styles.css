@@ -2214,3 +2214,75 @@ body.money-pad-open { padding-bottom: 240px; }
   84%  { transform: translateX(10px) rotate(-0.3deg); }
   100% { transform: translateX(10px) rotate(0deg); }
 }
+
+/* ---------- Countdown ---------- */
+/* The setup: the time (minutes and seconds, each with - and +), the kinds of
+   segment (S, D, T: a picked one only changes its colours), Start, and the
+   player's last rounds. */
+.cd-setup { display: flex; flex-direction: column; align-items: center; width: min(100%, 340px); }
+.cd-time { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+.cd-stepper { display: flex; align-items: center; gap: 6px; }
+.cd-step {
+  width: 40px; height: 40px; padding: 0; border: 2px solid var(--line-strong); border-radius: 8px;
+  background: transparent; color: var(--fg); font-size: 1.2rem; line-height: 1; cursor: pointer;
+}
+.cd-step-value { font-size: 1.6rem; font-weight: 800; min-width: 2ch; text-align: center; font-variant-numeric: tabular-nums; }
+.cd-step-unit { color: var(--muted); font-size: 0.85rem; text-align: left; }
+.cd-kinds { display: flex; gap: 10px; justify-content: center; }
+.cd-kind { min-width: 52px; font-size: 1.05rem; font-weight: 700; color: var(--fg); }
+.cd-kind.selected { color: var(--ink); }
+.cd-kind-note { font-size: 0.8rem; max-width: 30ch; }
+.cd-archive { list-style: none; padding: 0; margin: 0; width: 100%; font-size: 0.85rem; }
+.cd-archive-row {
+  display: grid; grid-template-columns: 3.2em minmax(0, 1fr) auto 5.2em; gap: 8px; align-items: baseline;
+  padding: 6px 0; border-bottom: 1px solid var(--line); text-align: left;
+}
+.cd-archive-target { font-weight: 700; }
+.cd-archive-hits { overflow-wrap: anywhere; }
+.cd-archive-when { color: var(--muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.cd-archive-best { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; text-align: right; }
+.cd-archive-note { font-size: 0.75rem; }
+
+/* A round and its break are built alike, each part a set height, so the
+   links at the foot never move from one to the other. */
+.cd-page { flex: 1; width: min(100%, 340px); display: flex; flex-direction: column; align-items: center; }
+.cd-stage { height: 236px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.cd-ring { width: 190px; height: 190px; }
+.cd-ring-back { fill: none; stroke: var(--line); stroke-width: 6; }
+.cd-ring-time { fill: none; stroke: var(--fg); stroke-width: 6; stroke-linecap: round; transition: stroke-dashoffset 100ms linear; }
+.cd-ring-target { fill: var(--fg); font-size: 40px; font-weight: 800; }
+.cd-ring-clock { fill: var(--muted); font-size: 15px; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
+.cd-middle { height: 76px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+/* "Hit" right under the middle of the ring; the undo beside it, on its right. */
+.cd-hit-row { position: relative; display: flex; align-items: center; }
+.cd-hit-row .cd-undo { position: absolute; left: calc(100% + 8px); top: 0; }
+.cd-hit {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-width: 168px; height: 46px; padding: 0 16px; border: 2px solid var(--fg); border-radius: 8px;
+  background: transparent; color: var(--fg); font-size: 0.95rem; letter-spacing: 0.08em; text-transform: uppercase;
+  font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.cd-hit:active { background: #1a1a1a; }
+.cd-undo {
+  width: 46px; height: 46px; padding: 0; border: 2px solid var(--line-strong); border-radius: 8px;
+  background: transparent; color: var(--fg); display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.cd-undo svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.cd-best {
+  margin: 10px 0 0; min-height: 1.3em; text-align: center; color: var(--muted);
+  font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase;
+}
+.cd-best.new { color: var(--fg); }
+.cd-links { margin-top: auto; display: flex; gap: 22px; justify-content: center; flex-wrap: wrap; padding: 18px 0 6px; }
+.cd-link {
+  padding: 6px 4px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 0.8rem;
+  letter-spacing: 0.06em; text-decoration: underline; text-underline-offset: 4px; cursor: pointer;
+}
+.cd-results p, .cd-next p { margin: 0; }
+.cd-results .label, .cd-next .label { margin: 0 0 2px; }
+.cd-rest-target { font-size: 3rem; font-weight: 800; line-height: 1.05; }
+.cd-rest-time { color: var(--muted); font-size: 0.9rem; margin-bottom: 4px !important; }
+.cd-rest-hits { font-size: 3.2rem; font-weight: 800; line-height: 1.05; }
+.cd-rest-label { margin-top: 2px !important; }
+.cd-rest-rate { color: var(--muted); font-size: 0.85rem; }
+.cd-rest-count { font-size: 2.2rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }

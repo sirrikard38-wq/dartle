@@ -1,0 +1,197 @@
+import 'dart:convert';
+import 'dart:math';
+
+import '../storage/read_each.dart';
+
+/// The ring of a segment on the board: a single, double or treble of 1 to
+/// 20, the outer bull (25) or the Bull (50).
+enum CountdownRing { single, double, treble, outerBull, bull }
+
+/// The kinds of segment a player picks to aim at: singles, doubles,
+/// trebles. The outer bull (25) is a single and the Bull (50) a double, as
+/// on the board.
+enum CountdownKind { s, d, t }
+
+/// A segment to aim at in Countdown, written as it is called: "S17", "D1",
+/// "T20", "25" or "Bull".
+class CountdownTarget {
+  const CountdownTarget(this.ring, this.number);
+
+  final CountdownRing ring;
+
+  /// 1 to 20; 25 for the outer bull and 50 for the Bull.
+  final int number;
+
+  String get label => switch (ring) {
+        CountdownRing.single => 'S$number',
+        CountdownRing.double => 'D$number',
+        CountdownRing.treble => 'T$number',
+        CountdownRing.outerBull => '25',
+        CountdownRing.bull => 'Bull',
+      };
+
+  CountdownKind get kind => switch (ring) {
+        CountdownRing.single || CountdownRing.outerBull => CountdownKind.s,
+        CountdownRing.double || CountdownRing.bull => CountdownKind.d,
+        CountdownRing.treble => CountdownKind.t,
+      };
+
+  /// Every segment of the board, each once: 62 of them.
+  static final List<CountdownTarget> all = [
+    for (final ring in [CountdownRing.single, CountdownRing.double, CountdownRing.treble])
+      for (var n = 1; n <= 20; n++) CountdownTarget(ring, n),
+    const CountdownTarget(CountdownRing.outerBull, 25),
+    const CountdownTarget(CountdownRing.bull, 50),
+  ];
+
+  /// A segment of the [kinds] picked (all of them when none), at random -
+  /// never [not] (the one just played) twice in a row.
+  static CountdownTarget random(Random random, {CountdownTarget? not, Set<CountdownKind> kinds = const {}}) {
+    final pool = [for (final t in all) if (kinds.isEmpty || kinds.contains(t.kind)) t];
+    while (true) {
+      final pick = pool[random.nextInt(pool.length)];
+      if (pick != not) return pick;
+    }
+  }
+
+  /// The segment written as [label]; null for anything else.
+  static CountdownTarget? fromLabel(String label) => all.where((t) => t.label == label).firstOrNull;
+
+  @override
+  bool operator ==(Object other) => other is CountdownTarget && other.ring == ring && other.number == number;
+
+  @override
+  int get hashCode => Object.hash(ring, number);
+
+  @override
+  String toString() => label;
+}
+
+/// One round played: [hits] on the segment [label] in [seconds].
+class CountdownRound {
+  const CountdownRound({required this.label, required this.hits, required this.seconds, required this.at});
+
+  final String label;
+  final int hits;
+  final int seconds;
+
+  /// When the round ended.
+  final DateTime at;
+
+  /// Hits a minute: 5 in 2 minutes is 2.5, better than 5 in 10 (0.5).
+  double get perMinute => seconds <= 0 ? 0 : hits * 60 / seconds;
+
+  Map<String, Object?> toJson() => {'s': label, 'h': hits, 't': seconds, 'at': at.millisecondsSinceEpoch};
+
+  static CountdownRound fromJson(Map<String, Object?> json) => CountdownRound(
+        label: json['s'] as String,
+        hits: (json['h'] as num).toInt(),
+        seconds: (json['t'] as num).toInt(),
+        at: DateTime.fromMillisecondsSinceEpoch((json['at'] as num).toInt()),
+      );
+}
+
+/// Every player's rounds on this phone, by name (the name of the welcome
+/// screen; "Marko" and "marko " are one player).
+class CountdownArchive {
+  CountdownArchive([Map<String, List<CountdownRound>>? players]) : players = players ?? {};
+
+  final Map<String, List<CountdownRound>> players;
+
+  /// Rounds shorter than this are kept, but none of them can be a best: one
+  /// lucky hit in 10 seconds would be 6 a minute for ever.
+  static const int secondsForBest = 60;
+
+  /// The most kept for one player; the oldest go first.
+  static const int kept = 1000;
+
+  static String _key(String player) => player.trim().toLowerCase();
+
+  /// [player]'s rounds, the newest first.
+  List<CountdownRound> roundsOf(String player) =>
+      [...?players[_key(player)]]..sort((a, b) => b.at.compareTo(a.at));
+
+  void add(String player, CountdownRound round) {
+    final list = players.putIfAbsent(_key(player), () => [])..add(round);
+    if (list.length > kept) list.removeRange(0, list.length - kept);
+  }
+
+  /// [player]'s best round on the segment [label]: the most hits a minute,
+  /// of rounds of at least [secondsForBest] with a hit; of two as good, the
+  /// first. Each segment has its own.
+  CountdownRound? bestOf(String player, String label) {
+    CountdownRound? best;
+    for (final round in players[_key(player)] ?? const <CountdownRound>[]) {
+      if (round.label != label || round.seconds < secondsForBest || round.hits <= 0) continue;
+      if (best == null || round.perMinute > best.perMinute) best = round;
+    }
+    return best;
+  }
+
+  String toJson() => jsonEncode({
+        'players': {
+          for (final entry in players.entries) entry.key: [for (final r in entry.value) r.toJson()],
+        },
+      });
+
+  /// Read back; a round that cannot be read is left out alone, and anything
+  /// else unreadable is an empty archive.
+  static CountdownArchive fromJson(String? text) {
+    if (text == null || text.isEmpty) return CountdownArchive();
+    try {
+      final players = readAs<Map<String, Object?>>((jsonDecode(text) as Map<String, Object?>)['players']) ?? const {};
+      return CountdownArchive({
+        for (final entry in players.entries)
+          entry.key: readEach(entry.value, CountdownRound.fromJson),
+      });
+    } on Object {
+      return CountdownArchive();
+    }
+  }
+}
+
+/// A sound of the countdown.
+enum CountdownSignal {
+  /// 10 seconds left.
+  warn,
+
+  /// Each of the last 5 seconds (5, 4, 3, 2, 1).
+  tick,
+
+  /// Time is up.
+  end,
+}
+
+/// The rules of the clock of a round.
+abstract final class CountdownClock {
+  /// The break with the round's numbers, counting 10 to 0, before the next one.
+  static const int breakSeconds = 10;
+
+  /// The shortest round that can be set, and the longest.
+  static const int shortest = 15;
+  static const int longest = 99 * 60 + 55;
+
+  /// The signals heard while the time left went from [before] to [after]
+  /// seconds (it only goes down): the warning when 10 is reached, a tick
+  /// at each of 5, 4, 3, 2 and 1, and the end at 0.
+  static List<CountdownSignal> crossed(double before, double after) => [
+        if (before > 10 && after <= 10) CountdownSignal.warn,
+        for (var second = 5; second >= 1; second--)
+          if (before > second && after <= second) CountdownSignal.tick,
+        if (before > 0 && after <= 0) CountdownSignal.end,
+      ];
+
+  /// What the clock shows for [left] seconds: whole seconds rounded up, so
+  /// it shows 0 only when the time is up. "06:42".
+  static String face(double left) {
+    final whole = left <= 0 ? 0 : left.ceil();
+    return '${(whole ~/ 60).toString().padLeft(2, '0')}:${(whole % 60).toString().padLeft(2, '0')}';
+  }
+
+  /// A length of time in words: "2 min", "1 min 30 s", "45 s".
+  static String span(int seconds) {
+    final minutes = seconds ~/ 60, rest = seconds % 60;
+    if (minutes == 0) return '$rest s';
+    return rest == 0 ? '$minutes min' : '$minutes min $rest s';
+  }
+}

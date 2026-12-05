@@ -55,6 +55,7 @@ void main() {
     test('never leaves a text empty or the same as the English (apart from darts words)', () {
       const same = {
         'Single', 'Double', 'Triple', 'Bull, 50', 'Bust', 'Checkout!', 'Plan', // Plan is Plan in Croatian too
+        'Countdown', // the user named it so in Croatian too
       };
       for (final entry in croatian.entries) {
         expect(entry.value.trim(), isNotEmpty, reason: entry.key);

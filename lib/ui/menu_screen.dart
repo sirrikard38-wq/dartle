@@ -2,6 +2,7 @@ import 'package:web/web.dart' as web;
 
 import '../dartle.dart';
 import 'club_screen.dart';
+import 'countdown_screen.dart';
 import 'dom.dart';
 import 'felga_screen.dart';
 import 'menu_add.dart';
@@ -9,7 +10,8 @@ import 'plan_screen.dart';
 import 'view_context.dart';
 
 /// Main menu: Start (straight into Checkout calculator, the one game left, on
-/// Practice), Favorites, each Plan, each Felgalizacija, and one + at the
+/// Practice), Countdown (see countdown_screen.dart), Favorites, each Plan,
+/// each Felgalizacija, and one + at the
 /// foot: pressed, "New club" and "Join club" come out under it; one
 /// of them pressed, the + turns into an X and its box comes in their place (a
 /// new club's name, or its password). The X takes it away.
@@ -17,13 +19,22 @@ web.HTMLElement buildMenuScreen(ViewContext ctx) {
   final game = ctx.game;
 
   // Each goes down and up (quickly) before its screen opens.
-  late final web.HTMLButtonElement start, favorites;
+  late final web.HTMLButtonElement start, countdown, favorites;
   start = button(tr('Start'),
       cls: 'menu-btn primary',
       focusKey: 'start',
       onPressed: (_) => pressThen(start, () {
             game.tutorial.tab = TutorialTab.practice;
             ctx.showPage(MenuPage.tutorial);
+          }));
+  // Between Start and Favorites: a segment to hit as often as you can
+  // before the clock runs out.
+  countdown = button(tr('Countdown'),
+      cls: 'menu-btn',
+      focusKey: 'countdown',
+      onPressed: (_) => pressThen(countdown, () {
+            countdownOpen();
+            ctx.showPage(MenuPage.countdown);
           }));
   favorites = button(tr('Favorites'),
       cls: 'menu-btn',
@@ -107,6 +118,7 @@ web.HTMLElement buildMenuScreen(ViewContext ctx) {
       el('p', cls: 'greeting', text: tr('Hi, {name}', {'name': game.playerName})),
       el('div', cls: 'menu-list', children: [
         start,
+        countdown,
         favorites,
         // When the team trains and plays, who comes and who came.
         ...buildPlanButtons(ctx),
