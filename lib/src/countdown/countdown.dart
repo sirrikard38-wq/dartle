@@ -168,29 +168,44 @@ enum CountdownSignal {
   /// 10 seconds left.
   warn,
 
-  /// Each of the last 5 seconds (5, 4, 3, 2, 1).
-  tick,
+  /// The last 5 seconds, one each: a rhythm that gets faster and higher
+  /// to the end.
+  five,
+  four,
+  three,
+  two,
+  one,
 
-  /// Time is up.
+  /// Time is up: a happy "the end".
   end,
+
+  /// A round starts (a new segment): a happy start.
+  start,
+
+  /// "Hit" pressed, and a hit undone.
+  hit,
+  undo;
+
+  /// The signal of the last [second] seconds (5 to 1).
+  static CountdownSignal last(int second) => const [one, two, three, four, five][second - 1];
 }
 
 /// The rules of the clock of a round.
 abstract final class CountdownClock {
-  /// The break with the round's numbers, counting 10 to 0, before the next one.
-  static const int breakSeconds = 10;
+  /// The break with the round's numbers, counting 5 to 0, before the next one.
+  static const int breakSeconds = 5;
 
   /// The shortest round that can be set, and the longest.
   static const int shortest = 15;
   static const int longest = 99 * 60 + 55;
 
   /// The signals heard while the time left went from [before] to [after]
-  /// seconds (it only goes down): the warning when 10 is reached, a tick
-  /// at each of 5, 4, 3, 2 and 1, and the end at 0.
+  /// seconds (it only goes down): the warning when 10 is reached, the
+  /// rhythm of each of 5, 4, 3, 2 and 1, and the end at 0.
   static List<CountdownSignal> crossed(double before, double after) => [
         if (before > 10 && after <= 10) CountdownSignal.warn,
         for (var second = 5; second >= 1; second--)
-          if (before > second && after <= second) CountdownSignal.tick,
+          if (before > second && after <= second) CountdownSignal.last(second),
         if (before > 0 && after <= 0) CountdownSignal.end,
       ];
 

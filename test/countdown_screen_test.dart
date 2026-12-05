@@ -17,8 +17,8 @@ void main() {
     expect(File('lib/ui/app.dart').readAsStringSync(), contains('MenuPage.countdown => buildCountdownScreen(_ctx),'));
   });
 
-  test('the break with the numbers is 10 seconds, the segment big on it', () {
-    expect(CountdownClock.breakSeconds, 10);
+  test('the break with the numbers is 5 seconds, the segment big on it', () {
+    expect(CountdownClock.breakSeconds, 5);
     expect(screen, contains("el('p', cls: 'cd-rest-target', text: round.label),"));
     expect(css, contains('.cd-rest-target { font-size: 3rem;'));
   });
@@ -26,7 +26,7 @@ void main() {
   test('"Hit" under the middle of the ring; the undo beside it, outside its width', () {
     expect(css, contains('.cd-hit-row .cd-undo { position: absolute; left: calc(100% + 8px); top: 0; }'));
     expect(screen, contains("tr('Undo a hit')"));
-    expect(screen, contains('if (_hits > 0) setHits(_hits - 1);'));
+    expect(screen, contains('if (_hits == 0) return;'));
   });
 
   test('"New time" and "New segment" each ask only their own part', () {
@@ -72,10 +72,16 @@ void main() {
     expect(RegExp(r'if \(_overRound\) return countdownBack\(\);').allMatches(app).length, 2);
   });
 
-  test('the next round after the break starts with the sound the last one ended on', () {
-    final tick = screen.substring(screen.indexOf('void _tick()'));
-    final rest = tick.substring(tick.indexOf('_Step.rest'));
-    expect(rest.indexOf('playCountdownSignal(CountdownSignal.end);'), lessThan(rest.indexOf('_start(newTarget: true)')));
+  test('the sounds: a happy start for every round, a blip for every hit, a lower one undone', () {
+    final start = screen.substring(screen.indexOf('void _start('));
+    expect(start.substring(0, start.indexOf('\n}')), contains('playCountdownSignal(CountdownSignal.start);'));
+    expect(screen, contains('playCountdownSignal(CountdownSignal.hit);\n            setHits(_hits + 1);'));
+    expect(screen, contains('playCountdownSignal(CountdownSignal.undo);\n            setHits(_hits - 1);'));
+    // The last 5 seconds a rhythm, faster each second; the end a happy chord.
+    final sound = File('lib/ui/sound.dart').readAsStringSync();
+    expect(sound, contains('CountdownSignal.five => run(784, 2, 0.16, 0.08),'));
+    expect(sound, contains('CountdownSignal.one => run(1175, 6, 0.08, 0.05),'));
+    expect(sound, contains('(1047, 0.36, 0.5, 0.22),\n        (1319, 0.36, 0.5, 0.18),'));
   });
 
   test('a sound context the phone cut off (a video took the sound) is made anew', () {

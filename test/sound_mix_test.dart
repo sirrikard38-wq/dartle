@@ -20,7 +20,7 @@ void main() {
     // Nothing wakes it but [_wake].
     expect(RegExp(r'\.resume\(\)').allMatches(sound), hasLength(1));
     expect(sound, contains('final ctx = _wake(duration);'));
-    expect(sound, contains('final context = SoundService._wake(const Duration(milliseconds: 800));'));
+    expect(sound, contains('final context = SoundService._wake(Duration(milliseconds: (_lengthOf(signal) * 1000).round()));'));
   });
 
   test('the +1 boing plays on the same context once there is one', () {

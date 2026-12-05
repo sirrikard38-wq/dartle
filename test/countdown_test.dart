@@ -124,14 +124,14 @@ void main() {
   });
 
   group('the clock', () {
-    test('a signal at 10 seconds, a tick at each of the last 5, and the end at 0', () {
+    test('a signal at 10 seconds, the rhythm of each of the last 5, and the end at 0', () {
       final heard = <CountdownSignal>[];
       for (var left = 20.0; left > -0.2; left -= 0.1) {
         heard.addAll(CountdownClock.crossed(left, left - 0.1));
       }
       expect(heard, [
         CountdownSignal.warn,
-        ...List.filled(5, CountdownSignal.tick),
+        CountdownSignal.five, CountdownSignal.four, CountdownSignal.three, CountdownSignal.two, CountdownSignal.one,
         CountdownSignal.end,
       ]);
     });
@@ -139,7 +139,7 @@ void main() {
     test('a big step (a phone asleep) still gives each signal once', () {
       expect(CountdownClock.crossed(12, -1), [
         CountdownSignal.warn,
-        ...List.filled(5, CountdownSignal.tick),
+        CountdownSignal.five, CountdownSignal.four, CountdownSignal.three, CountdownSignal.two, CountdownSignal.one,
         CountdownSignal.end,
       ]);
     });

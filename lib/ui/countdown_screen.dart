@@ -12,11 +12,12 @@ import 'view_context.dart';
 import 'wheel.dart';
 
 /// Countdown: a segment to aim at, a clock counting down the time set, and
-/// "Hit" pressed for each dart in it. At 10 seconds left a signal, then a beep
-/// at each of the last 5. At 0 the round goes in the player's archive and
-/// its numbers show for 10 seconds (counted down under them); then the same
-/// time again with another segment, of the kinds picked (S, D, T). At the
-/// foot: "New time" and "New segment".
+/// "Hit" pressed for each dart in it (a blip each). At 10 seconds left a
+/// signal, then a rhythm through the last 5, faster and higher; at 0 a happy
+/// "the end", the round goes in the player's archive and its numbers show
+/// for 5 seconds (counted down under them); then, with a happy start, the
+/// same time again with another segment, of the kinds picked (S, D, T). At
+/// the foot: "Restart" (or "Redo"), "New time" and "New segment".
 ///
 /// The state is kept here, out of the screen, so a redraw (the language
 /// changed, say) shows the same round; leaving the page ends the round, and
@@ -369,7 +370,8 @@ String _bestLine(String label) {
 
 // ----------------------------------------------------------------- a round
 
-/// A round from the start: the segment typed under "Input" first (only
+/// A round from the start, with its happy start sound: the segment typed
+/// under "Input" first (only
 /// that once - the rounds after it at random), else a new one at random
 /// when [newTarget], else the same one again (New time, Restart, Redo).
 void _start({required bool newTarget}) {
@@ -381,6 +383,7 @@ void _start({required bool newTarget}) {
     _target = CountdownTarget.random(_random, not: _target, kinds: _kindsSet!);
   }
   _hits = 0;
+  playCountdownSignal(CountdownSignal.start);
   _endsAt = DateTime.now().add(Duration(seconds: _secondsSet!));
   _left = _secondsSet!.toDouble();
   _step = _Step.running;
@@ -426,12 +429,17 @@ web.HTMLElement _running() {
       ]),
       el('div', cls: 'cd-middle', children: [
         el('div', cls: 'cd-hit-row', children: [
-          button('', cls: 'cd-hit', focusKey: 'cd-hit', onPressed: (_) => setHits(_hits + 1))
+          button('', cls: 'cd-hit', focusKey: 'cd-hit', onPressed: (_) {
+            playCountdownSignal(CountdownSignal.hit);
+            setHits(_hits + 1);
+          })
             ..append(el('span', text: tr('Hit')))
             ..append(el('span', cls: 'cd-dot', text: '·', attrs: {'aria-hidden': 'true'}))
             ..append(count),
           button('', cls: 'cd-undo', focusKey: 'cd-undo', ariaLabel: tr('Undo a hit'), onPressed: (_) {
-            if (_hits > 0) setHits(_hits - 1);
+            if (_hits == 0) return;
+            playCountdownSignal(CountdownSignal.undo);
+            setHits(_hits - 1);
           })
             ..append(svg('svg', attrs: {
               'viewBox': '0 0 24 24',
@@ -506,18 +514,14 @@ void _tick() {
     if (clock != null && clock.textContent != face) clock.textContent = face;
   } else if (_step == _Step.rest) {
     _left = left;
-    if (left <= 0) {
-      // The next round starts with the sound the last one ended on.
-      playCountdownSignal(CountdownSignal.end);
-      return _start(newTarget: true);
-    }
+    if (left <= 0) return _start(newTarget: true);
     final count = web.document.querySelector('.cd-rest-count');
     final shown = '${max(0, left.ceil())}';
     if (count != null && count.textContent != shown) count.textContent = shown;
   }
 }
 
-/// Time is up: the round in the archive, and its numbers for 10 seconds.
+/// Time is up: the round in the archive, and its numbers for 5 seconds.
 void _finish() {
   final round = CountdownRound(label: _target!.label, hits: _hits, seconds: _secondsSet!, at: DateTime.now());
   final archive = _archive()..add(_player, round);

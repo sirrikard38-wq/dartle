@@ -318,23 +318,47 @@ void _warmBoing() {
 /// The boing, read once for [_boingOnContext].
 Future<web.AudioBuffer>? _boingSound;
 
-/// The tones of each Countdown signal: (pitch in Hz, start, length), in
-/// seconds.
-const Map<CountdownSignal, List<(double, double, double)>> _signalTones = {
-  CountdownSignal.warn: [(660, 0, 0.14), (990, 0.18, 0.2)],
-  CountdownSignal.tick: [(880, 0, 0.12)],
-  CountdownSignal.end: [(1320, 0, 0.7)],
-};
+/// The tones of each Countdown signal: (pitch in Hz, start, length in
+/// seconds, volume 0 to 1). Tones at the same time sound together.
+List<(double, double, double, double)> _tonesOf(CountdownSignal signal) {
+  // [count] short beeps of [hz], one each [every] seconds.
+  List<(double, double, double, double)> run(double hz, int count, double every, double length) =>
+      [for (var i = 0; i < count; i++) (hz, i * every, length, 0.3)];
+  return switch (signal) {
+    CountdownSignal.warn => [(660, 0, 0.14, 0.3), (990, 0.18, 0.2, 0.3)],
+    // The last 5 seconds: each second a little faster and higher.
+    CountdownSignal.five => run(784, 2, 0.16, 0.08),
+    CountdownSignal.four => run(880, 2, 0.16, 0.08),
+    CountdownSignal.three => run(988, 3, 0.12, 0.07),
+    CountdownSignal.two => run(1047, 4, 0.1, 0.06),
+    CountdownSignal.one => run(1175, 6, 0.08, 0.05),
+    // The end: up C, E, G, then C and E together - "ta-da".
+    CountdownSignal.end => [
+        (523, 0, 0.11, 0.3),
+        (659, 0.12, 0.11, 0.3),
+        (784, 0.24, 0.11, 0.3),
+        (1047, 0.36, 0.5, 0.22),
+        (1319, 0.36, 0.5, 0.18),
+      ],
+    // A new segment: three quick notes up.
+    CountdownSignal.start => [(659, 0, 0.08, 0.28), (880, 0.1, 0.08, 0.28), (1319, 0.2, 0.16, 0.28)],
+    // A hit: a short blip; undone, a lower one.
+    CountdownSignal.hit => [(1245, 0, 0.05, 0.2)],
+    CountdownSignal.undo => [(523, 0, 0.06, 0.18)],
+  };
+}
 
-const double _signalVolume = 0.3;
+/// How long [signal] sounds, in seconds.
+double _lengthOf(CountdownSignal signal) => _tonesOf(signal).map((t) => t.$2 + t.$3).reduce(max);
 
 /// Once the page's sound context failed to wake for a signal, the signals of
 /// this visit are played as clips straight away.
 bool _signalsAsClips = false;
 
 /// The sounds of Countdown, made on the page's sound context (the first tap
-/// woke it): two quick notes up at 10 seconds left, a short beep at each of
-/// the last 5, and a long high one when the time is up. Nothing while the
+/// woke it): two quick notes up at 10 seconds left, a rhythm faster and
+/// higher through the last 5, a happy "the end" at 0, a happy start for a
+/// new segment and a blip for each hit ([_tonesOf]). Nothing while the
 /// sound is off.
 ///
 /// A phone may leave the context unable to wake - Chrome on Android, once
@@ -346,17 +370,17 @@ void playCountdownSignal(CountdownSignal signal) {
   if (SoundService.mutedNow) return;
   if (_signalsAsClips) return _playSignalClip(signal);
   try {
-    final context = SoundService._wake(const Duration(milliseconds: 800));
+    final context = SoundService._wake(Duration(milliseconds: (_lengthOf(signal) * 1000).round()));
     final now = context.currentTime;
-    for (final (hz, start, length) in _signalTones[signal]!) {
+    for (final (hz, start, length, volume) in _tonesOf(signal)) {
       final osc = context.createOscillator()
         ..type = 'sine'
         ..frequency.value = hz;
       final gain = context.createGain();
       final t0 = now + start;
       gain.gain.setValueAtTime(0, t0);
-      gain.gain.linearRampToValueAtTime(_signalVolume, t0 + 0.01);
-      gain.gain.setValueAtTime(_signalVolume, t0 + length - 0.03);
+      gain.gain.linearRampToValueAtTime(volume, t0 + 0.01);
+      gain.gain.setValueAtTime(volume, t0 + length - 0.03);
       gain.gain.linearRampToValueAtTime(0, t0 + length);
       osc.connect(gain);
       gain.connect(context.destination);
@@ -394,8 +418,8 @@ void _playSignalClip(CountdownSignal signal) {
 /// beeps the sound context makes.
 Uint8List countdownSignalWav(CountdownSignal signal) {
   const rate = 22050;
-  final tones = _signalTones[signal]!;
-  final seconds = tones.map((t) => t.$2 + t.$3).reduce(max) + 0.02;
+  final tones = _tonesOf(signal);
+  final seconds = _lengthOf(signal) + 0.02;
   final samples = (seconds * rate).ceil();
   final data = ByteData(44 + samples * 2);
   void text(int at, String s) {
@@ -420,12 +444,12 @@ Uint8List countdownSignalWav(CountdownSignal signal) {
   for (var i = 0; i < samples; i++) {
     final t = i / rate;
     var value = 0.0;
-    for (final (hz, start, length) in tones) {
+    for (final (hz, start, length, volume) in tones) {
       final at = t - start;
       if (at < 0 || at > length) continue;
       // Up in 10 ms, down in the last 30 ms, as on the sound context.
       final level = at < 0.01 ? at / 0.01 : (at > length - 0.03 ? (length - at) / 0.03 : 1.0);
-      value += sin(2 * pi * hz * at) * _signalVolume * level;
+      value += sin(2 * pi * hz * at) * volume * level;
     }
     data.setInt16(44 + i * 2, (value.clamp(-1.0, 1.0) * 32767).round(), Endian.little);
   }
