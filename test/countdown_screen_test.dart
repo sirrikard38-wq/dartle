@@ -50,10 +50,10 @@ void main() {
     expect(File('lib/ui/plan_screen.dart').readAsStringSync(), isNot(contains('_wheel(')));
   });
 
-  test('"Input": a line 5 long; a segment typed plays every round', () {
+  test('"Input": a line 5 long; a segment typed is only the first one', () {
     expect(screen, contains("'maxlength': '5',"));
     expect(css, contains('width: 5.2ch;'));
-    expect(screen, contains('if (_chosen case final chosen?) {'));
+    expect(screen, contains('if (_chosen case final chosen?) {\n    _target = chosen;\n    _chosen = null;'));
     expect(screen, contains('if (text.isNotEmpty && target == null) return bad?.call();'));
   });
 
@@ -62,7 +62,7 @@ void main() {
     expect(edit.substring(0, edit.indexOf('\n}')), contains('_paused = _endsAt.difference(DateTime.now());'));
     expect(screen, contains('_endsAt = DateTime.now().add(_paused);'));
     expect(screen, contains("if (_back != null) button(tr('Back')"));
-    final links = screen.substring(screen.indexOf('web.HTMLElement _links()'));
+    final links = screen.substring(screen.indexOf('web.HTMLElement _links('));
     expect(links.substring(0, links.indexOf(']);')), isNot(contains('_stop()')));
   });
 
@@ -70,5 +70,13 @@ void main() {
     expect(css, contains('.cd-centre { margin: auto 0;'));
     expect(css, contains('.cd-links { margin-top: 0;'));
     expect(RegExp("cls: 'cd-centre'").allMatches(screen).length, 3);
+  });
+
+  test('"Restart" in a round and "Redo" in the break: the same segment again', () {
+    expect(screen, contains("_links(again: _step == _Step.rest ? tr('Redo') : tr('Restart')),"));
+    expect(screen, contains("button(again, cls: 'cd-link', focusKey: 'cd-again', onPressed: (_) => _start(newTarget: false)),"));
+    // The same segment kept, whatever the kinds picked.
+    final start = screen.substring(screen.indexOf('void _start('));
+    expect(start.substring(0, start.indexOf('\n}')), isNot(contains('_kindsSet!.contains(_target!.kind)')));
   });
 }

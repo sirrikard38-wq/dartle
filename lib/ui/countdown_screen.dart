@@ -142,7 +142,8 @@ int _draftSeconds = 600;
 Set<CountdownKind> _draftKinds = {};
 String _draftTyped = '';
 
-/// The segment typed under "Input": every round on it, none at random.
+/// The segment typed under "Input": the next round starts on it (only
+/// that one; the rounds after it come at random).
 CountdownTarget? _chosen;
 
 /// "New time" or "New segment" pressed in a round (or its break): the step
@@ -283,7 +284,7 @@ web.HTMLElement _kindPicker() {
 }
 
 /// "Input": a line five letters long for one segment - S, D or T and a
-/// number ("S17", "D1", "T20"), or "Bull" - to play every round on it.
+/// number ("S17", "D1", "T20"), or "Bull" - for the first round to be on.
 /// Left empty, the segments come at random. Something else, and Start
 /// only turns the line and its note to the warning colour.
 ({web.HTMLElement view, void Function() bad}) _input() {
@@ -298,7 +299,7 @@ web.HTMLElement _kindPicker() {
     'enterkeyhint': 'go',
     'aria-label': tr('Input'),
   }) as web.HTMLInputElement;
-  final note = el('p', cls: 'hint cd-input-note', text: tr('For example S17, D1, T20 or Bull: every round on it.'));
+  final note = el('p', cls: 'hint cd-input-note', text: tr('For example S17, D1, T20 or Bull: the first segment.'));
   final view = el('div', cls: 'cd-input-wrap', children: [box, note]);
   void bad() {
     view.classList.add('bad');
@@ -360,14 +361,16 @@ String _bestLine(String label) {
 
 // ----------------------------------------------------------------- a round
 
+/// A round from the start: the segment typed under "Input" first (only
+/// that once - the rounds after it at random), else a new one at random
+/// when [newTarget], else the same one again (New time, Restart, Redo).
 void _start({required bool newTarget}) {
   _saveSettings();
   if (_chosen case final chosen?) {
     _target = chosen;
+    _chosen = null;
   } else if (newTarget || _target == null) {
     _target = CountdownTarget.random(_random, not: _target, kinds: _kindsSet!);
-  } else if (!_kindsSet!.contains(_target!.kind)) {
-    _target = CountdownTarget.random(_random, kinds: _kindsSet!);
   }
   _hits = 0;
   _endsAt = DateTime.now().add(Duration(seconds: _secondsSet!));
@@ -432,7 +435,7 @@ web.HTMLElement _running() {
       ]),
       el('p', cls: 'cd-best', text: _bestLine(target.label)),
     ]),
-    _links(),
+    _links(again: _step == _Step.rest ? tr('Redo') : tr('Restart')),
   ]);
 }
 
@@ -458,13 +461,17 @@ web.HTMLElement _rest() {
       ]),
       el('p', cls: 'cd-best${_newBest ? ' new' : ''}', text: _newBest ? tr('New best!') : _bestLine(round.label)),
     ]),
-    _links(),
+    _links(again: _step == _Step.rest ? tr('Redo') : tr('Restart')),
   ]);
 }
 
-/// At the foot of a round and of its break: a new time, a new segment. The
-/// round waits meanwhile; Back there goes on with it.
-web.HTMLElement _links() => el('div', cls: 'cd-links', children: [
+/// At the foot of a round and of its break: [again] - in a round "Restart"
+/// (the same segment from the full time, the hits at 0, nothing kept), in
+/// the break "Redo" (the round just played, kept, once more on the same
+/// segment) - then a new time and a new segment. For those two the round
+/// waits; Back there goes on with it.
+web.HTMLElement _links({required String again}) => el('div', cls: 'cd-links', children: [
+      button(again, cls: 'cd-link', focusKey: 'cd-again', onPressed: (_) => _start(newTarget: false)),
       button(tr('New time'), cls: 'cd-link', focusKey: 'cd-new-time', onPressed: (_) => _edit(time: true)),
       button(tr('New segment'), cls: 'cd-link', focusKey: 'cd-new-segment', onPressed: (_) => _edit(time: false)),
     ]);

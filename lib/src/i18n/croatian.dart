@@ -492,6 +492,8 @@ const Map<String, String> croatian = {
       'Za obavijesti na iPhoneu dodaj Dartle na početni zaslon i otvori ga odande.',
   'Notifications could not be turned on: try again.': 'Obavijesti se nisu uključile: pokušaj ponovo.',
   'Seconds': 'Sekunde',
-  'For example S17, D1, T20 or Bull: every round on it.': 'Npr. S17, D1, T20 ili Bull: svaka runda na tom segmentu.',
+  'For example S17, D1, T20 or Bull: the first segment.': 'Npr. S17, D1, T20 ili Bull: prvi segment.',
   'Now': 'U tijeku',
+  'Restart': 'Ispočetka',
+  'Redo': 'Ponovi',
 };
