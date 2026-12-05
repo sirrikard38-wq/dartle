@@ -436,4 +436,19 @@ void main() {
     expect(screen, contains("if (!book.upcoming(DateTime.now()).any((t) => t.key == 'm:\${match.id}')) {"));
     expect(screen, contains("ctx.toast(tr('This match has already begun: it is in the History at the bottom.'));"));
   });
+
+  test('thrown out of the Plan on another phone: the Plan leaves that phone, the password changes', () {
+    final before = PlanBook()
+      ..members.add(PlanMember(id: 'a', name: 'Ana', uid: 'ua'))
+      ..members.add(PlanMember(id: 'b', name: 'Bruno', uid: 'ub'));
+    final now = PlanBook.fromJson(before.toJson())..members.removeWhere((m) => m.id == 'b');
+    expect(planTakenOut(before.toJson(), now.toJson(), 'ub'), isTrue);
+    expect(planTakenOut(before.toJson(), now.toJson(), 'ua'), isFalse);
+    expect(planTakenOut(now.toJson(), now.toJson(), 'ub'), isFalse, reason: 'never in it here');
+    final screen = File('lib/ui/plan_screen.dart').readAsStringSync();
+    expect(screen, contains('if (planTakenOut(before.book, after.book, me)) {'));
+    expect(screen, contains("tr('You are no longer a member of the Plan {name}.'"));
+    final out = screen.indexOf("felgaAsk(tr('Do you want to throw {name} out of the Plan?'");
+    expect(screen.indexOf('clubChangePassword(ctx, planId: entry.id).then((next) {', out), greaterThan(out));
+  });
 }

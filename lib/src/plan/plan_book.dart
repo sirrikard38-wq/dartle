@@ -779,3 +779,9 @@ List<PlanTerm> planInOrder(List<PlanTerm> terms, List<String> order) {
   var i = 0;
   return [for (final t in terms) rank(t) >= 0 ? known[i++] : t];
 }
+
+/// This phone ([me]) had a name in the Plan [before] and has none in [now]:
+/// it was thrown out (on another phone), so the Plan leaves this one. A phone
+/// that never had a name in it is not.
+bool planTakenOut(String before, String now, String me) =>
+    PlanBook.fromJson(before).memberOf(me) != null && PlanBook.fromJson(now).memberOf(me) == null;

@@ -136,6 +136,10 @@ void _syncSoon([Duration wait = const Duration(milliseconds: 400)]) {
 
 String _player = '';
 
+/// The page last shown with a Plan in it (the menu or a Plan), for a message
+/// from a look online.
+ViewContext? _ctx;
+
 /// [entry] and the one online brought together; what changed here while it
 /// was on its way is kept too. With no connection: tried again later.
 Future<void> _sync(PlanEntry entry, String player) async {
@@ -173,6 +177,21 @@ Future<void> _sync(PlanEntry entry, String player) async {
     final after = await putOnline(remote, entry.password, before, kind: planKind);
     final nowEntry = planList().where((e) => e.id == entry.id).firstOrNull;
     if (nowEntry == null) return;
+    // This phone's name thrown out on another phone: the Plan leaves this one
+    // (as a Felgalizacija does), with a message, back to the menu.
+    if (planTakenOut(before.book, after.book, me)) {
+      _forget(nowEntry);
+      final ctx = _ctx;
+      if (ctx != null) {
+        ctx.toast(nowEntry.name.isEmpty
+            ? tr('You are no longer a member of the Plan.')
+            : tr('You are no longer a member of the Plan {name}.', {'name': nowEntry.name}));
+        if (web.document.querySelector('.screen.menu') != null || web.document.querySelector('.screen.plan') != null) {
+          ctx.showPage(MenuPage.home);
+        }
+      }
+      return;
+    }
     final now = _copyOf(nowEntry);
     final book = now.book == before.book
         ? after.book
@@ -288,6 +307,7 @@ bool _needsVote(PlanEntry entry, String player) {
 /// a training or match this week this phone has not answered glows. The
 /// menu's one + adds one ([planNewPanel]).
 List<web.HTMLElement> buildPlanButtons(ViewContext ctx) {
+  _ctx = ctx;
   final list = planList();
   final player = ctx.game.playerName;
   for (final entry in list) {
@@ -425,6 +445,7 @@ final Set<String> _fixingHistory = {};
 /// the trainings of every week; the matches; who came (confirmed after each)
 /// and how often everyone came; the members; Leave Plan.
 web.HTMLElement buildPlanScreen(ViewContext ctx) {
+  _ctx = ctx;
   final entry = _open;
   if (entry == null) {
     Timer.run(() => ctx.showPage(MenuPage.home));
@@ -1284,6 +1305,14 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
                 book.members.removeWhere((x) => x.id == m.id);
                 changed();
                 draw();
+                // Someone with their own phone in it thrown out: a new password,
+                // so the old one lets nobody back in (the others stay in and
+                // see the new one; their phone drops the Plan).
+                if (m.uid != null) {
+                  clubChangePassword(ctx, planId: entry.id).then((next) {
+                    if (next != null) ctx.toast(tr('Password changed'));
+                  });
+                }
               });
             }),
           ];
@@ -1668,17 +1697,30 @@ Future<String?> _changePassword(ViewContext ctx, String id, {String? to}) async 
   return next;
 }
 
-/// Leaves [entry]: off this phone; online this phone's name goes out.
-void _leave(ViewContext ctx, PlanEntry entry) {
-  final copy = _copyOf(entry);
+/// [entry] off this phone: its place in the list, its book, its online
+/// bookkeeping (online it stays for the others).
+void _forget(PlanEntry entry) {
   _saveList([
     for (final e in planList())
       if (e.id != entry.id) e
   ]);
   _write(entry.storageKey, null);
   _write(_syncKey(entry.id), null);
-  _book = null;
-  _bookId = null;
+  if (_bookId == entry.id) {
+    _book = null;
+    _bookId = null;
+  }
+  try {
+    if (web.window.sessionStorage.getItem(_openKey) == entry.id) web.window.sessionStorage.removeItem(_openKey);
+  } on Object {
+    // The menu shows anyway.
+  }
+}
+
+/// Leaves [entry]: off this phone; online this phone's name goes out.
+void _leave(ViewContext ctx, PlanEntry entry) {
+  final copy = _copyOf(entry);
+  _forget(entry);
   ctx.showPage(MenuPage.home);
   ctx.toast(tr('You left the Plan'));
   () async {

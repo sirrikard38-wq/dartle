@@ -454,4 +454,6 @@ const Map<String, String> croatian = {
   'Missed code': 'Fulana šifra',
   'manage club': 'upravljaj klubom',
   'This match has already begun: it is in the History at the bottom.': 'Ova utakmica je već počela: nalazi se u Povijesti na dnu.',
+  'You are no longer a member of the Plan.': 'Više nisi član Plana.',
+  'You are no longer a member of the Plan {name}.': 'Više nisi član Plana {name}.',
 };
