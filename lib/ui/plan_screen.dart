@@ -280,7 +280,7 @@ Future<ClubPart?> planFind(ViewContext ctx, String password) async {
         if (member != null) {
           member.uid = me;
         } else {
-          book.add(ctx.game.playerName, uid: me);
+          book.add(book.freeName(ctx.game.playerName), uid: me);
         }
       }
       final entry = PlanEntry(PlanBook.newId(), online.name, password);
@@ -1187,7 +1187,9 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
         if (done) return;
         done = true;
         final typed = input.value.trim();
-        if (keep && typed.isNotEmpty && typed != m.name) {
+        if (keep && book.hasName(typed, except: m)) {
+          ctx.toast(tr('{name} is already in it.', {'name': typed}));
+        } else if (keep && typed.isNotEmpty && typed != m.name) {
           m.name = typed;
           changed();
         }
@@ -1327,6 +1329,10 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
         label: tr('Name'),
         room: () => web.window.innerWidth - 170.0,
         onConfirm: (typed) {
+          if (book.hasName(typed)) {
+            ctx.toast(tr('{name} is already in it.', {'name': typed.trim()}));
+            return;
+          }
           book.add(typed);
           changed();
           draw();

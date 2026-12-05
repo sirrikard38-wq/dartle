@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:dartle/dartle.dart';
 import 'package:test/test.dart';
@@ -71,4 +72,19 @@ void main() {
       expect(online.places['k']!.rev, 3);
     });
   }
+
+  test('two of one name never: a taken name is refused, a new phone gets a free one', () {
+    final felga = FelgaLedger()
+      ..add('Ivan')
+      ..add('Ivan 2');
+    expect(felga.hasName(' ivan '), isTrue);
+    expect(felga.hasName('Ivan', except: felga.members.first), isFalse, reason: 'its own name');
+    expect(felga.freeName('IVAN'), 'IVAN 3');
+    expect(felga.freeName('Ana'), 'Ana');
+    final plan = PlanBook()..add('Ivan');
+    expect(plan.freeName('Ivan'), 'Ivan 2');
+    final screens = File('lib/ui/felga_screen.dart').readAsStringSync() + File('lib/ui/plan_screen.dart').readAsStringSync();
+    expect("tr('{name} is already in it.'".allMatches(screens), hasLength(4)); // added and renamed, in each
+    expect('book.add(book.freeName(ctx.game.playerName), uid: me);'.allMatches(screens), hasLength(2));
+  });
 }

@@ -145,6 +145,22 @@ class FelgaLedger {
     priceCents = cents;
   }
 
+  /// Whether [name] (any case, spaces round it left out) is a member's name
+  /// already - [except] left out. Members are told apart by their names, so
+  /// two of one name would become one on every phone.
+  bool hasName(String name, {FelgaMember? except}) =>
+      members.any((m) => m != except && m.name.trim().toLowerCase() == name.trim().toLowerCase());
+
+  /// [name], or with " 2", " 3" ... after it when it is taken.
+  String freeName(String name) {
+    final trimmed = name.trim();
+    var free = trimmed;
+    for (var n = 2; hasName(free); n++) {
+      free = '$trimmed $n';
+    }
+    return free;
+  }
+
   /// [member] is called [name] (trimmed) from now on, in the history too.
   void rename(FelgaMember member, String name) {
     final trimmed = name.trim();

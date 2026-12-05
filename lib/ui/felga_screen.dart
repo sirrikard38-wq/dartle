@@ -332,7 +332,7 @@ Future<ClubPart?> felgaFind(ViewContext ctx, String password) async {
         member.uid = me;
         what = 'joinAs';
       } else {
-        book.add(ctx.game.playerName, uid: me);
+        book.add(book.freeName(ctx.game.playerName), uid: me);
         what = 'joinNew';
       }
       _myUid = me;
@@ -408,6 +408,11 @@ web.HTMLElement buildFelgaScreen(ViewContext ctx) {
     // so the +, the box and everything under them stay where they are on the
     // screen (no late jump of the page to keep the box in sight).
     void confirm() {
+      // A name that is there already: two of one name would become one.
+      if (ledger.hasName(input.value)) {
+        ctx.toast(tr('{name} is already in it.', {'name': input.value.trim()}));
+        return;
+      }
       if (input.value.trim().isNotEmpty) {
         final before = input.getBoundingClientRect().top;
         ledger.add(input.value);
@@ -553,6 +558,11 @@ web.HTMLElement buildFelgaScreen(ViewContext ctx) {
     void take() {
       final typed = input.value.trim();
       if (typed.isEmpty || typed == member.name) {
+        input.value = member.name;
+        return;
+      }
+      if (ledger.hasName(typed, except: member)) {
+        ctx.toast(tr('{name} is already in it.', {'name': typed}));
         input.value = member.name;
         return;
       }
