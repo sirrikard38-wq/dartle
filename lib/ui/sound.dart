@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
+import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:web/web.dart' as web;
 
@@ -74,6 +76,16 @@ class SoundService {
   /// stays so - waking it does nothing - so not a beep is heard after.
   /// Closed too: of no more use.
   static bool _cutOff(web.AudioContext context) => context.state == 'interrupted' || context.state == 'closed';
+
+  /// [context] let go: closed, and a new one made at the next sound.
+  static void _letGo(web.AudioContext context) {
+    if (identical(_shared, context)) _shared = null;
+    try {
+      if (context.state != 'closed') context.close();
+    } on Object {
+      // Gone already.
+    }
+  }
 
   /// The page's sound context, woken for a sound of [length]. It goes back to
   /// sleep a moment after the last sound: a context left running is, to some
@@ -306,41 +318,116 @@ void _warmBoing() {
 /// The boing, read once for [_boingOnContext].
 Future<web.AudioBuffer>? _boingSound;
 
+/// The tones of each Countdown signal: (pitch in Hz, start, length), in
+/// seconds.
+const Map<CountdownSignal, List<(double, double, double)>> _signalTones = {
+  CountdownSignal.warn: [(660, 0, 0.14), (990, 0.18, 0.2)],
+  CountdownSignal.tick: [(880, 0, 0.12)],
+  CountdownSignal.end: [(1320, 0, 0.7)],
+};
+
+const double _signalVolume = 0.3;
+
+/// Once the page's sound context failed to wake for a signal, the signals of
+/// this visit are played as clips straight away.
+bool _signalsAsClips = false;
+
 /// The sounds of Countdown, made on the page's sound context (the first tap
 /// woke it): two quick notes up at 10 seconds left, a short beep at each of
 /// the last 5, and a long high one when the time is up. Nothing while the
 /// sound is off.
+///
+/// A phone may leave the context unable to wake - Chrome on Android, once
+/// another app (a video) took the sound, even with the video stopped - and
+/// then not a beep is heard. So a context still not playing a moment
+/// later is let go, and the signal is played as a short clip
+/// ([countdownSignalWav]) instead, as a video or music is played.
 void playCountdownSignal(CountdownSignal signal) {
   if (SoundService.mutedNow) return;
+  if (_signalsAsClips) return _playSignalClip(signal);
   try {
     final context = SoundService._wake(const Duration(milliseconds: 800));
     final now = context.currentTime;
-    void beep(double hz, double start, double length, {double volume = 0.3}) {
+    for (final (hz, start, length) in _signalTones[signal]!) {
       final osc = context.createOscillator()
         ..type = 'sine'
         ..frequency.value = hz;
       final gain = context.createGain();
       final t0 = now + start;
       gain.gain.setValueAtTime(0, t0);
-      gain.gain.linearRampToValueAtTime(volume, t0 + 0.01);
-      gain.gain.setValueAtTime(volume, t0 + length - 0.03);
+      gain.gain.linearRampToValueAtTime(_signalVolume, t0 + 0.01);
+      gain.gain.setValueAtTime(_signalVolume, t0 + length - 0.03);
       gain.gain.linearRampToValueAtTime(0, t0 + length);
       osc.connect(gain);
       gain.connect(context.destination);
       osc.start(t0);
       osc.stop(t0 + length + 0.02);
     }
+    Timer(const Duration(milliseconds: 300), () {
+      if (context.state == 'running') return;
+      // Stuck: let go (its beeps go with it, never heard late) and play the
+      // clip.
+      SoundService._letGo(context);
+      _signalsAsClips = true;
+      _playSignalClip(signal);
+    });
+  } on Object {
+    _playSignalClip(signal);
+  }
+}
 
-    switch (signal) {
-      case CountdownSignal.warn:
-        beep(660, 0, 0.14);
-        beep(990, 0.18, 0.2);
-      case CountdownSignal.tick:
-        beep(880, 0, 0.12);
-      case CountdownSignal.end:
-        beep(1320, 0, 0.7);
-    }
+final Map<CountdownSignal, String> _signalClips = {};
+
+void _playSignalClip(CountdownSignal signal) {
+  try {
+    final url = _signalClips[signal] ??= web.URL.createObjectURL(
+        web.Blob([countdownSignalWav(signal).toJS].toJS, web.BlobPropertyBag(type: 'audio/wav')));
+    web.HTMLAudioElement()
+      ..src = url
+      ..play().toDart.then((_) {}, onError: (Object _) {});
   } on Object {
     // No sound: the clock still shows the time.
   }
+}
+
+/// [signal]'s tones as a WAV file (16-bit, mono, 22 050 Hz), the same
+/// beeps the sound context makes.
+Uint8List countdownSignalWav(CountdownSignal signal) {
+  const rate = 22050;
+  final tones = _signalTones[signal]!;
+  final seconds = tones.map((t) => t.$2 + t.$3).reduce(max) + 0.02;
+  final samples = (seconds * rate).ceil();
+  final data = ByteData(44 + samples * 2);
+  void text(int at, String s) {
+    for (var i = 0; i < s.length; i++) {
+      data.setUint8(at + i, s.codeUnitAt(i));
+    }
+  }
+
+  text(0, 'RIFF');
+  data.setUint32(4, 36 + samples * 2, Endian.little);
+  text(8, 'WAVE');
+  text(12, 'fmt ');
+  data.setUint32(16, 16, Endian.little);
+  data.setUint16(20, 1, Endian.little); // PCM
+  data.setUint16(22, 1, Endian.little); // mono
+  data.setUint32(24, rate, Endian.little);
+  data.setUint32(28, rate * 2, Endian.little);
+  data.setUint16(32, 2, Endian.little);
+  data.setUint16(34, 16, Endian.little);
+  text(36, 'data');
+  data.setUint32(40, samples * 2, Endian.little);
+  for (var i = 0; i < samples; i++) {
+    final t = i / rate;
+    var value = 0.0;
+    for (final (hz, start, length) in tones) {
+      final at = t - start;
+      if (at < 0 || at > length) continue;
+      // Up in 10 ms, down in the last 30 ms, as on the sound context.
+      final level = at < 0.01 ? at / 0.01 : (at > length - 0.03 ? (length - at) / 0.03 : 1.0);
+      value += sin(2 * pi * hz * at) * _signalVolume * level;
+    }
+    data.setInt16(44 + i * 2, (value.clamp(-1.0, 1.0) * 32767).round(), Endian.little);
+  }
+  return data.buffer.asUint8List();
 }

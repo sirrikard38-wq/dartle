@@ -27,4 +27,14 @@ void main() {
     final local = sound.substring(sound.indexOf('void playFelgaBoing()'));
     expect(local.indexOf('return _boingOnContext();'), lessThan(local.indexOf('web.HTMLAudioElement()')));
   });
+
+  test('a Countdown signal the sound context cannot play is played as a clip', () {
+    final signal = sound.substring(sound.indexOf('void playCountdownSignal('));
+    expect(signal, contains("if (context.state == 'running') return;"));
+    expect(signal, contains('SoundService._letGo(context);'));
+    expect(signal, contains('_playSignalClip(signal);'));
+    // The clip: the same tones, as a WAV file.
+    expect(sound, contains("text(0, 'RIFF');"));
+    expect(sound, contains("web.BlobPropertyBag(type: 'audio/wav')"));
+  });
 }
