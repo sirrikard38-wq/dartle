@@ -1313,7 +1313,7 @@ summary { cursor: pointer; color: var(--muted); }
   display: grid; grid-template-columns: auto auto auto; justify-content: center; align-items: center;
   gap: 10px 18px; max-width: calc(100% - 10mm); margin-top: 4px;
 }
-.felga-name { font-size: min(1.15rem, 4.9vw); font-weight: 700; text-align: center; overflow-wrap: break-word; }
+.felga-name { font-size: min(1.15rem, 4.9vw); font-weight: 700; text-align: center; overflow-wrap: anywhere; }
 .felga-step {
   width: 46px; height: 36px; border: 1px solid var(--line-strong); border-radius: 18px;
   background: none; color: var(--fg); font-weight: 700; font-size: 0.95rem;
@@ -1377,13 +1377,15 @@ summary { cursor: pointer; color: var(--muted); }
 /* A column is never narrower than what is in it (6 digits wide at least). */
 .felga-grid.paid .felga-cell.num { min-width: 6ch; }
 /* A long name breaks between its words; a word only when it alone is too long. */
-.felga-grid.paid .felga-cell.name { max-width: min(8.2em, 27vw); overflow-wrap: break-word; }
+.felga-grid.paid .felga-cell.name { max-width: min(8.2em, 27vw); overflow-wrap: anywhere; }
 /* On a narrow phone the columns come closer, so the whole table fits. */
 .felga-grid.paid { column-gap: clamp(6px, calc((100vw - 300px) / 3), 18px); }
 @media (max-width: 359px) { .felga-grid.paid { font-size: 0.88em; } }
 .felga-cell { font-variant-numeric: tabular-nums; }
 /* A long name breaks between its words; a word only when it alone is too long. */
-.felga-cell.name { font-weight: 700; overflow-wrap: break-word; min-width: 0; }
+/* A name of one long word (no spaces) breaks inside it, only when it has
+   no room - never pushing the table off the screen. */
+.felga-cell.name { font-weight: 700; overflow-wrap: anywhere; min-width: 0; }
 .felga-cell.num { text-align: right; }
 .felga-head { color: var(--muted); font-size: 0.8rem; letter-spacing: 0.04em; text-align: right; }
 /* A money box: four digits wide (wider for a longer number), a grey € after. */
@@ -1830,7 +1832,7 @@ body.money-pad-open { padding-bottom: 240px; }
 
 /* The name at the top of the felgas (and any level with it): a small gold
    crown just over it, in the room above the row (it moves nothing). */
-.felga-leader-name { position: relative; display: inline-block; }
+.felga-leader-name { position: relative; display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
 .felga-crown {
   position: absolute; left: 50%; bottom: 100%; width: 18px; height: 12px; margin-bottom: 1px;
   transform: translateX(-50%); color: #e8bf4e; pointer-events: none;

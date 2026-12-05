@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import '../storage/read_each.dart';
+
 /// One person of Felgalizacija: points (+1 / -1) and the money they paid in.
 class FelgaMember {
   FelgaMember(this.name, {this.points = 0, this.paidCents = 0, this.adjustCents = 0, this.uid});
@@ -509,58 +511,55 @@ class FelgaLedger {
       final days = <FelgaDay>[];
       final periods = <FelgaPeriod>[];
       var beforeReset = true;
-      final lines = (data['history'] as List<Object?>? ?? const []).cast<Map<String, Object?>>();
+      final lines = readEach(data['history'], (d) => d);
       for (var i = 0; i < lines.length; i++) {
         final d = lines[i];
         if (d['reset'] case final String date) {
           beforeReset = false;
           periods.add(FelgaPeriod(id: 'old-$i', from: date, to: date, totals: [
-            for (final MapEntry(:key, :value) in (d['totals'] as Map<String, Object?>? ?? const {}).entries)
-              FelgaTotal(key, felgas: (value as num?)?.toInt() ?? 0),
+            for (final MapEntry(:key, :value) in (readAs<Map<String, Object?>>(d['totals']) ?? const {}).entries)
+              FelgaTotal(key, felgas: readAs<num>(value)?.toInt() ?? 0),
           ]));
         } else if (beforeReset) {
-          days.add(FelgaDay(d['name'] as String, d['date'] as String, (d['count'] as num?)?.toInt() ?? 0));
+          days.addAll(readEach([d], (d) => FelgaDay(d['name'] as String, d['date'] as String, readAs<num>(d['count'])?.toInt() ?? 0)));
         }
       }
-      for (final p in (data['periods'] as List<Object?>? ?? const []).cast<Map<String, Object?>>()) {
-        periods.add(FelgaPeriod(
-          id: p['id'] as String,
-          from: p['from'] as String,
-          to: p['to'] as String,
-          totals: [
-            for (final t in (p['totals'] as List<Object?>? ?? const []).cast<Map<String, Object?>>())
-              FelgaTotal(t['name'] as String,
-                  felgas: (t['felgas'] as num?)?.toInt() ?? 0,
-                  owedCents: (t['owed'] as num?)?.toInt() ?? 0,
-                  paidCents: (t['paid'] as num?)?.toInt() ?? 0),
-          ],
-        ));
-      }
+      periods.addAll(readEach(
+          data['periods'],
+          (p) => FelgaPeriod(
+                id: p['id'] as String,
+                from: p['from'] as String,
+                to: p['to'] as String,
+                totals: readEach(
+                    p['totals'],
+                    (t) => FelgaTotal(t['name'] as String,
+                        felgas: readAs<num>(t['felgas'])?.toInt() ?? 0,
+                        owedCents: readAs<num>(t['owed'])?.toInt() ?? 0,
+                        paidCents: readAs<num>(t['paid'])?.toInt() ?? 0)),
+              )));
       return FelgaLedger(
         // "Club money" (kept as 'club' or 'spent') is no more: left out.
-        leftCents: (data['left'] as num?)?.toInt() ?? 0,
-        priceCents: (data['price'] as num?)?.toInt() ?? defaultPriceCents,
-        password: data['pass'] as String?,
-        members: [
-          for (final m in (data['members'] as List<Object?>? ?? const []).cast<Map<String, Object?>>())
-            FelgaMember(m['name'] as String,
-                points: (m['points'] as num?)?.toInt() ?? 0,
-                paidCents: (m['paid'] as num?)?.toInt() ?? 0,
-                adjustCents: (m['adjust'] as num?)?.toInt() ?? 0,
-                uid: m['uid'] as String?),
-        ],
+        leftCents: readAs<num>(data['left'])?.toInt() ?? 0,
+        priceCents: readAs<num>(data['price'])?.toInt() ?? defaultPriceCents,
+        password: readAs<String>(data['pass']),
+        members: readEach(
+            data['members'],
+            (m) => FelgaMember(m['name'] as String,
+                points: readAs<num>(m['points'])?.toInt() ?? 0,
+                paidCents: readAs<num>(m['paid'])?.toInt() ?? 0,
+                adjustCents: readAs<num>(m['adjust'])?.toInt() ?? 0,
+                uid: readAs<String>(m['uid']))),
         history: days,
         periods: periods,
-        log: [
-          for (final e in (data['log'] as List<Object?>? ?? const []).cast<Map<String, Object?>>())
-            FelgaLogEntry(
-              id: e['id'] as String,
-              at: DateTime.fromMillisecondsSinceEpoch((e['at'] as num).toInt()),
-              who: e['who'] as String? ?? '',
-              what: e['what'] as String? ?? '',
-              args: (e['args'] as Map<String, Object?>?)?.map((k, v) => MapEntry(k, '$v')),
-            ),
-        ],
+        log: readEach(
+            data['log'],
+            (e) => FelgaLogEntry(
+                  id: e['id'] as String,
+                  at: DateTime.fromMillisecondsSinceEpoch((e['at'] as num).toInt()),
+                  who: readAs<String>(e['who']) ?? '',
+                  what: readAs<String>(e['what']) ?? '',
+                  args: readAs<Map<String, Object?>>(e['args'])?.map((k, v) => MapEntry(k, '$v')),
+                )),
       );
     } on Object {
       return FelgaLedger();

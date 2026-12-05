@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import '../felga/felga_online.dart';
+import '../storage/read_each.dart';
 
 /// An answer to "Will you come?": Yes, No, Maybe - and, to a match, "I come
 /// if people are missing".
@@ -601,7 +602,7 @@ class PlanBook {
       if (byMember is! Map) return;
       out['$term'] = {
         for (final MapEntry(key: id, value: mark) in byMember.entries)
-          if (mark is List && mark.length == 2) '$id': PlanMark('${mark[0]}', (mark[1] as num).toInt()),
+          if (mark case [final value, final num at]) '$id': PlanMark('$value', at.toInt()),
       };
     });
     return out;
@@ -611,55 +612,50 @@ class PlanBook {
     if (text == null) return PlanBook();
     try {
       final data = jsonDecode(text) as Map<String, Object?>;
+      List<Object?> list(String key) => readAs<List<Object?>>(data[key]) ?? const [];
       return PlanBook(
-        password: data['pass'] as String?,
-        members: [
-          for (final m in (data['members'] as List<Object?>? ?? const []).cast<Map<String, Object?>>())
-            PlanMember(
+        password: readAs<String>(data['pass']),
+        members: readEach(
+            data['members'],
+            (m) => PlanMember(
                 id: m['id'] as String,
-                name: m['name'] as String? ?? '',
-                uid: m['uid'] as String?,
-                extra: [for (final x in m['extra'] as List<Object?>? ?? const []) (x as num).toInt()],
-                quiet: m['quiet'] == true),
-        ],
-        slots: [
-          for (final s in (data['slots'] as List<Object?>? ?? const []).cast<Map<String, Object?>>())
-            PlanSlot(
+                name: readAs<String>(m['name']) ?? '',
+                uid: readAs<String>(m['uid']),
+                extra: [for (final x in readAs<List<Object?>>(m['extra']) ?? const []) if (x is num) x.toInt()],
+                quiet: m['quiet'] == true)),
+        slots: readEach(
+            data['slots'],
+            (s) => PlanSlot(
                 id: s['id'] as String,
                 weekday: (s['day'] as num).toInt(),
                 time: s['time'] as String,
-                place: s['place'] as String? ?? '',
-                since: s['since'] as String? ?? '2000-01-01',
-                only: s['only'] as String?),
-        ],
-        matches: [
-          for (final m in (data['matches'] as List<Object?>? ?? const []).cast<Map<String, Object?>>())
-            PlanMatch(
+                place: readAs<String>(s['place']) ?? '',
+                since: readAs<String>(s['since']) ?? '2000-01-01',
+                only: readAs<String>(s['only']))),
+        matches: readEach(
+            data['matches'],
+            (m) => PlanMatch(
                 id: m['id'] as String,
                 date: m['date'] as String,
                 time: m['time'] as String,
-                place: m['place'] as String? ?? ''),
-        ],
+                place: readAs<String>(m['place']) ?? '')),
         votes: _readMarks(data['votes']),
         came: _readMarks(data['came']),
-        removed: {for (final key in data['removed'] as List<Object?>? ?? const []) '$key'},
-        announced: {for (final id in data['announced'] as List<Object?>? ?? const []) '$id'},
-        fromFelga: {for (final name in data['fromFelga'] as List<Object?>? ?? const []) '$name'},
-        places: [
-          for (final p in (data['places'] as List<Object?>? ?? const []).cast<Map<String, Object?>>())
-            PlanPlace(id: p['id'] as String, name: p['name'] as String? ?? ''),
-        ],
-        times: [for (final t in data['times'] as List<Object?>? ?? const []) '$t'],
-        foods: [
-          for (final f in (data['foods'] as List<Object?>? ?? const []).cast<Map<String, Object?>>())
-            PlanFood(id: f['id'] as String, match: f['match'] as String? ?? '', name: f['name'] as String? ?? ''),
-        ],
+        removed: {for (final key in list('removed')) '$key'},
+        announced: {for (final id in list('announced')) '$id'},
+        fromFelga: {for (final name in list('fromFelga')) '$name'},
+        places: readEach(data['places'], (p) => PlanPlace(id: p['id'] as String, name: readAs<String>(p['name']) ?? '')),
+        times: [for (final t in list('times')) '$t'],
+        foods: readEach(
+            data['foods'],
+            (f) => PlanFood(
+                id: f['id'] as String, match: readAs<String>(f['match']) ?? '', name: readAs<String>(f['name']) ?? '')),
         pollWeek: switch (data['pollWeek']) {
           [final value, final num at] => PlanMark('$value', at.toInt()),
           _ => null,
         },
         noTraining: {
-          for (final MapEntry(key: week, value: mark) in (data['noTraining'] as Map<String, Object?>? ?? const {}).entries)
+          for (final MapEntry(key: week, value: mark) in (readAs<Map<String, Object?>>(data['noTraining']) ?? const {}).entries)
             if (mark case [final value, final num at]) week: PlanMark('$value', at.toInt()),
         },
       );

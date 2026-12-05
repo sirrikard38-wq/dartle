@@ -191,6 +191,15 @@ Future<FelgaCopy> syncFelga(FelgaRemote remote, String key, FelgaCopy mine, {Sha
       return copy; // refused with nothing there: not set up online
     }
     if (theirs.isNote) return copy; // not a Felgalizacija: never written over
+    // Online a book no phone can read (broken, or not a book at all): never
+    // taken in - read as an empty one it would empty this phone and then
+    // every phone. This phone's own good copy goes over it instead.
+    if (!bookReadable(theirs.book)) {
+      if (!bookReadable(copy.book)) return copy;
+      final next = theirs.rev + 1;
+      if (await remote.push(key, RemoteFelga(copy.name, copy.book, next))) return copy.sentAs(next);
+      continue;
+    }
     if (theirs.rev != copy.rev) copy = copy.on(theirs, kind: kind);
     if (!copy.changed) return copy;
     final next = theirs.rev + 1;
@@ -421,4 +430,15 @@ String sha256Hex(List<int> message) {
     h[7] = (h[7] + hh) & mask;
   }
   return [for (final v in h) v.toRadixString(16).padLeft(8, '0')].join();
+}
+
+/// Whether [book] is a book at all (a Felgalizacija's or a Plan's): an object
+/// with its list of members. Anything else online is never taken in.
+bool bookReadable(String book) {
+  try {
+    final data = jsonDecode(book);
+    return data is Map && data['members'] is List;
+  } on Object {
+    return false;
+  }
 }
