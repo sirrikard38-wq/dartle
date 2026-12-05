@@ -123,7 +123,10 @@ void _keepCopy(FelgaEntry entry, FelgaCopy copy) {
   }
 }
 
-bool _syncing = false, _syncAgain = false;
+/// The Felgalizacije being brought together with the one online now, and
+/// those to be once more when that is done (each on its own: one changed
+/// while another is on its way is not left waiting).
+final Set<String> _syncing = {}, _syncAgain = {};
 Timer? _syncTimer;
 
 /// The open page, told that something came in from another phone: [book]
@@ -143,13 +146,13 @@ Future<void> _syncOpen() => _sync(_open);
 /// With no connection nothing happens: the next change or check tries again.
 /// What changed here while it was on its way is kept too.
 Future<void> _sync(FelgaEntry entry) async {
-  if (_syncing) {
-    _syncAgain = true;
+  if (_syncing.contains(entry.id)) {
+    _syncAgain.add(entry.id);
     return;
   }
   final remote = felgaRemote();
   if (remote == null || !felgaList().any((e) => e.id == entry.id)) return;
-  _syncing = true;
+  _syncing.add(entry.id);
   try {
     var before = _copyOf(entry);
     final start = FelgaLedger.fromJson(before.book);
@@ -210,13 +213,10 @@ Future<void> _sync(FelgaEntry entry) async {
   } on Object {
     // No connection (or not set up online): tried again later.
   } finally {
-    _syncing = false;
+    _syncing.remove(entry.id);
     // Someone who came in on another phone: in the club's Plan too.
     planFollowFelga(entry.password);
-    if (_syncAgain) {
-      _syncAgain = false;
-      _syncSoon(Duration.zero);
-    }
+    if (_syncAgain.remove(entry.id)) Timer.run(() => _sync(entry));
   }
 }
 
@@ -701,6 +701,8 @@ web.HTMLElement buildFelgaScreen(ViewContext ctx) {
     // name), and right of +1 an x to take the name out - seen only while the
     // + is open (an X); its room is always kept (an empty column on the left
     // too), so nothing moves. Under them the box for a new one, and the +.
+    // In a club the x throws out of the whole club.
+    final inClub = clubHas(_open.password);
     fill(namesPart, [
       if (anyone)
         el('div', cls: 'felga-names', children: [
@@ -712,12 +714,25 @@ web.HTMLElement buildFelgaScreen(ViewContext ctx) {
               memberLine(member),
             ]),
             step(member, 1),
-            button('', cls: 'felga-remove', ariaLabel: tr('Throw {name} out', {'name': member.name}), onPressed: (_) {
-              _ask(tr('Do you want to throw {name} out of the Felgalizacija?', {'name': member.name}), () {
+            button('',
+                cls: 'felga-remove',
+                ariaLabel: inClub
+                    ? tr('Throw {name} out of the club', {'name': member.name})
+                    : tr('Throw {name} out', {'name': member.name}), onPressed: (_) {
+              _ask(
+                  inClub
+                      ? tr('Do you want to throw {name} out of the club?', {'name': member.name})
+                      : tr('Do you want to throw {name} out of the Felgalizacija?', {'name': member.name}), () {
                 ledger.remove(member);
                 note('remove', {'member': member.name});
                 _flashes.removeWhere((f) => f.member == member);
                 changed();
+                // In a club: out of the whole club - its Plan too - and a new
+                // club password.
+                if (inClub) {
+                  clubThrowOut(ctx, _open.password, name: member.name, uid: member.uid, felgaId: _open.id);
+                  return;
+                }
                 // Someone thrown out: a new password, so the old one lets
                 // nobody back in (the others stay in and see the new one).
                 clubChangePassword(ctx, felgaId: _open.id).then((next) {
@@ -2228,3 +2243,24 @@ void felgaUndoBar(String message, void Function() undo, {Duration lasts = const 
 
 /// [id]'s password changed to [to] (a new random one when none).
 Future<String?> felgaChangePassword(ViewContext ctx, String id, {String? to}) => _changePassword(ctx, id, to: to);
+
+/// [name] - or the name of [uid], their account, when it has one - thrown
+/// out of the Felgalizacija with [password] on this phone, as its x does (in
+/// the log as thrown out, so they are not taken back in on their own). False
+/// when there is no such Felgalizacija or name.
+bool felgaThrowOut(String password, {required String name, String? uid}) {
+  final entry = felgaList().where((e) => e.password == password).firstOrNull;
+  if (entry == null) return false;
+  final ledger = (_ledgerId == entry.id ? _ledger : null) ?? FelgaLedger.fromJson(_read(entry.storageKey));
+  final key = name.trim().toLowerCase();
+  final member = (uid == null ? null : ledger.memberOf(uid)) ??
+      ledger.members.where((m) => m.name.trim().toLowerCase() == key).firstOrNull;
+  if (member == null) return false;
+  ledger.remove(member);
+  ledger.note(_who(ledger), 'remove', {'member': member.name});
+  _flashes.removeWhere((f) => f.member == member);
+  _write(entry.storageKey, ledger.toJson());
+  _redrawLog?.call();
+  _sync(entry);
+  return true;
+}

@@ -93,4 +93,19 @@ void main() {
     final css = File('web/styles.css').readAsStringSync();
     expect(css, contains('.plan-vote.on .plan-pick-count { background: var(--ink); color: var(--white); }'));
   });
+
+  test('in a club the x throws out of the whole club: its Plan and Felgalizacija, and a new club password', () {
+    expect(club, contains('felgaThrowOut(password, name: name, uid: uid);'));
+    expect(club, contains('planThrowOut(password, name: name, uid: uid);'));
+    expect(club.indexOf('planThrowOut(password, name: name, uid: uid);'),
+        lessThan(club.indexOf('final next = await clubChangePassword(ctx, planId: planId, felgaId: felgaId);')),
+        reason: 'thrown out before the new password goes in the books');
+    expect(felga, contains('final inClub = clubHas(_open.password);'));
+    expect(felga, contains("tr('Throw {name} out of the club', {'name': member.name})"));
+    expect(felga, contains('clubThrowOut(ctx, _open.password, name: member.name, uid: member.uid, felgaId: _open.id);'));
+    expect(plan, contains("tr('Throw {name} out of the club', {'name': m.name})"));
+    expect(plan, contains('clubThrowOut(ctx, passwordNow(), name: m.name, uid: m.uid, planId: entry.id);'));
+    // Never brought back into the Plan from the Felgalizacija.
+    expect(plan, contains('book.fromFelga'));
+  });
 }

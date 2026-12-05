@@ -328,3 +328,15 @@ Future<void> joinClub(ViewContext ctx, String password, {Future<void> Function(b
     stacked: true,
   );
 }
+
+/// [name] (with [uid], their account, when they have one) thrown out of the
+/// club of [password] - pressed in its Plan ([planId]) or its Felgalizacija
+/// ([felgaId]): out of both, and the club gets a new password, so the old one
+/// lets them back into neither. Their phone drops both when it next looks.
+Future<void> clubThrowOut(ViewContext ctx, String password,
+    {required String name, String? uid, String? planId, String? felgaId}) async {
+  felgaThrowOut(password, name: name, uid: uid);
+  planThrowOut(password, name: name, uid: uid);
+  final next = await clubChangePassword(ctx, planId: planId, felgaId: felgaId);
+  if (next != null) ctx.toast(tr('Password changed'));
+}

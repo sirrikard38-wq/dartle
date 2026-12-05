@@ -457,4 +457,6 @@ const Map<String, String> croatian = {
   'You are no longer a member of the Plan.': 'Više nisi član Plana.',
   'You are no longer a member of the Plan {name}.': 'Više nisi član Plana {name}.',
   '{name} is already in it.': '{name} je već unutra.',
+  'Throw {name} out of the club': 'Izbaci {name} iz kluba',
+  'Do you want to throw {name} out of the club?': 'Želiš li izbaciti {name} iz kluba?',
 };

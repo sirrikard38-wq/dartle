@@ -732,7 +732,45 @@ class PlanBook {
     final week = mine.pollWeek;
     if (week != null && (out.pollWeek == null || week.at > out.pollWeek!.at)) out.pollWeek = week;
     if (mine.password != base.password) out.password = mine.password;
+    out.oneEach();
     return out;
+  }
+
+  /// One person in it twice - brought in from the Felgalizacija on one phone
+  /// (an id "felga:...") while they joined on another: the same account, or
+  /// the same name where one of them came from the Felgalizacija and their
+  /// accounts do not differ. The one they joined as is kept (their votes are
+  /// under its id); the other's votes and confirmations go over to it where it
+  /// has none, and the other goes. True when one went.
+  bool oneEach() {
+    var changed = false;
+    String key(PlanMember m) => m.name.trim().toLowerCase();
+    bool fromFelgalizacija(PlanMember m) => m.id.startsWith('felga:');
+    bool same(PlanMember a, PlanMember b) =>
+        (a.uid != null && a.uid == b.uid) ||
+        ((fromFelgalizacija(a) || fromFelgalizacija(b)) &&
+            key(a) == key(b) &&
+            (a.uid == null || b.uid == null || a.uid == b.uid));
+    for (var i = 0; i < members.length; i++) {
+      for (var j = i + 1; j < members.length; j++) {
+        final (a, b) = (members[i], members[j]);
+        if (!same(a, b)) continue;
+        final keep = fromFelgalizacija(a) && !fromFelgalizacija(b) ? b : a;
+        final gone = identical(keep, a) ? b : a;
+        keep.uid ??= gone.uid;
+        for (final marks in [votes, came]) {
+          for (final byMember in marks.values) {
+            final mark = byMember.remove(gone.id);
+            if (mark != null) byMember.putIfAbsent(keep.id, () => mark);
+          }
+        }
+        members.remove(gone);
+        changed = true;
+        i = -1; // from the start again
+        break;
+      }
+    }
+    return changed;
   }
 }
 

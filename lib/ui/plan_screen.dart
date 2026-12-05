@@ -226,7 +226,10 @@ bool _takeClubMembers(PlanEntry entry) {
   if (mine == null) return false; // no book of the Plan here (yet)
   final people = [for (final m in FelgaLedger.fromJson(text).members) (name: m.name, uid: m.uid)];
   final book = PlanBook.fromJson(mine);
-  if (!book.takeFelgaMembers(people)) return false;
+  // Brought in, and anyone in it twice (brought in here as they joined
+  // elsewhere) made one.
+  final took = book.takeFelgaMembers(people);
+  if (!book.oneEach() && !took) return false;
   _write(entry.storageKey, book.toJson());
   if (_bookId == entry.id) {
     _book = book;
@@ -452,6 +455,9 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
     return el('main', cls: 'screen felga plan');
   }
   _player = ctx.game.playerName;
+  // Its password as it is now (it changes), and whether it is a club's.
+  String passwordNow() => planList().where((e) => e.id == entry.id).firstOrNull?.password ?? entry.password;
+  bool inClub() => clubHas(passwordNow());
   final body = el('div', cls: 'plan-body');
   late final web.HTMLElement screen;
 
@@ -1302,11 +1308,24 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
             name,
             countCell(m, matches: false),
             countCell(m, matches: true),
-            _cross(tr('Throw {name} out', {'name': m.name}), () {
-              felgaAsk(tr('Do you want to throw {name} out of the Plan?', {'name': m.name}), () {
+            _cross(
+                inClub()
+                    ? tr('Throw {name} out of the club', {'name': m.name})
+                    : tr('Throw {name} out', {'name': m.name}), () {
+              final club = inClub();
+              felgaAsk(
+                  club
+                      ? tr('Do you want to throw {name} out of the club?', {'name': m.name})
+                      : tr('Do you want to throw {name} out of the Plan?', {'name': m.name}), () {
                 book.members.removeWhere((x) => x.id == m.id);
                 changed();
                 draw();
+                // In a club: out of the whole club - its Felgalizacija too -
+                // and a new club password.
+                if (club) {
+                  clubThrowOut(ctx, passwordNow(), name: m.name, uid: m.uid, planId: entry.id);
+                  return;
+                }
                 // Someone with their own phone in it thrown out: a new password,
                 // so the old one lets nobody back in (the others stay in and
                 // see the new one; their phone drops the Plan).
@@ -1919,3 +1938,24 @@ void planFollowFelga(String password) {
 
 /// This phone's name in the Plan [entry] (null when it has none).
 String? planMyName(PlanEntry entry, String player) => _mine(PlanBook.fromJson(_read(entry.storageKey)), player)?.name;
+
+/// [name] - or the name of [uid], their account, when it has one - thrown
+/// out of the Plan with [password] on this phone, as its x does; never
+/// brought back in from the Felgalizacija. False when there is no such Plan
+/// or name.
+bool planThrowOut(String password, {required String name, String? uid}) {
+  final entry = planList().where((e) => e.password == password).firstOrNull;
+  if (entry == null) return false;
+  final book = _bookOf(entry);
+  final key = name.trim().toLowerCase();
+  final member = (uid == null ? null : book.memberOf(uid)) ??
+      book.members.where((m) => m.name.trim().toLowerCase() == key).firstOrNull;
+  book.fromFelga
+    ..add(key)
+    ..addAll([if (member != null) member.name.trim().toLowerCase()]);
+  if (member != null) book.members.remove(member);
+  _write(entry.storageKey, book.toJson());
+  _cameIn?.call();
+  _sync(entry, _player);
+  return member != null;
+}

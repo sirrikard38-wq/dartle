@@ -448,7 +448,7 @@ void main() {
     final screen = File('lib/ui/plan_screen.dart').readAsStringSync();
     expect(screen, contains('if (planTakenOut(before.book, after.book, me)) {'));
     expect(screen, contains("tr('You are no longer a member of the Plan {name}.'"));
-    final out = screen.indexOf("felgaAsk(tr('Do you want to throw {name} out of the Plan?'");
+    final out = screen.indexOf("tr('Do you want to throw {name} out of the Plan?'");
     expect(screen.indexOf('clubChangePassword(ctx, planId: entry.id).then((next) {', out), greaterThan(out));
   });
 
@@ -456,5 +456,31 @@ void main() {
     final screen = File('lib/ui/plan_screen.dart').readAsStringSync();
     expect(screen, contains('final Set<String> _syncing = {}, _again = {};'));
     expect(screen, contains('if (_again.remove(entry.id)) Timer.run(() => _sync(entry, player));'));
+  });
+
+  test('one person brought in from the Felgalizacija here while joining elsewhere is in the Plan once', () {
+    final base = PlanBook()..members.add(PlanMember(id: 'a', name: 'Ana', uid: 'ua'));
+    // Here: Bruno came in from the Felgalizacija (with his account).
+    final mine = PlanBook.fromJson(base.toJson())..takeFelgaMembers([(name: 'Bruno', uid: 'ub')]);
+    // Online: Bruno joined the Plan on his own phone, and voted.
+    final theirs = PlanBook.fromJson(base.toJson())
+      ..members.add(PlanMember(id: 'b', name: 'Bruno', uid: 'ub'))
+      ..vote('m:x', 'b', PlanVote.yes);
+    mine.vote('m:y', 'felga:bruno', PlanVote.no);
+    final out = PlanBook.merged(base, mine, theirs);
+    expect(out.members.map((m) => m.id), ['a', 'b'], reason: 'the one he joined as kept');
+    expect(out.voteOf('m:x', 'b'), PlanVote.yes);
+    expect(out.voteOf('m:y', 'b'), PlanVote.no, reason: 'the vote under the other goes over');
+    // The same name from the Felgalizacija, no account on either: one too.
+    final named = PlanBook()
+      ..members.add(PlanMember(id: 'x', name: 'Ivo'))
+      ..members.add(PlanMember(id: 'felga:ivo', name: 'ivo '));
+    expect(named.oneEach(), isTrue);
+    expect(named.members.single.id, 'x');
+    // Two people of one name with different accounts stay two.
+    final two = PlanBook()
+      ..members.add(PlanMember(id: 'x', name: 'Ivo', uid: 'u1'))
+      ..members.add(PlanMember(id: 'felga:ivo', name: 'Ivo', uid: 'u2'));
+    expect(two.oneEach(), isFalse);
   });
 }
