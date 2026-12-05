@@ -1,0 +1,86 @@
+import 'plan_book.dart';
+
+/// What the push job (`tool/push.dart`) tells a phone: [title] and [body], and
+/// [tag] (a second one of the same tag takes the first one's place on it).
+class PlanNotice {
+  const PlanNotice({required this.token, required this.title, required this.body, required this.tag});
+
+  final String token;
+  final String title;
+  final String body;
+  final String tag;
+}
+
+/// The time on the team's clock (Croatia) at [utc]: one hour ahead of UTC,
+/// two in summer time (from the last Sunday of March to the last Sunday of
+/// October, changing at 01:00 UTC). Given as a plain local [DateTime].
+DateTime zagrebTime(DateTime utc) {
+  final u = utc.toUtc();
+  DateTime lastSunday(int month) {
+    var day = DateTime.utc(u.year, month + 1, 1).subtract(const Duration(days: 1));
+    while (day.weekday != DateTime.sunday) {
+      day = day.subtract(const Duration(days: 1));
+    }
+    return DateTime.utc(day.year, day.month, day.day, 1);
+  }
+
+  final summer = !u.isBefore(lastSunday(3)) && u.isBefore(lastSunday(10));
+  final t = u.add(Duration(hours: summer ? 2 : 1));
+  return DateTime(t.year, t.month, t.day, t.hour, t.minute, t.second);
+}
+
+/// The daily reminder is sent from 12:00 (once a day: the job keeps which
+/// day it was sent), never after 21:00 - a job that ran late does not wake
+/// anyone.
+bool remindNow(DateTime local) => local.hour >= 12 && local.hour < 21;
+
+/// New trainings are told between 08:00 and 22:00 only.
+bool announceNow(DateTime local) => local.hour >= 8 && local.hour < 22;
+
+/// The reminder at noon ([PlanBook.toRemind]) for each member of [book] whose
+/// phone can be told: what they have not answered yet.
+List<PlanNotice> planReminders(PlanBook book, String planName, DateTime now) => [
+      for (final member in book.toRemind(now))
+        if (member.push case final token?)
+          () {
+            final owed = book.unanswered(member.id, now);
+            final matches = owed.matches.length;
+            final what = [
+              if (owed.training) 'trening',
+              if (matches == 1) 'utakmicu' else if (matches > 1) 'utakmice',
+            ].join(' i ');
+            return PlanNotice(
+              token: token,
+              title: 'Plan · $planName',
+              body: 'Hej ${member.name}, čeka se tvoj glas za $what. 🎯',
+              tag: 'remind',
+            );
+          }(),
+    ];
+
+const List<String> _days = ['ponedjeljak', 'utorak', 'srijeda', 'četvrtak', 'petak', 'subota', 'nedjelja'];
+
+/// The trainings agreed and not told yet ([PlanBook.toAnnounce]), each told
+/// to every member whose phone can be; [terms] are to be marked as told
+/// ([PlanBook.markAnnounced]) once sent.
+({List<PlanNotice> notices, List<PlanTerm> terms}) planAnnouncements(PlanBook book, String planName, DateTime now) {
+  final terms = book.toAnnounce(now);
+  final notices = <PlanNotice>[];
+  for (final term in terms) {
+    final slot = book.slotOf(term);
+    final day = term.start;
+    final when = '${_days[day.weekday - 1]} ${day.day}.${day.month}. u ${slot?.time ?? ''}';
+    final place = (slot?.place ?? '').trim();
+    for (final member in book.listeners) {
+      if (member.push case final token?) {
+        notices.add(PlanNotice(
+          token: token,
+          title: 'Plan · $planName',
+          body: 'Trening je dogovoren: $when${place.isEmpty ? '' : ' · $place'}',
+          tag: 'training-${slot?.id ?? term.key}',
+        ));
+      }
+    }
+  }
+  return (notices: notices, terms: terms);
+}

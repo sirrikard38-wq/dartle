@@ -13,6 +13,7 @@ import 'felga_screen.dart';
 import 'menu_add.dart';
 import 'modal.dart';
 import 'online_setup.dart';
+import 'push.dart';
 import 'tab_reorder.dart';
 import 'view_context.dart';
 
@@ -455,6 +456,9 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
     return el('main', cls: 'screen felga plan');
   }
   _player = ctx.game.playerName;
+  // Told things on this phone: its address on its member here too (a Plan
+  // joined since, say).
+  if (pushState() == PushState.on) Timer.run(() => planSetPush(pushToken()!, _player));
   // Its password as it is now (it changes), and whether it is a club's.
   String passwordNow() => planList().where((e) => e.id == entry.id).firstOrNull?.password ?? entry.password;
   bool inClub() => clubHas(passwordNow());
@@ -1545,6 +1549,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
 
   return screen = el('main', cls: 'screen felga plan', children: [
     _top(ctx, entry),
+    if (_pushLine(entry) case final line?) line,
     body,
     button(tr('Leave Plan'), cls: 'felga-delete', focusKey: 'plan-leave', onPressed: (_) {
       felgaAsk(tr('Are you sure you want to leave the Plan? You can always join again later with the password.'),
@@ -1657,6 +1662,12 @@ web.HTMLElement _top(ViewContext ctx, PlanEntry entry) {
                 mine.quiet = !on;
                 _write(entry.storageKey, book.toJson());
                 _syncSoon();
+                // Turned on where this phone is not told things yet: asked now.
+                if (on && pushState() == PushState.off) {
+                  pushTurnOn().then((state) {
+                    if (state == PushState.on) planSetPush(pushToken()!, _player);
+                  });
+                }
               }),
             ]),
           el('div', cls: 'felga-pass-line', children: [passWord, passPlus]),
@@ -1958,4 +1969,59 @@ bool planThrowOut(String password, {required String name, String? uid}) {
   _cameIn?.call();
   _sync(entry, _player);
   return member != null;
+}
+
+// ------------------------------------------------------------------ push
+
+/// This phone's push address [token] on its member in every Plan here (where
+/// it is not already), each then synced: the daily job finds it there.
+void planSetPush(String token, String player) {
+  for (final entry in planList()) {
+    final book = _bookId == entry.id && _book != null ? _book! : PlanBook.fromJson(_read(entry.storageKey));
+    final mine = _mine(book, player);
+    if (mine == null || mine.push == token) continue;
+    mine.push = token;
+    _write(entry.storageKey, book.toJson());
+    unawaited(_sync(entry, player));
+  }
+}
+
+/// Under the top of the Plan, while this phone is not told things yet (and
+/// its member did not turn the notifications off): a button that turns
+/// them on - or why it cannot be. Turned on, "Notifications are on" comes
+/// in its place, the line as tall, so nothing under it moves.
+web.HTMLElement? _pushLine(PlanEntry entry) {
+  final mine = _mine(_bookOf(entry), _player);
+  if (mine == null || mine.quiet) return null;
+  final line = el('div', cls: 'plan-push');
+  void say(String text) => line
+    ..textContent = ''
+    ..append(el('p', cls: 'plan-push-note', text: text));
+  switch (pushState()) {
+    case PushState.on || PushState.unsupported:
+      return null;
+    case PushState.blocked:
+      say(tr('Notifications are blocked on this phone: allow them for Dartle in its settings.'));
+    case PushState.homeScreenFirst:
+      say(tr('To get notifications on an iPhone, add Dartle to the Home Screen and open it from there.'));
+    case PushState.off:
+      late final web.HTMLButtonElement turnOn;
+      turnOn = button(tr('Turn on notifications'), cls: 'cta secondary plan-push-btn', focusKey: 'plan-push',
+          onPressed: (_) async {
+        turnOn.disabled = true;
+        final now = await pushTurnOn();
+        switch (now) {
+          case PushState.on:
+            planSetPush(pushToken()!, _player);
+            say(tr('Notifications are on.'));
+          case PushState.blocked:
+            say(tr('Notifications are blocked on this phone: allow them for Dartle in its settings.'));
+          default:
+            turnOn.disabled = false;
+            _ctx?.toast(tr('Notifications could not be turned on: try again.'));
+        }
+      });
+      line.append(turnOn);
+  }
+  return line;
 }

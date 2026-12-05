@@ -36,6 +36,7 @@ export 'src/game/game_mode.dart';
 export 'src/felga/felga_ledger.dart';
 export 'src/felga/felga_online.dart';
 export 'src/plan/plan_book.dart';
+export 'src/plan/plan_push.dart';
 export 'src/game/number_input.dart';
 export 'src/game/tutorial_session.dart';
 export 'src/i18n/i18n.dart';

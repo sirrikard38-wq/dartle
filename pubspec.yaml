@@ -1,4 +1,4 @@
-﻿name: dartle
+name: dartle
 description: Darts checkout trainer - learn standard 501 checkout routes, Wordle-style.
 version: 0.1.0
 publish_to: none
@@ -10,5 +10,7 @@ dependencies:
   web: ^1.1.0
 
 dev_dependencies:
+  googleapis_auth: ^2.4.0
+  http: ^1.6.0
   lints: ^5.0.0
   test: ^1.25.0

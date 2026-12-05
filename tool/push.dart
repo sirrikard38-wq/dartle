@@ -1,0 +1,165 @@
+// The Plan's push notifications, sent by a GitHub job every 30 minutes
+// (.github/workflows/push.yml):
+//
+//  * from 12:00 (Croatian time), once a day: everyone who has not voted
+//    yet is reminded ([planReminders]);
+//  * between 08:00 and 22:00: a training agreed since is told to everyone
+//    ([planAnnouncements]) and marked as told in its Plan, online.
+//
+// It reads every Plan online with the project's service account (the
+// GitHub secret FIREBASE_SERVICE_ACCOUNT, which never leaves GitHub) and
+// sends through Firebase Cloud Messaging. Run by hand with a name
+// (PUSH_TEST_TO), it only sends a test notification to that member.
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:dartle/dartle.dart';
+import 'package:googleapis_auth/auth_io.dart';
+import 'package:http/http.dart' as http;
+
+const String project = 'dartle-a5145';
+const String appLink = 'https://sirrikard38-wq.github.io/dartle/';
+
+Future<void> main() async {
+  final account = Platform.environment['FIREBASE_SERVICE_ACCOUNT'] ?? '';
+  if (account.trim().isEmpty) {
+    stdout.writeln('No FIREBASE_SERVICE_ACCOUNT: nothing sent.');
+    return;
+  }
+  final database = (jsonDecode(File('web/online.json').readAsStringSync()) as Map)['databaseUrl'] as String;
+  final client = await clientViaServiceAccount(ServiceAccountCredentials.fromJson(account), const [
+    'https://www.googleapis.com/auth/firebase.database',
+    'https://www.googleapis.com/auth/firebase.messaging',
+    'https://www.googleapis.com/auth/userinfo.email',
+  ]);
+  try {
+    await _run(client, database, (Platform.environment['PUSH_TEST_TO'] ?? '').trim());
+  } finally {
+    client.close();
+  }
+}
+
+Future<void> _run(http.Client client, String database, String testTo) async {
+  final now = zagrebTime(DateTime.now().toUtc());
+  stdout.writeln('Croatian time: $now');
+  final places = await _get(client, '$database/felga.json');
+  if (places is! Map) {
+    stdout.writeln('Nothing online.');
+    return;
+  }
+  // Every Plan online: its address, name, book and how many times it was written.
+  final plans = <({String key, String name, PlanBook book, int rev})>[];
+  for (final MapEntry(:key, :value) in places.entries) {
+    if (value is! Map || value['book'] is! String || value['rev'] is! num) continue;
+    try {
+      final data = jsonDecode(value['book'] as String);
+      if (data is! Map || data['kind'] != 'plan') continue;
+      plans.add((
+        key: '$key',
+        name: '${value['name'] ?? 'Plan'}',
+        book: PlanBook.fromJson(value['book'] as String),
+        rev: (value['rev'] as num).toInt(),
+      ));
+    } on Object {
+      continue; // not a Plan, or unreadable
+    }
+  }
+  stdout.writeln('${plans.length} Plans online.');
+
+  if (testTo.isNotEmpty) {
+    var sent = 0;
+    for (final plan in plans) {
+      for (final m in plan.book.members) {
+        if (m.push != null && m.name.trim().toLowerCase() == testTo.toLowerCase()) {
+          if (await _send(client, PlanNotice(
+              token: m.push!, title: 'Plan · ${plan.name}', body: 'Probna obavijest: radi! 🎯', tag: 'test'))) {
+            sent++;
+          }
+        }
+      }
+    }
+    stdout.writeln('Test: $sent sent to "$testTo".');
+    return;
+  }
+
+  // The reminder, once a day from noon.
+  if (remindNow(now)) {
+    final day = planDate(now);
+    final log = '$database/pushlog/$day.json';
+    if (await _get(client, log) == null) {
+      var sent = 0;
+      for (final plan in plans) {
+        for (final notice in planReminders(plan.book, plan.name, now)) {
+          if (await _send(client, notice)) sent++;
+        }
+      }
+      await client.put(Uri.parse(log), body: jsonEncode({'at': DateTime.now().toUtc().toIso8601String(), 'sent': sent}));
+      stdout.writeln('Reminders: $sent sent.');
+    } else {
+      stdout.writeln('Reminders: already sent today.');
+    }
+  }
+
+  // Trainings agreed since: told, then marked as told in the Plan online.
+  if (announceNow(now)) {
+    for (final plan in plans) {
+      final (:notices, :terms) = planAnnouncements(plan.book, plan.name, now);
+      if (terms.isEmpty) continue;
+      if (!await _markTold(client, database, plan.key, terms, now)) continue; // changed meanwhile: next time
+      var sent = 0;
+      for (final notice in notices) {
+        if (await _send(client, notice)) sent++;
+      }
+      stdout.writeln('Plan ${plan.key.substring(0, 6)}…: ${terms.length} trainings told, $sent sent.');
+    }
+  }
+}
+
+/// Marks [terms] as told in the Plan at [key] - on the book as it is online
+/// now, written only if nobody wrote it in between (else false, and it is
+/// tried again on the next run).
+Future<bool> _markTold(http.Client client, String database, String key, List<PlanTerm> terms, DateTime now) async {
+  final url = Uri.parse('$database/felga/$key.json');
+  final read = await client.get(url, headers: {'X-Firebase-ETag': 'true'});
+  final tag = read.headers['etag'];
+  final record = jsonDecode(read.body);
+  if (read.statusCode != 200 || tag == null || record is! Map) return false;
+  final book = PlanBook.fromJson(record['book'] as String);
+  for (final term in book.toAnnounce(now)) {
+    if (terms.any((t) => t.key == term.key)) book.markAnnounced(term);
+  }
+  final wrote = await client.put(url,
+      headers: {'if-match': tag},
+      body: jsonEncode({'name': record['name'], 'book': book.toJson(), 'rev': (record['rev'] as num).toInt() + 1}));
+  return wrote.statusCode == 200;
+}
+
+Future<Object?> _get(http.Client client, String url) async {
+  final reply = await client.get(Uri.parse(url));
+  if (reply.statusCode != 200) throw HttpException('GET ${reply.statusCode}', uri: Uri.parse(url));
+  return jsonDecode(reply.body);
+}
+
+/// One notification through Firebase Cloud Messaging; false when it did not
+/// go (an address no longer in use, say).
+Future<bool> _send(http.Client client, PlanNotice notice) async {
+  final reply = await client.post(
+    Uri.parse('https://fcm.googleapis.com/v1/projects/$project/messages:send'),
+    headers: {'content-type': 'application/json'},
+    body: jsonEncode({
+      'message': {
+        'token': notice.token,
+        // Data only: the app's service worker shows it (web/sw.js).
+        'data': {'title': notice.title, 'body': notice.body, 'tag': notice.tag, 'link': appLink},
+        'webpush': {
+          'headers': {'Urgency': 'high', 'TTL': '43200'},
+        },
+      },
+    }),
+  );
+  if (reply.statusCode != 200) {
+    stdout.writeln('Not sent (${reply.statusCode}).');
+    return false;
+  }
+  return true;
+}

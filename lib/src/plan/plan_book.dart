@@ -25,7 +25,7 @@ enum PlanVote {
 /// One person of a Plan: a name of their own choosing, and the account (the
 /// device's online sign-in) it belongs to once someone has said "that is me".
 class PlanMember {
-  PlanMember({required this.id, required this.name, this.uid, List<int>? extra, this.quiet = false})
+  PlanMember({required this.id, required this.name, this.uid, List<int>? extra, this.quiet = false, this.push})
       : extra = extra != null && extra.length == 4 ? [...extra] : [0, 0, 0, 0];
 
   /// Never changes (a new name keeps the votes).
@@ -40,6 +40,11 @@ class PlanMember {
   /// Whether they turned the reminders on their phone off (in the settings
   /// of the Plan).
   bool quiet;
+
+  /// Where their phone is told things (its push address, from Firebase Cloud
+  /// Messaging), once they turned the notifications on there; none before.
+  /// Of no use to anyone without the key that sends, so the members may see it.
+  String? push;
 }
 
 /// A training every week: on [weekday] (1 Monday ... 7 Sunday) at [time]
@@ -577,6 +582,7 @@ class PlanBook {
               if (m.uid != null) 'uid': m.uid,
               if (m.extra.any((x) => x != 0)) 'extra': m.extra,
               if (m.quiet) 'quiet': true,
+              if (m.push != null) 'push': m.push,
             },
         ],
         'slots': [
@@ -638,7 +644,8 @@ class PlanBook {
                 name: readAs<String>(m['name']) ?? '',
                 uid: readAs<String>(m['uid']),
                 extra: [for (final x in readAs<List<Object?>>(m['extra']) ?? const []) if (x is num) x.toInt()],
-                quiet: m['quiet'] == true)),
+                quiet: m['quiet'] == true,
+                push: readAs<String>(m['push']))),
         slots: readEach(
             data['slots'],
             (s) => PlanSlot(
@@ -703,7 +710,8 @@ class PlanBook {
     }
 
     items<PlanMember>((b) => b.members, (x) => x.id,
-        (a, b) => a.name == b.name && a.uid == b.uid && a.extra.join(',') == b.extra.join(',') && a.quiet == b.quiet);
+        (a, b) =>
+            a.name == b.name && a.uid == b.uid && a.extra.join(',') == b.extra.join(',') && a.quiet == b.quiet && a.push == b.push);
     items<PlanSlot>((b) => b.slots, (x) => x.id, (a, b) => a.weekday == b.weekday && a.time == b.time && a.place == b.place && a.only == b.only);
     items<String>((b) => b.times, (x) => x, (a, b) => true);
     out.times.sort();

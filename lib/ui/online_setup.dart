@@ -74,3 +74,7 @@ FelgaRemote? felgaRemote() {
   if (config == null || session == null) return null;
   return FirebaseFelgaRemote(config: config, http: BrowserJsonHttp(), session: session);
 }
+
+/// Where things are shared, as read at the start (null: nothing online) -
+/// for the push notifications, which need the same project.
+OnlineConfig? get onlineConfigNow => _config;

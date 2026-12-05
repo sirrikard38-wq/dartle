@@ -1,0 +1,34 @@
+# The Plan's push notifications (tool/push.dart): every 30 minutes - the
+# reminder once a day from 12:00, a training agreed since right away (08-22).
+# "Run workflow" with a name sends that member a test notification only.
+name: Plan notifications
+
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+    inputs:
+      to:
+        description: 'Test: send a test notification to this name only (empty: the usual run)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plan-notifications
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+      - run: dart pub get
+      - run: dart run tool/push.dart
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          PUSH_TEST_TO: ${{ github.event.inputs.to }}

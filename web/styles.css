@@ -2286,3 +2286,9 @@ body.money-pad-open { padding-bottom: 240px; }
 .cd-rest-label { margin-top: 2px !important; }
 .cd-rest-rate { color: var(--muted); font-size: 0.85rem; }
 .cd-rest-count { font-size: 2.2rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+
+/* Plan: "Turn on notifications" under the top, until this phone is told
+   things; then "Notifications are on." in its place, the line as tall. */
+.plan-push { min-height: 54px; display: flex; align-items: center; justify-content: center; margin: 2px 16px 6px; }
+.plan-push-btn { margin: 0; min-width: 0; height: 44px; padding: 0 22px; font-size: 0.95rem; }
+.plan-push-note { margin: 0; text-align: center; font-size: 0.9rem; color: var(--muted); max-width: 34ch; }

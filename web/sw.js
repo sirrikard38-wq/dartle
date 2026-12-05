@@ -131,3 +131,41 @@ async function piece(request) {
     },
   });
 }
+
+// Push notifications (the Plan's reminders, sent by tool/push.dart through
+// Firebase Cloud Messaging): shown here, as the app may be closed. The
+// message's `data` holds the title, the words and where a tap goes.
+self.addEventListener('push', (event) => {
+  let message = {};
+  try {
+    message = event.data ? event.data.json() : {};
+  } catch (_) {
+    message = { data: { body: event.data ? event.data.text() : '' } };
+  }
+  const data = message.data || {};
+  const shown = message.notification || {};
+  const title = data.title || shown.title || 'Dartle';
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: data.body || shown.body || '',
+      icon: 'icons/icon-192.png',
+      badge: 'icons/icon-192.png',
+      tag: data.tag || 'dartle',
+      data: { link: data.link || './' },
+    }),
+  );
+});
+
+// A tap on it: the app, brought forward if it is open, else opened.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const link = new URL((event.notification.data && event.notification.data.link) || './', self.registration.scope).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((open) => {
+      for (const client of open) {
+        if ('focus' in client) return client.focus();
+      }
+      return self.clients.openWindow(link);
+    }),
+  );
+});

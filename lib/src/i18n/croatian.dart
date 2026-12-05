@@ -488,4 +488,11 @@ const Map<String, String> croatian = {
   'New best!': 'Novo najbolje!',
   'New time': 'Novo vrijeme',
   'New segment': 'Novi segment',
+  'Turn on notifications': 'Uključi obavijesti',
+  'Notifications are on.': 'Obavijesti su uključene.',
+  'Notifications are blocked on this phone: allow them for Dartle in its settings.':
+      'Obavijesti su na ovom mobitelu blokirane: dopusti ih za Dartle u postavkama mobitela.',
+  'To get notifications on an iPhone, add Dartle to the Home Screen and open it from there.':
+      'Za obavijesti na iPhoneu dodaj Dartle na početni zaslon i otvori ga odande.',
+  'Notifications could not be turned on: try again.': 'Obavijesti se nisu uključile: pokušaj ponovo.',
 };
