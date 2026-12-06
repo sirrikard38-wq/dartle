@@ -195,8 +195,8 @@ void _redraw() {
   if (_editing == null) _ctx?.rerender();
 }
 
-/// Start: what was picked becomes the round's. A segment typed that is no
-/// segment starts nothing: its line says so.
+/// Start: what was picked becomes the round's, after "Start in" 5 to 1. A
+/// segment typed that is no segment starts nothing: its line says so.
 ///
 /// A new time over a round counts from the next round for sure; asked
 /// whether to drop the round now and start one with it: Yes, a new round
@@ -213,7 +213,7 @@ void _confirm(void Function()? bad) {
   final editing = _editing;
   if (editing == null) {
     _secondsSet = _draftSeconds;
-    return _start(newTarget: true);
+    return _start(newTarget: true, startIn: true); // "Start in" 5 to 1 first
   }
   if (editing == _Edit.segment) {
     _editing = null;

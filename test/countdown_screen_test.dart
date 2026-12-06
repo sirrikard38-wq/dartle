@@ -195,4 +195,9 @@ void main() {
     final modal = File('lib/ui/modal.dart').readAsStringSync();
     expect(modal, contains('final then = _onClose;\n  _onClose = null;\n  then?.call();'));
   });
+
+  test('Start: "Start in" 5 to 1 first, not at once', () {
+    final confirm = screen.substring(screen.indexOf('void _confirm('));
+    expect(confirm.substring(0, confirm.indexOf('\n}')), contains('return _start(newTarget: true, startIn: true);'));
+  });
 }
