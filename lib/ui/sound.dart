@@ -349,6 +349,16 @@ List<(double, double, double, double)> _tonesOf(CountdownSignal signal) {
     // A hit: a short blip; undone, a lower one.
     CountdownSignal.hit => [(1245, 0, 0.05, 0.2)],
     CountdownSignal.undo => [(523, 0, 0.06, 0.18)],
+    // The third quick hit (all three darts hit): the blip, then a happy
+    // flourish up - C, E, G - and a bright C and G together, held.
+    CountdownSignal.allThree => [
+        (1245, 0, 0.05, 0.2),
+        (1047, 0.1, 0.07, 0.24),
+        (1319, 0.18, 0.07, 0.24),
+        (1568, 0.26, 0.07, 0.24),
+        (2093, 0.34, 0.4, 0.2),
+        (1568, 0.34, 0.4, 0.14),
+      ],
     // A checkout in Practice: two bright chords, up - "ding-ding!".
     CountdownSignal.cheer => [(1047, 0, 0.09, 0.22), (1319, 0, 0.09, 0.16), (1319, 0.11, 0.3, 0.22), (1568, 0.11, 0.3, 0.18)],
   };

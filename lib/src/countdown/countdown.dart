@@ -206,6 +206,10 @@ enum CountdownSignal {
   hit,
   undo,
 
+  /// The third quick "Hit" in a row ([HitStreak]): all three darts of a
+  /// visit hit - the blip, then a happy flourish.
+  allThree,
+
   /// Not of Countdown: a number checked out in Practice (a short "ding-ding!").
   cheer;
 
@@ -259,5 +263,31 @@ abstract final class CountdownClock {
     if (hours > 0) return minutes == 0 ? '$hours h' : '$hours h $minutes min';
     if (minutes == 0) return '$rest s';
     return rest == 0 ? '$minutes min' : '$minutes min $rest s';
+  }
+}
+
+/// "Hit" pressed three times in a row, each less than [gap] after the one
+/// before: all three darts of a visit hit what they had to (then a cheer,
+/// not just a blip). After the third it starts again.
+class HitStreak {
+  static const Duration gap = Duration(seconds: 1);
+
+  int _count = 0;
+  DateTime? _last;
+
+  /// A hit at [at]: whether it is the third of a quick three.
+  bool hit(DateTime at) {
+    final last = _last;
+    _count = last != null && at.difference(last) < gap ? _count + 1 : 1;
+    _last = at;
+    if (_count < 3) return false;
+    reset();
+    return true;
+  }
+
+  /// A hit undone, or a new round: the next hit is the first again.
+  void reset() {
+    _count = 0;
+    _last = null;
   }
 }

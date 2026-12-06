@@ -68,12 +68,15 @@ class PlanSlot {
 
 /// A match on [date] ("2026-12-05") at [time] at [place] (an address, or none).
 class PlanMatch {
-  PlanMatch({required this.id, required this.date, required this.time, this.place = ''});
+  PlanMatch({required this.id, required this.date, required this.time, this.place = '', this.round});
 
   final String id;
   String date;
   String time;
   String place;
+
+  /// Which round of the league it is (typed in; none: not shown).
+  int? round;
 }
 
 /// Food to order for a home match ([match]: its id), voted for by everyone.
@@ -644,7 +647,14 @@ class PlanBook {
             },
         ],
         'matches': [
-          for (final m in matches) {'id': m.id, 'date': m.date, 'time': m.time, if (m.place.isNotEmpty) 'place': m.place},
+          for (final m in matches)
+            {
+              'id': m.id,
+              'date': m.date,
+              'time': m.time,
+              if (m.place.isNotEmpty) 'place': m.place,
+              if (m.round != null) 'round': m.round,
+            },
         ],
         'votes': _marksJson(votes),
         'came': _marksJson(came),
@@ -708,7 +718,8 @@ class PlanBook {
                 id: m['id'] as String,
                 date: m['date'] as String,
                 time: m['time'] as String,
-                place: readAs<String>(m['place']) ?? '')),
+                place: readAs<String>(m['place']) ?? '',
+                round: _round(m['round']))),
         votes: _readMarks(data['votes']),
         came: _readMarks(data['came']),
         removed: {for (final key in list('removed')) '$key'},
@@ -764,7 +775,7 @@ class PlanBook {
     out.times.sort();
     items<PlanPlace>((b) => b.places, (x) => x.id, (a, b) => a.name == b.name);
     items<PlanFood>((b) => b.foods, (x) => x.id, (a, b) => a.name == b.name);
-    items<PlanMatch>((b) => b.matches, (x) => x.id, (a, b) => a.date == b.date && a.time == b.time && a.place == b.place);
+    items<PlanMatch>((b) => b.matches, (x) => x.id, (a, b) => a.date == b.date && a.time == b.time && a.place == b.place && a.round == b.round);
     void marks(Map<String, Map<String, PlanMark>> Function(PlanBook b) of) {
       for (final MapEntry(key: term, value: byMember) in of(mine).entries) {
         final there = of(out)[term] ??= {};
@@ -892,3 +903,9 @@ List<PlanPlace> planPlacesInOrder(List<PlanPlace> places, List<String> order) {
 /// that never had a name in it is not.
 bool planTakenOut(String before, String now, String me) =>
     PlanBook.fromJson(before).memberOf(me) != null && PlanBook.fromJson(now).memberOf(me) == null;
+
+/// A match's round as stored: a whole number from 1 to 99, else none.
+int? _round(Object? value) {
+  final n = value is num ? value.toInt() : null;
+  return n != null && n >= 1 && n <= 99 ? n : null;
+}

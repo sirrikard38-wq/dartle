@@ -2041,10 +2041,14 @@ body.money-pad-open { padding-bottom: 240px; }
    how many days ("3" over "days") or "Today" - as big as the day and the
    address under it. */
 .plan-term-head > .plan-term-title { grid-column: 2; grid-row: 1; }
-.plan-term-head > .plan-days {
-  grid-column: 3; grid-row: 1; justify-self: end; display: flex; flex-direction: column; align-items: center;
+.plan-term-head > .plan-round, .plan-term-head > .plan-days-left {
+  grid-row: 1; display: flex; flex-direction: column; align-items: center;
   line-height: 1.1; text-transform: none; letter-spacing: 0;
 }
+.plan-term-head > .plan-days-left { grid-column: 3; justify-self: end; }
+/* Top left: the round of a match ("5." over "Round"), the same size. */
+.plan-term-head > .plan-round { grid-column: 1; justify-self: start; }
+.plan-round-box { width: 4.6em; text-align: center; }
 .plan-days-n { font-size: 1rem; font-weight: 700; }
 .plan-days-word { font-size: 0.85rem; color: var(--muted); }
 .plan-days-today { font-size: 0.85rem; font-weight: 700; }
@@ -2360,13 +2364,13 @@ body.money-pad-open { padding-bottom: 240px; }
 .cd-middle { height: 112px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 /* In a round: as tall as the Hit square and a little more, so the best
    under it never touches it. */
-.cd-middle:has(> .cd-hit-row) { height: calc(3.04cm + 14px); }
+.cd-middle:has(> .cd-hit-row) { height: calc(3.19cm + 14px); }
 /* "Hit": a square, 2.3 cm a side, right under the middle of the ring; the
    undo beside it, on its right. */
 .cd-hit-row { position: relative; display: flex; align-items: center; }
 .cd-hit-row .cd-undo { position: absolute; left: calc(100% + 10px); top: calc(50% - 23px); }
 .cd-hit {
-  width: 3.04cm; height: 3.04cm; padding: 0; border: 2px solid var(--fg); border-radius: 15px;
+  width: 3.19cm; height: 3.19cm; padding: 0; border: 2px solid var(--fg); border-radius: 15px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   background: transparent; color: var(--fg); font-variant-numeric: tabular-nums; cursor: pointer;
 }
@@ -2483,7 +2487,7 @@ body.money-pad-open { padding-bottom: 240px; }
    Felgalizacija (the buttons say only that); one club under another. */
 .menu-club { display: grid; gap: 12px; }
 .menu-club-title {
-  margin: 10px 0 -2px; text-align: center; color: var(--fg); font-size: 1.15rem; font-weight: 800;
+  margin: calc(10px + 0.5cm) 0 -2px; text-align: center; color: var(--fg); font-size: 1.15rem; font-weight: 800;
   letter-spacing: 0.12em; text-transform: uppercase; overflow-wrap: anywhere;
 }
 

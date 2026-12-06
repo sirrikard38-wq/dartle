@@ -431,7 +431,7 @@ void _shutEdit(web.HTMLElement editBox) {
 /// "Today".
 web.HTMLElement _daysLeft(DateTime start, DateTime now) {
   final days = planDaysUntil(start, now);
-  return el('span', cls: 'plan-days', children: [
+  return el('span', cls: 'plan-days-left', children: [
     if (days <= 0)
       el('span', cls: 'plan-days-today', text: tr('Today'))
     else ...[
@@ -560,13 +560,16 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
     web.HTMLElement matchBox() {
       final next = nextMatch(book, now);
       final f = _matchFields(date: next.date, time: next.time, min: planDate(now));
+      // The round after the last one typed in, to start with.
+      final last = book.matches.map((m) => m.round ?? 0).fold(0, math.max);
+      final round = _roundInput(last > 0 && last < 99 ? last + 1 : null);
       return el('div', cls: 'plan-add', children: [
-        el('div', cls: 'plan-add-row', children: [f.date, f.time]),
+        el('div', cls: 'plan-add-row', children: [f.date, f.time, round]),
         f.place,
         button(tr('Add match'), cls: 'cta plan-add-btn', onPressed: (_) {
           if (f.date.value.isEmpty || f.time.value.isEmpty) return;
           final match =
-              PlanMatch(id: PlanBook.newId(), date: f.date.value, time: f.time.value, place: f.place.value.trim());
+              PlanMatch(id: PlanBook.newId(), date: f.date.value, time: f.time.value, place: f.place.value.trim(), round: _roundOf(round));
           book.matches.add(match);
           _planAdd = _PlanAdd.none;
           changed();
@@ -789,15 +792,17 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
       final slot = book.slotOf(term);
       if (match != null) {
         final f = _matchFields(date: match.date, time: match.time, place: match.place);
+        final round = _roundInput(match.round);
         return el('div', cls: 'plan-add plan-edit', children: [
-          el('div', cls: 'plan-add-row', children: [f.date, f.time]),
+          el('div', cls: 'plan-add-row', children: [f.date, f.time, round]),
           f.place,
           button(tr('Save'), cls: 'cta plan-add-btn', onPressed: (_) {
             if (f.date.value.isEmpty || f.time.value.isEmpty) return;
             match
               ..date = f.date.value
               ..time = f.time.value
-              ..place = f.place.value.trim();
+              ..place = f.place.value.trim()
+              ..round = _roundOf(round);
             _editingTerm = null;
             changed();
             draw();
@@ -898,6 +903,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
           el('span', text: term.match ? tr('Match') : tr('Training')),
           if (term.start.isBefore(now)) el('span', cls: 'plan-now', text: tr('Now')),
         ]))
+        ..append(_roundCorner(book.matchOf(term)?.round))
         ..append(_daysLeft(term.start, now))
         ..append(el('span', cls: 'plan-when', text: _when(term.start)))
         ..append(place.isEmpty
@@ -1885,6 +1891,43 @@ web.HTMLElement _check(String name, bool on, void Function(bool on) onChange) {
 }
 
 /// The box for an address (of a training or a match).
+/// A box for a match's round: up to two digits (empty: no round).
+web.HTMLInputElement _roundInput(int? round) {
+  final box = el('input', cls: 'plan-input plan-round-box', attrs: {
+    'type': 'text',
+    'value': round == null ? '' : '$round',
+    'inputmode': 'numeric',
+    'pattern': '[0-9]*',
+    'maxlength': '2',
+    'placeholder': tr('Round'),
+    'aria-label': tr('Round'),
+    'autocomplete': 'off',
+    'enterkeyhint': 'done',
+  }) as web.HTMLInputElement;
+  // Digits only, whatever is pasted or typed.
+  box.onInput.listen((_) {
+    final digits = box.value.replaceAll(RegExp(r'[^0-9]'), '');
+    final kept = digits.length > 2 ? digits.substring(0, 2) : digits;
+    if (kept != box.value) box.value = kept;
+  });
+  return box;
+}
+
+/// The round typed in [box]: 1 to 99, else none.
+int? _roundOf(web.HTMLInputElement box) {
+  final n = int.tryParse(box.value.trim());
+  return n != null && n >= 1 && n <= 99 ? n : null;
+}
+
+/// A match card's top left corner: its round ("5." over "Round"); nothing
+/// when none was typed (its room kept, so the title stays in the middle).
+web.HTMLElement _roundCorner(int? round) => el('span', cls: 'plan-round', children: [
+      if (round != null) ...[
+        el('span', cls: 'plan-days-n', text: '$round.'),
+        el('span', cls: 'plan-days-word', text: tr('Round')),
+      ],
+    ]);
+
 web.HTMLInputElement _placeInput(String place) => el('input', cls: 'plan-input plan-place', attrs: {
       'type': 'text',
       'value': place,

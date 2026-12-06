@@ -506,4 +506,5 @@ const Map<String, String> croatian = {
       'Krenuti ovaj segment ispočetka, od punog vremena? Dosadašnji pogoci se ne spremaju.',
   'Today': 'Danas',
   'day|days': 'dan|dana|dana',
+  'Round': 'Kolo',
 };

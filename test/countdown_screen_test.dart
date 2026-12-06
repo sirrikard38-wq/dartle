@@ -24,8 +24,8 @@ void main() {
   });
 
   test('"Hit" a square of 3.04 cm (2.3 cm + 40%, then - 5%) under the middle of the ring; the undo beside it, outside its width', () {
-    expect(css, contains('width: 3.04cm; height: 3.04cm;'));
-    expect(css, contains('.cd-middle:has(> .cd-hit-row) { height: calc(3.04cm + 14px); }'));
+    expect(css, contains('width: 3.19cm; height: 3.19cm;'));
+    expect(css, contains('.cd-middle:has(> .cd-hit-row) { height: calc(3.19cm + 14px); }'));
     expect(css, contains('.cd-hit-row .cd-undo { position: absolute; left: calc(100% + 10px);'));
     expect(screen, contains("tr('Undo a hit')"));
     expect(screen, contains('if (_hits == 0) return;'));
@@ -94,8 +94,8 @@ void main() {
   test('the sounds: a happy start for every round, a blip for every hit, a lower one undone', () {
     final start = screen.substring(screen.indexOf('void _start('));
     expect(start.substring(0, start.indexOf('\n}')), contains('playCountdownSignal(CountdownSignal.start);'));
-    expect(screen, contains('playCountdownSignal(CountdownSignal.hit);\n            setHits(_hits + 1);'));
-    expect(screen, contains('playCountdownSignal(CountdownSignal.undo);\n            setHits(_hits - 1);'));
+    expect(screen, contains('CountdownSignal.allThree : CountdownSignal.hit);\n            setHits(_hits + 1);'));
+    expect(screen, contains('_streak.reset();\n            setHits(_hits - 1);'));
     // The last 5 seconds a rhythm, faster each second; the end a happy chord.
     final sound = File('lib/ui/sound.dart').readAsStringSync();
     expect(sound, contains('CountdownSignal.five => run(784, 2, 0.16, 0.08),'));
@@ -199,5 +199,29 @@ void main() {
   test('Start: "Start in" 5 to 1 first, not at once', () {
     final confirm = screen.substring(screen.indexOf('void _confirm('));
     expect(confirm.substring(0, confirm.indexOf('\n}')), contains('return _start(newTarget: true, startIn: true);'));
+  });
+
+  test('three quick hits in a row (each under a second): all three darts hit - a cheer', () {
+    final streak = HitStreak();
+    final t = DateTime(2026, 12, 6, 20);
+    Duration ms(int n) => Duration(milliseconds: n);
+    expect(streak.hit(t), isFalse);
+    expect(streak.hit(t.add(ms(600))), isFalse);
+    expect(streak.hit(t.add(ms(1400))), isTrue); // 800 ms after the second
+    // It starts again after the third.
+    expect(streak.hit(t.add(ms(1900))), isFalse);
+    expect(streak.hit(t.add(ms(2400))), isFalse);
+    // A second or more between two: the count starts again.
+    expect(streak.hit(t.add(ms(3400))), isFalse);
+    expect(streak.hit(t.add(ms(3900))), isFalse);
+    expect(streak.hit(t.add(ms(4300))), isTrue);
+    // An undo in between: the next is the first again.
+    streak
+      ..hit(t.add(ms(5000)))
+      ..hit(t.add(ms(5300)))
+      ..reset();
+    expect(streak.hit(t.add(ms(5600))), isFalse);
+    expect(screen, contains('playCountdownSignal(_streak.hit(DateTime.now()) ? CountdownSignal.allThree : CountdownSignal.hit);'));
+    expect(screen, contains('playCountdownSignal(CountdownSignal.undo);\n            _streak.reset();'));
   });
 }

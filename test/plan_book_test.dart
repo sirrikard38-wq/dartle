@@ -520,4 +520,24 @@ void main() {
       ..members.add(PlanMember(id: 'felga:ivo', name: 'Ivo', uid: 'u2'));
     expect(two.oneEach(), isFalse);
   });
+
+  test('a match keeps its round (1 to 99), shown top left as "5." over Round', () {
+    final p = PlanBook()..matches.add(PlanMatch(id: 'm', date: '2026-12-11', time: '19:00', round: 5));
+    p.matches.add(PlanMatch(id: 'n', date: '2026-12-18', time: '19:00'));
+    final back = PlanBook.fromJson(p.toJson());
+    expect(back.matches.map((m) => m.round), [5, null]);
+    expect(p.toJson(), isNot(contains('"round":null')));
+    // Something wrong stored: no round.
+    final bad = p.toJson().replaceFirst('"round":5', '"round":"x"');
+    expect(PlanBook.fromJson(bad).matches.first.round, isNull);
+    expect(PlanBook.fromJson(p.toJson().replaceFirst('"round":5', '"round":140')).matches.first.round, isNull);
+    // A round changed on one phone comes to the other.
+    final mine = PlanBook.fromJson(p.toJson())..matches.first.round = 6;
+    expect(PlanBook.merged(p, mine, PlanBook.fromJson(p.toJson())).matches.first.round, 6);
+    final screen = File('lib/ui/plan_screen.dart').readAsStringSync();
+    expect(screen, contains("el('span', cls: 'plan-days-n', text: '\$round.'),"));
+    expect(screen, contains('..append(_roundCorner(book.matchOf(term)?.round))'));
+    expect(croatian['Round'], 'Kolo');
+    expect(File('web/styles.css').readAsStringSync(), contains('margin: calc(10px + 0.5cm) 0 -2px;'));
+  });
 }

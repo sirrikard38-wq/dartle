@@ -41,6 +41,9 @@ Set<CountdownKind>? _kindsSet;
 CountdownTarget? _target;
 int _hits = 0;
 
+/// The quick hits in a row (three: all three darts of a visit hit).
+final HitStreak _streak = HitStreak();
+
 /// When the round (or the break after it) ends, and the time it had left at
 /// the last tick (for the signals).
 DateTime _endsAt = DateTime(0);
@@ -423,6 +426,7 @@ void _start({required bool newTarget, bool startIn = false}) {
     _target = CountdownTarget.random(_random, not: _target, kinds: _kindsSet!);
   }
   _hits = 0;
+  _streak.reset();
   _userPaused = false;
   _roundSeconds = _secondsSet!;
   _endsAt = DateTime.now().add(Duration(seconds: _roundSeconds));
@@ -512,7 +516,8 @@ web.HTMLElement _running() {
       el('div', cls: 'cd-middle', children: [
         el('div', cls: 'cd-hit-row', children: [
           button('', cls: 'cd-hit', focusKey: 'cd-hit', onPressed: (_) {
-            playCountdownSignal(CountdownSignal.hit);
+            // The third quick hit in a row: all three darts hit - a cheer.
+            playCountdownSignal(_streak.hit(DateTime.now()) ? CountdownSignal.allThree : CountdownSignal.hit);
             setHits(_hits + 1);
           })
             ..append(count)
@@ -520,6 +525,7 @@ web.HTMLElement _running() {
           button('', cls: 'cd-undo', focusKey: 'cd-undo', ariaLabel: tr('Undo a hit'), onPressed: (_) {
             if (_hits == 0) return;
             playCountdownSignal(CountdownSignal.undo);
+            _streak.reset();
             setHits(_hits - 1);
           })
             ..append(svg('svg', attrs: {
