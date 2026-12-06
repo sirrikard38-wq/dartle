@@ -125,7 +125,7 @@ web.HTMLElement buildMenuScreen(ViewContext ctx) {
         // Each club under its name: its Plan (when the team trains and
         // plays, who comes and who came) and its Felgalizacija (names,
         // points and money) - one club under another.
-        ..._clubGroups([...buildPlanButtons(ctx), ...buildFelgaButtons(ctx)]),
+        ..._clubGroups(ctx, [...buildPlanButtons(ctx), ...buildFelgaButtons(ctx)]),
         plus,
         // Under the +, small and grey: what it is for (pressed, the same).
         button(tr('manage club'), cls: 'menu-plus-word', focusKey: 'menu-add-word', onPressed: (_) => plus.click()),
@@ -136,16 +136,19 @@ web.HTMLElement buildMenuScreen(ViewContext ctx) {
 }
 
 /// The clubs' buttons in groups, one club under another: its name as a
-/// heading (the Plan's name first), then its Plan, then its Felgalizacija.
-List<web.HTMLElement> _clubGroups(List<MenuClubItem> items) {
+/// heading (the Plan's name first; pressed, a new name - and a + right of
+/// it with the password and notifications, [clubHead]), then its Plan, then
+/// its Felgalizacija.
+List<web.HTMLElement> _clubGroups(ViewContext ctx, List<MenuClubItem> items) {
   final groups = <String, List<MenuClubItem>>{};
   for (final item in items) {
     groups.putIfAbsent(item.club, () => []).add(item);
   }
   return [
-    for (final group in groups.values)
+    for (final MapEntry(key: password, value: group) in groups.entries)
       el('div', cls: 'menu-club', children: [
-        el('p', cls: 'menu-club-title', text: group.map((i) => i.name).firstWhere((n) => n.isNotEmpty, orElse: () => '')),
+        clubHead(ctx,
+            password: password, name: group.map((i) => i.name).firstWhere((n) => n.isNotEmpty, orElse: () => '')),
         for (final item in group) item.button,
       ]),
   ];

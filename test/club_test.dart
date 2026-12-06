@@ -26,19 +26,17 @@ void main() {
     expect(club, contains("tr('Are you one of the members of the club?')"));
   });
 
-  test('a password changed in either part changes the club', () {
+  test("a password changed in the club's box in the menu changes the club", () {
     expect(RegExp(r'_changePassword\(ctx, (_open|entry)\.id\)').hasMatch(felga), isFalse);
     expect(RegExp(r'_changePassword\(ctx, entry\.id\)').hasMatch(plan), isFalse);
-    expect('clubChangePassword(ctx, felgaId:'.allMatches(felga), hasLength(2)); // changed, someone thrown out
-    expect(plan, contains('clubChangePassword(ctx, planId: entry.id)'));
-    expect(felga, contains("clubHas(entry.password) ? tr('club password') : tr('password')"));
+    expect('clubChangePassword(ctx, felgaId:'.allMatches(felga), hasLength(1)); // someone thrown out
+    expect(club, contains('clubChangePassword(ctx, planId: p?.id, felgaId: p == null ? felga()?.id : null)'));
+    expect(club, contains("clubHas(password) ? tr('club password') : tr('password')"));
   });
 
   test('a Plan not in a club can be linked to a Felgalizacija', () {
-    expect(plan, contains('if (clubLinkable(now().password))'));
+    expect(club, contains('if (p != null && clubLinkable(password))'));
     expect(club, contains('planChangePassword(ctx, planId, to: felga.password)'));
-    final css = File('web/styles.css').readAsStringSync();
-    expect(css, contains('.felga-pass-plus.plan-link-room { visibility: hidden; }'));
   });
 
   test('whoever comes into the Felgalizacija comes into the Plan too, not the other way', () {

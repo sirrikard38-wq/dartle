@@ -386,6 +386,26 @@ class PlanBook {
     return (day: day ?? today, time: time);
   }
 
+  /// Whether one day alone (none gone by) of the week being agreed is picked
+  /// most: only then is there a best day. Two or more as many: a tie, none.
+  bool pollOneBest(DateTime now) {
+    final monday = pollMonday(now);
+    final today = DateTime(now.year, now.month, now.day);
+    var most = 0, atMost = 0;
+    for (var i = 0; i < 7; i++) {
+      final d = DateTime(monday.year, monday.month, monday.day + i);
+      if (d.isBefore(today)) continue;
+      final n = pickers(pollDayKey(monday, d.weekday)).length;
+      if (n > most) {
+        most = n;
+        atMost = 1;
+      } else if (n == most && n > 0) {
+        atMost++;
+      }
+    }
+    return most > 0 && atMost == 1;
+  }
+
   /// A training on [day] alone, at [time] at [place].
   PlanSlot addOnce(DateTime day, String time, String place) {
     final slot = PlanSlot(id: newId(), weekday: day.weekday, time: time, place: place, only: planDate(day));
@@ -514,6 +534,22 @@ class PlanBook {
 
   void vote(String term, String memberId, PlanVote vote) =>
       (votes[term] ??= {})[memberId] = PlanMark(vote.code, DateTime.now().millisecondsSinceEpoch);
+
+  /// Whether [memberId] comes to the training [term]: their own "Coming"
+  /// (or taken back) - else, not answered, whether they picked its day for
+  /// its week in When training? (so they come until they take it back).
+  bool comesTo(PlanTerm term, String memberId) {
+    final own = voteOf(term.key, memberId);
+    if (own != null) return own == PlanVote.yes;
+    return picked(pollDayKey(planMonday(term.start), term.start.weekday), memberId);
+  }
+
+  /// Whether [memberId] said themselves that they do not come to [term]
+  /// ("Coming" taken back) - not just not answered.
+  bool notComing(PlanTerm term, String memberId) {
+    final own = voteOf(term.key, memberId);
+    return own != null && own != PlanVote.yes;
+  }
 
   /// Confirmed who came to [term] ([who]: member ids that came).
   bool confirmed(String term) => came[term]?.isNotEmpty ?? false;

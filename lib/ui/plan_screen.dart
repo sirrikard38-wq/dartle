@@ -878,14 +878,14 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
       return el('div');
     }
 
-    // This week: the + (Training / Match), then each
+    // This week: each
     // training and match of the next 7 days and every match after them
     // ([PlanBook.upcoming]), soonest first, the matches always above the
     // trainings. One that has begun stays here all its day, "Today" in its
     // corner; it is in the History at the bottom as well, to confirm who came.
     final terms = planMatchesFirst(book.upcoming(now));
-    // No title: room, then the +, then the cards.
-    body.append(addPart(book, now));
+    // No title: the cards, then under them the + (Training / Match), above
+    // the line to When training?.
     if (terms.isEmpty) {
       body.append(el('p', cls: 'hint plan-empty', text: tr('No training or match in the next 7 days.')));
     }
@@ -934,9 +934,53 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
         _openEdit(editBox, editor(term), glide: false);
         web.window.requestAnimationFrame(((num _) => _shutEdit(editBox)).toJS);
       }
-      // A training here is agreed (the voting is in When training?): just
-      // its card, a little bigger, no answers. A match is still answered.
+      // A training here is agreed (the voting is in When training?): one
+      // answer, "Coming" (with how many come), and its Answers. Whoever
+      // picked its day for its week in When training? comes already, until
+      // they take it back.
       if (!term.match) {
+        if (mine != null) {
+          final coming = book.comesTo(term, mine.id);
+          final count = book.members.where((m) => book.comesTo(term, m.id)).length;
+          card.append(el('div', cls: 'plan-votes one', children: [
+            button('',
+                cls: 'plan-vote plan-vote-counted${coming ? ' on' : ''}',
+                attrs: {'aria-pressed': '$coming'}, onPressed: (_) {
+              book.vote(term.key, mine.id, coming ? PlanVote.no : PlanVote.yes);
+              changed();
+              draw();
+            })
+              ..append(el('span', text: tr("I'm coming")))
+              ..append(el('span', cls: 'plan-pick-count', text: '$count')),
+          ]));
+        } else {
+          card.append(el('p', cls: 'hint', text: tr('Only members can answer.')));
+        }
+        final open = _openTerms.contains(term.key);
+        final names = el('div', cls: 'plan-names plan-name-grid');
+        if (open) {
+          final come = <String>[], not = <String>[], none = <String>[];
+          for (final m in byName) {
+            if (book.comesTo(term, m.id)) {
+              come.add(m.name);
+            } else if (book.notComing(term, m.id)) {
+              not.add(m.name);
+            } else {
+              none.add(m.name);
+            }
+          }
+          if (come.isNotEmpty) _addWho(names, tr('Coming'), come);
+          if (not.isNotEmpty) _addWho(names, tr('Not coming'), not);
+          if (none.isNotEmpty) _addWho(names, tr('No answer'), none, grey: true);
+        }
+        card.append(el('div', cls: 'plan-corner', children: [
+          button(tr('Answers'), cls: 'plan-answers${open ? ' open' : ''}', attrs: {'aria-expanded': '$open'},
+              onPressed: (_) {
+            if (!_openTerms.remove(term.key)) _openTerms.add(term.key);
+            draw();
+          }),
+        ]));
+        if (open) card.append(names);
         week.append(card);
         continue;
       }
@@ -1011,6 +1055,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
     final thisMonday = planMonday(now);
     final today = DateTime(now.year, now.month, now.day);
     body
+      ..append(addPart(book, now))
       ..append(felgaArrow())
       ..append(el('h3', cls: 'felga-title', text: tr('When training?'), attrs: {'data-at': 'poll'}));
     final poll = el('div', cls: 'plan-poll');
@@ -1031,17 +1076,22 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
     // First: the best so far - the day, time and place picked most, what
     // the confirm dart would make. Always there (nothing picked yet: it
     // says so), so the first pick moves nothing under it.
+    // A best day only when one day alone has the most picks: two or more as
+    // many, a tie - no best (the box stays, so nothing under it moves).
     final best = book.pollBest(now);
     final place = book.pollBestPlace(now);
     final picked = book.pickers(PlanBook.pollDayKey(monday, best.day.weekday)).isNotEmpty;
+    final oneBest = book.pollOneBest(now);
     poll.append(el('div', cls: 'plan-best', children: [
       el('p', cls: 'label plan-best-title', text: tr('Best so far')),
       el('p',
-          cls: 'plan-best-line${picked ? '' : ' none'}',
-          text: picked
+          cls: 'plan-best-line${oneBest ? '' : ' none'}',
+          text: oneBest
               ? '${tr('{day} at {time}', {'day': _day(best.day), 'time': best.time})}'
                   '${place.isEmpty ? '' : ' · $place'}'
-              : tr('Nothing picked yet')),
+              : picked
+                  ? tr('A tie: no best day yet')
+                  : tr('Nothing picked yet')),
     ]));
     if (mine == null) poll.append(el('p', cls: 'hint plan-poll-hint', text: tr('Only members can answer.')));
 
@@ -1632,7 +1682,6 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
   draw();
 
   return screen = el('main', cls: 'screen felga plan', children: [
-    _top(ctx, entry),
     if (_pushLine(entry) case final line?) line,
     body,
     button(tr('Leave Plan'), cls: 'felga-delete', focusKey: 'plan-leave', onPressed: (_) {
@@ -1642,162 +1691,36 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
   ]);
 }
 
-/// At the top: the name of the Plan; under it on the right "settings +", as
-/// on a Felgalizacija - pressed, its + turns into an X and "change name +"
-/// and "password +" glide open under it, each + under the one of settings.
-/// "change name" pressed: a line for the new name glides open under the top,
-/// in the middle, the dart right of it (the dart or Enter gives the Plan that
-/// name). "password" pressed: the password glides open under it (pressed:
-/// copied), "Change password" under it.
-web.HTMLElement _top(ViewContext ctx, PlanEntry entry) {
-  PlanEntry now() => planList().where((e) => e.id == entry.id).firstOrNull ?? entry;
-  final title = el('p', cls: 'plan-title', text: entry.name.isEmpty ? tr('Plan') : entry.name);
+/// The Plan [id] gets the name [name] (from the club's name in the menu),
+/// online too.
+void planRename(String id, String name) {
+  final entry = planList().where((e) => e.id == id).firstOrNull;
+  if (entry == null) return;
+  _saveList([for (final e in planList()) e.id == id ? PlanEntry(e.id, name, e.password) : e]);
+  unawaited(_sync(PlanEntry(entry.id, name, entry.password), _player.isEmpty ? (_ctx?.game.playerName ?? '') : _player));
+}
 
-  // The password: pressed, copied; under it a new random one (the members stay in).
-  final passBox = el('div', cls: 'felga-pass-box');
-  void showPassword(bool open) {
-    passBox.textContent = '';
-    if (!open) return;
-    late final web.HTMLButtonElement shown;
-    shown = button(now().password, cls: 'felga-password', ariaLabel: tr('Copy the password'), onPressed: (_) {
-      felgaCopyText(shown.textContent ?? '');
-      ctx.toast(tr('Copied'));
-    });
-    var changing = false;
-    final change = button(tr('Change password'), cls: 'felga-change-pass', onPressed: (_) async {
-      if (changing) return;
-      changing = true;
-      final next = await clubChangePassword(ctx, planId: entry.id);
-      changing = false;
-      if (next == null) return;
-      shown.textContent = next;
-      ctx.toast(tr('Password changed'));
-    });
-    final row = el('div', cls: 'felga-pass-row', children: [shown, change]);
-    passBox.append(row);
-    felgaSlideOpen(row);
-  }
-
-  final passPlus = felgaTurningPlus(
-    cls: 'felga-pass-plus',
-    focusKey: 'plan-pass',
-    open: false,
-    openLabel: tr('Hide the password'),
-    closedLabel: tr('Show the password'),
-    onToggle: showPassword,
-  );
-  final passWord = button(clubHas(now().password) ? tr('club password') : tr('password'), cls: 'felga-pass-word', onPressed: (_) => passPlus.click());
-
-  // A new name, typed on a line under the top.
-  final renameBox = el('div', cls: 'felga-rename-box');
-  late final web.HTMLButtonElement renamePlus;
-  renamePlus = felgaTurningPlus(
-    cls: 'felga-pass-plus',
-    focusKey: 'plan-rename',
-    open: false,
-    openLabel: tr('Close'),
-    closedLabel: tr('Change the name'),
-    onToggle: (open) {
-      if (!open) {
-        final row = renameBox.firstElementChild;
-        if (row != null) felgaSlideShut(row as web.HTMLElement);
-        return;
-      }
-      final name = felgaNameLine(
-        label: tr('New name of the Plan'),
-        value: now().name,
-        room: () => web.window.innerWidth - 140.0,
-        onConfirm: (typed) {
-          _saveList([for (final e in planList()) e.id == entry.id ? PlanEntry(e.id, typed, e.password) : e]);
-          title.textContent = typed;
-          _syncSoon();
-          renamePlus.click(); // closes the line
-        },
-      );
-      final row = el('div', cls: 'felga-rename', children: [name.line]);
-      renameBox
-        ..textContent = ''
-        ..append(row);
-      name.fit();
-      felgaSlideOpen(row);
-      name.input.focus();
-    },
-  );
-  final renameWord = button(tr('change name'), cls: 'felga-pass-word', onPressed: (_) => renamePlus.click());
-
-  // Settings: pressed, its + turns and these two glide open under it.
-  final settingsBox = el('div', cls: 'felga-settings-box');
-  final settingsPlus = felgaTurningPlus(
-    cls: 'felga-pass-plus',
-    focusKey: 'plan-settings',
-    open: false,
-    openLabel: tr('Close the settings'),
-    closedLabel: tr('Open the settings'),
-    onToggle: (open) {
-      if (open) {
-        // Reminders: this phone's member alone turns theirs on or off.
-        final book = _bookOf(entry);
-        final mine = _mine(book, _player);
-        final inner = el('div', cls: 'felga-settings', children: [
-          el('div', cls: 'felga-pass-line', children: [renameWord, renamePlus]),
-          el('div', cls: 'felga-pass-line', children: [passWord, passPlus]),
-          passBox,
-          if (mine != null)
-            el('div', cls: 'felga-pass-line plan-remind-line', children: [
-              _check(tr('notifications'), !mine.quiet, (on) {
-                mine.quiet = !on;
-                _write(entry.storageKey, book.toJson());
-                _syncSoon();
-                // Turned on where this phone is not told things yet: asked now.
-                if (on && pushState() == PushState.off) {
-                  pushTurnOn().then((state) {
-                    if (state == PushState.on) planSetPush(pushToken()!, _player);
-                  });
-                }
-              }),
-            ]),
-          // Not in a club yet, and a Felgalizacija on this phone is not either:
-          // pressed, this Plan takes its password - the two are one club.
-          if (clubLinkable(now().password))
-            el('div', cls: 'felga-pass-line', children: [
-              button(tr('link with Felgalizacija'), cls: 'felga-pass-word plan-link-word',
-                  onPressed: (_) => clubLink(ctx, entry.id)),
-              // Unseen, as wide as a +: the words end under the others.
-              el('span', cls: 'felga-pass-plus plan-link-room', attrs: {'aria-hidden': 'true'}),
-            ]),
-        ]);
-        settingsBox
-          ..textContent = ''
-          ..append(inner);
-        felgaSlideOpen(inner);
-        return;
-      }
-      // Shut: everything opened in it is shut too.
-      for (final p in [passPlus, renamePlus]) {
-        if (p.classList.contains('open')) p.click();
-      }
-      final inner = settingsBox.firstElementChild;
-      if (inner != null) felgaSlideShut(inner as web.HTMLElement);
-    },
-  );
-  final settingsWord = button(tr('settings'), cls: 'felga-pass-word', onPressed: (_) => settingsPlus.click());
-  // The club's name big in the middle, "settings +" at the far right of its
-  // row; what settings opens comes under that row, on the right.
-  final settingsLine = el('div', cls: 'felga-pass-line', children: [settingsWord, settingsPlus]);
-  // On the left an unseen copy of it, so both sides are as wide and the
-  // name is in the very middle (a long one goes on two lines between).
-  final mirror = (settingsLine.cloneNode(true) as web.HTMLElement)
-    ..setAttribute('inert', '')
-    ..setAttribute('aria-hidden', 'true');
-  return el('div', cls: 'plan-top', children: [
-    el('div', cls: 'plan-top-row', children: [
-      el('div', cls: 'felga-pass plan-settings-col plan-top-side plan-top-mirror', children: [mirror]),
-      title,
-      el('div', cls: 'felga-pass plan-settings-col plan-top-side', children: [settingsLine]),
-    ]),
-    el('div', cls: 'felga-pass plan-settings-col', children: [settingsBox]),
-    renameBox,
-  ]);
+/// "notifications" with a box ticked while this phone's member of the Plan
+/// [entry] gets them (the club's box in the menu); null when this phone has
+/// no member there. Ticked where the phone is not told things yet: asked now.
+web.HTMLElement? planNotifications(PlanEntry entry, String player) {
+  final book = PlanBook.fromJson(_read(entry.storageKey));
+  final mine = _mine(book, player);
+  if (mine == null) return null;
+  return _check(tr('notifications'), !mine.quiet, (on) {
+    final now = PlanBook.fromJson(_read(entry.storageKey));
+    final me = _mine(now, player);
+    if (me == null) return;
+    me.quiet = !on;
+    _write(entry.storageKey, now.toJson());
+    if (_bookId == entry.id) _book = now;
+    unawaited(_sync(entry, player));
+    if (on && pushState() == PushState.off) {
+      pushTurnOn().then((state) {
+        if (state == PushState.on) planSetPush(pushToken()!, player);
+      });
+    }
+  });
 }
 
 /// A new password for the Plan [id]: online the old one leads nowhere, the

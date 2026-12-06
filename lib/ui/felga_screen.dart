@@ -1484,123 +1484,14 @@ void felgaGoOnline(FelgaEntry entry) {
   if (felgaList().any((e) => e.id == entry.id)) _sync(entry);
 }
 
-/// At the top: on the left "password" in small grey letters with a +; on the
-/// right Money in the club and Owed to the club ([money]: the words end under
-/// each other, the amounts too, the € under the €). Either of the first two
-/// pressed, the + turns into an X and the password glides open under them
-/// (white, as small); pressed - or held for a second - it is copied ("Copied" shows for
-/// 1.5 s). The X takes it away at once. Under it "change name" with a +:
-/// pressed, a line for the new name glides open under the top, with the dart
-/// right of it; the dart (or Enter) gives the Felgalizacija that name.
+/// At the top: on the left "felga cost", the cost of a felga and a +
+/// (pressed: a line for the new cost glides open under the top - the dart
+/// or Enter, then asked whether for the felgas already counted too); on the
+/// right Money in the club and Owed to the club ([money]: the words end
+/// under each other, the amounts too, the € under the €). The name, the
+/// password and the notifications are the club's, in the menu.
 web.HTMLElement _topPart(ViewContext ctx, web.HTMLElement money, FelgaEntry entry,
     {required int Function() price, required void Function(int cents, bool applyToAll) onPrice}) {
-  var password = entry.password;
-  // In a club (its Plan on this phone has the same password): the club's.
-  final passLabel = clubHas(entry.password) ? tr('club password') : tr('password');
-  final box = el('div', cls: 'felga-pass-box');
-  void copyNow() {
-    _copy(password);
-    final book = _book;
-    book.note(_who(book), 'copy');
-    _save(book);
-    _redrawLog?.call();
-    final note = el('span', cls: 'felga-copied', text: tr('Copied'), attrs: {'role': 'status'});
-    box.append(note);
-    Timer(const Duration(milliseconds: 1500), () => note.remove());
-  }
-
-  void show(bool open) {
-    box.textContent = '';
-    if (!open) return;
-    Timer? hold;
-    var held = false;
-    final shown = button(password, cls: 'felga-password', ariaLabel: tr('Copy the password'), onPressed: (_) {
-      if (held) {
-        held = false; // copied already, by holding it
-        return;
-      }
-      copyNow();
-    });
-    const web.EventStreamProvider<web.Event>('pointerdown').forElement(shown).listen((_) {
-      held = false;
-      hold?.cancel();
-      hold = Timer(const Duration(seconds: 1), () {
-        held = true;
-        copyNow();
-      });
-    });
-    for (final end in const ['pointerup', 'pointerleave', 'pointercancel']) {
-      web.EventStreamProvider<web.Event>(end).forElement(shown).listen((_) => hold?.cancel());
-    }
-    web.EventStreamProviders.contextMenuEvent.forElement(shown).listen((event) => event.preventDefault());
-    // Under it, small: a new random password (the members stay in).
-    var changing = false;
-    final change = button(tr('Change password'), cls: 'felga-change-pass', onPressed: (_) async {
-      if (changing) return;
-      changing = true;
-      final next = await clubChangePassword(ctx, felgaId: entry.id);
-      changing = false;
-      if (next == null) return;
-      password = next;
-      shown.textContent = next;
-      ctx.toast(tr('Password changed'));
-    });
-    final row = el('div', cls: 'felga-pass-row', children: [shown, change]);
-    box.append(row);
-    _slideOpen(row);
-  }
-
-  final plus = _turningPlus(
-    cls: 'felga-pass-plus',
-    focusKey: 'felga-pass',
-    open: false,
-    openLabel: tr('Hide the password'),
-    closedLabel: tr('Show the password'),
-    onToggle: show,
-  );
-  final word = button(passLabel, cls: 'felga-pass-word', onPressed: (_) => plus.click());
-
-  final renameBox = el('div', cls: 'felga-rename-box');
-  late final web.HTMLButtonElement renamePlus;
-  renamePlus = _turningPlus(
-    cls: 'felga-pass-plus',
-    focusKey: 'felga-rename',
-    open: false,
-    openLabel: tr('Close'),
-    closedLabel: tr('Change the name'),
-    onToggle: (open) {
-      if (!open) {
-        final row = renameBox.firstElementChild;
-        if (row != null) _slideShut(row as web.HTMLElement);
-        return;
-      }
-      final now = felgaList().where((e) => e.id == entry.id).firstOrNull ?? entry;
-      final name = _nameLine(
-        label: tr('New name of the Felgalizacija'),
-        value: now.name,
-        room: () => web.window.innerWidth - 140.0,
-        onConfirm: (typed) {
-          _saveList([for (final e in felgaList()) e.id == entry.id ? FelgaEntry(e.id, typed, e.password) : e]);
-          final book = _book;
-          book.note(_who(book), 'name', {'to': typed});
-          _save(book); // the new name online too
-          _redrawLog?.call();
-          renamePlus.click(); // closes the line
-        },
-      );
-      final row = el('div', cls: 'felga-rename', children: [name.line]);
-      renameBox
-        ..textContent = ''
-        ..append(row);
-      name.fit();
-      _slideOpen(row);
-      name.input.focus();
-    },
-  );
-  final renameWord = button(tr('change name'), cls: 'felga-pass-word', onPressed: (_) => renamePlus.click());
-
-  // Cost: what a felga costs. A new one, confirmed with the dart, is asked
-  // about: for the felgas already counted too, or only from now on?
   final costBox = el('div', cls: 'felga-rename-box');
   final costNow = el('span', cls: 'felga-cost-now', text: formatEuro(price()));
   late final web.HTMLButtonElement costPlus;
@@ -1646,58 +1537,40 @@ web.HTMLElement _topPart(ViewContext ctx, web.HTMLElement money, FelgaEntry entr
     },
   );
   final costWord = button(tr('felga cost'), cls: 'felga-pass-word', onPressed: (_) => costPlus.click());
-
-  // Settings: pressed, its + turns and these three glide open under it.
-  final settingsBox = el('div', cls: 'felga-settings-box');
-  final settingsPlus = _turningPlus(
-    cls: 'felga-pass-plus',
-    focusKey: 'felga-settings',
-    open: false,
-    openLabel: tr('Close the settings'),
-    closedLabel: tr('Open the settings'),
-    onToggle: (open) {
-      if (open) {
-        final inner = el('div', cls: 'felga-settings', children: [
-          el('div', cls: 'felga-pass-line', children: [renameWord, renamePlus]),
-          el('div', cls: 'felga-pass-line', children: [costWord, costNow, costPlus]),
-          el('div', cls: 'felga-pass-line', children: [word, plus]),
-          box,
-        ]);
-        settingsBox
-          ..textContent = ''
-          ..append(inner);
-        _slideOpen(inner);
-        return;
-      }
-      // Shut: everything opened in it is shut too.
-      for (final p in [plus, renamePlus, costPlus]) {
-        if (p.classList.contains('open')) p.click();
-      }
-      final inner = settingsBox.firstElementChild;
-      if (inner != null) _slideShut(inner as web.HTMLElement);
-    },
-  );
-  final settingsWord = button(tr('settings'), cls: 'felga-pass-word', onPressed: (_) => settingsPlus.click());
   return el('div', cls: 'felga-top-area', children: [
     el('div', cls: 'felga-top', children: [
       el('div', cls: 'felga-pass', children: [
-        el('div', cls: 'felga-pass-line', children: [settingsWord, settingsPlus]),
-        settingsBox,
-        // Unseen and flat: the lines of the settings, so the column is as wide
-        // shut as open and "settings +" does not move when they open.
-        el('div', cls: 'felga-pass-sizer', attrs: {'aria-hidden': 'true'}, children: [
-          for (final words in [tr('change name'), '${tr('felga cost')} ${formatEuro(price())}', passLabel])
-            el('div', cls: 'felga-pass-line', children: [
-              el('span', cls: 'felga-pass-word', text: words),
-              el('span', cls: 'felga-pass-plus'),
-            ]),
-        ]),
+        el('div', cls: 'felga-pass-line felga-cost-line', children: [costWord, costNow, costPlus]),
       ]),
       el('div', cls: 'felga-money', children: [money]),
     ]),
-    renameBox,
     costBox,
   ]);
+}
+
+/// The Felgalizacija [id] gets the name [name] (from the club's name in the
+/// menu): in its log, and online too.
+void felgaRename(String id, String name) {
+  final entry = felgaList().where((e) => e.id == id).firstOrNull;
+  if (entry == null) return;
+  _saveList([for (final e in felgaList()) e.id == id ? FelgaEntry(e.id, name, e.password) : e]);
+  final book = FelgaLedger.fromJson(_read(entry.storageKey));
+  book.note(_who(book), 'name', {'to': name});
+  _write(entry.storageKey, book.toJson());
+  if (_ledgerId == id) _ledger = null;
+  unawaited(_sync(FelgaEntry(entry.id, name, entry.password)));
+}
+
+/// The password of the Felgalizacija with [password] copied (from the
+/// club's box in the menu): its log says who copied it, as before.
+void felgaNoteCopied(String password) {
+  final entry = felgaList().where((e) => e.password == password).firstOrNull;
+  if (entry == null) return;
+  final book = FelgaLedger.fromJson(_read(entry.storageKey));
+  book.note(_who(book), 'copy');
+  _write(entry.storageKey, book.toJson());
+  if (_ledgerId == entry.id) _ledger = null;
+  unawaited(_sync(entry));
 }
 
 /// A name on a line ([_nameLine]): the line, its box, and [fit] to size it.

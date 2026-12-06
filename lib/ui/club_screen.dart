@@ -379,3 +379,119 @@ Future<void> clubThrowOut(ViewContext ctx, String password,
   final next = await clubChangePassword(ctx, planId: planId, felgaId: felgaId);
   if (next != null) ctx.toast(tr('Password changed'));
 }
+
+/// The club's box ([clubHead]) open in the menu, and the club being renamed
+/// (by password): kept, so a menu drawn again shows them as they were.
+String? _boxOpen, _renaming;
+
+/// A club's name in the menu, over its Plan and its Felgalizacija. Pressed:
+/// a line for a new name glides open under it, the dart right of it (the
+/// dart or Enter gives both parts that name). The + right of it: the club's
+/// password glides open under it (pressed: copied), "Change password" under
+/// that, then "notifications" - this phone's, ticked while it gets them.
+web.HTMLElement clubHead(ViewContext ctx, {required String password, required String name}) {
+  PlanEntry? plan() => planList().where((e) => e.password == password).firstOrNull;
+  FelgaEntry? felga() => felgaList().where((e) => e.password == password).firstOrNull;
+  // Kept by the focus over a redraw (its parts' ids, never the password).
+  final key = plan()?.id ?? felga()?.id ?? '';
+  final renameBox = el('div', cls: 'felga-rename-box menu-club-rename');
+  void showRename(bool open, {bool slide = true}) {
+    final old = renameBox.firstElementChild;
+    if (!open) {
+      _renaming = null;
+      if (old != null) felgaSlideShut(old as web.HTMLElement);
+      return;
+    }
+    _renaming = password;
+    final line = felgaNameLine(
+      label: tr('New name of the club'),
+      value: name,
+      room: () => web.window.innerWidth - 140.0,
+      onConfirm: (typed) {
+        _renaming = null;
+        if (plan() case final p?) planRename(p.id, typed);
+        if (felga() case final f?) felgaRename(f.id, typed);
+        ctx.rerender();
+      },
+    );
+    final row = el('div', cls: 'felga-rename', children: [line.line]);
+    renameBox
+      ..textContent = ''
+      ..append(row);
+    line.fit();
+    if (slide) {
+      felgaSlideOpen(row);
+      line.input.focus();
+    }
+  }
+
+  final title = button(name,
+      cls: 'menu-club-title',
+      focusKey: 'club-name-$key',
+      ariaLabel: tr('Change the name of the club {name}', {'name': name}),
+      onPressed: (_) => showRename(_renaming != password));
+
+  final box = el('div', cls: 'menu-club-box');
+  void showBox(bool open, {bool slide = true}) {
+    final old = box.firstElementChild;
+    if (!open) {
+      _boxOpen = null;
+      if (old != null) felgaSlideShut(old as web.HTMLElement);
+      return;
+    }
+    _boxOpen = password;
+    var now = password;
+    late final web.HTMLButtonElement shown;
+    shown = button(now, cls: 'felga-password', ariaLabel: tr('Copy the password'), onPressed: (_) {
+      felgaCopyText(now);
+      felgaNoteCopied(now);
+      ctx.toast(tr('Copied'));
+    });
+    var changing = false;
+    final change = button(tr('Change password'), cls: 'felga-change-pass', onPressed: (_) async {
+      if (changing) return;
+      changing = true;
+      final p = plan();
+      final next = await clubChangePassword(ctx, planId: p?.id, felgaId: p == null ? felga()?.id : null);
+      changing = false;
+      if (next == null) return;
+      now = next;
+      _boxOpen = next;
+      shown.textContent = next;
+      ctx.toast(tr('Password changed'));
+    });
+    final p = plan();
+    final notes = p == null ? null : planNotifications(p, ctx.game.playerName);
+    final inner = el('div', cls: 'menu-club-settings', children: [
+      el('p', cls: 'label menu-club-pass-word', text: clubHas(password) ? tr('club password') : tr('password')),
+      shown,
+      change,
+      if (notes != null) el('div', cls: 'plan-remind-line', children: [notes]),
+      // A Plan not in a club yet, and a Felgalizacija on this phone is not
+      // either: pressed, the Plan takes its password - one club.
+      if (p != null && clubLinkable(password))
+        button(tr('link with Felgalizacija'), cls: 'felga-pass-word plan-link-word', onPressed: (_) => clubLink(ctx, p.id)),
+    ]);
+    box
+      ..textContent = ''
+      ..append(inner);
+    if (slide) felgaSlideOpen(inner);
+  }
+
+  final plus = felgaTurningPlus(
+    cls: 'felga-pass-plus menu-club-plus',
+    focusKey: 'club-box-$key',
+    open: _boxOpen == password,
+    openLabel: tr('Close'),
+    closedLabel: tr('Password and notifications'),
+    onToggle: showBox,
+  );
+  if (_boxOpen == password) showBox(true, slide: false);
+  if (_renaming == password) showRename(true, slide: false);
+
+  return el('div', cls: 'menu-club-head', children: [
+    el('div', cls: 'menu-club-row', children: [title, plus]),
+    renameBox,
+    box,
+  ]);
+}

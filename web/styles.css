@@ -1675,9 +1675,6 @@ body.money-pad-open { padding-bottom: 240px; }
   color: var(--fg); cursor: pointer;
 }
 .felga-pass-plus svg { width: 100%; height: 100%; display: block; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
-/* "link with Felgalizacija": no + (it opens nothing), its room kept, so
-   the words end under the others. */
-.felga-pass-plus.plan-link-room { visibility: hidden; }
 .felga-pass-box { position: relative; display: flex; flex-direction: column; align-items: flex-start; }
 .felga-pass-row { display: flex; justify-content: flex-start; }
 .felga-top .felga-password {
@@ -1868,21 +1865,6 @@ body.money-pad-open { padding-bottom: 240px; }
   background: var(--white); box-shadow: 0 0 6px 1px rgba(255, 255, 255, 0.8);
 }
 @media (prefers-reduced-motion: reduce) { .plan-btn.needs-vote { animation: none; } }
-/* Its page: the name on top, "settings +" on the right under it. */
-.plan-top { width: calc(100% - 10mm); display: flex; flex-direction: column; align-items: flex-end; margin-top: 8px; }
-.plan-title {
-  align-self: center; margin: 0 0 6px; font-size: 1.1rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
-  text-align: center; overflow-wrap: break-word; max-width: 100%;
-}
-/* Its settings as a Felgalizacija's: "settings +", then "change name +" and
-   "password +" under it (the password under that), each + under the one of
-   settings; the new name's line under the top, in the middle. */
-.plan-top .felga-password {
-  display: block; margin: 2px 0 0; padding: 2px 0; border: 0; border-radius: 0; background: none; color: var(--white);
-  font-family: inherit; font-size: 0.75rem; letter-spacing: 0.06em; cursor: pointer;
-}
-.plan-top > .felga-rename-box { align-self: stretch; }
-.plan-top .felga-settings { gap: 4px; }
 .plan-body { width: calc(100% - 10mm); display: flex; flex-direction: column; align-items: stretch; }
 .plan-body > .felga-arrow { align-self: stretch; }
 .plan-body > .felga-title { margin-top: 4px; }
@@ -2153,6 +2135,8 @@ body.money-pad-open { padding-bottom: 240px; }
    each place (picked: white), the number of who picked it by its word; a +
    for a new place under them (an X by every place while it is open). */
 .plan-votes.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* A training: one answer, "Coming", the width of the card. */
+.plan-votes.one { grid-template-columns: minmax(0, 1fr); }
 .plan-poll .plan-poll-label { margin: 12px 0 6px; text-align: center; }
 .plan-poll-hint { margin: 2px 0 4px; text-align: center; }
 /* First in When training?: the day, time and place picked most so far. */
@@ -2439,17 +2423,10 @@ body.money-pad-open { padding-bottom: 240px; }
 .plan-push-btn { margin: 0; min-width: 0; height: 44px; padding: 0 22px; font-size: 0.95rem; }
 .plan-push-note { margin: 0; text-align: center; font-size: 0.9rem; color: var(--muted); max-width: 34ch; }
 
-/* Plan, its top: the club's name big in the middle, "settings +" at the far
-   right of the same row (the two sides as wide, so the name stays in the
-   middle); what settings opens under the row, on the right. */
-.plan-top-row {
-  align-self: stretch; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 6px;
-}
-.plan-top-row > .plan-title { margin: 0; font-size: clamp(1.2rem, 6vw, 1.6rem); letter-spacing: 0.06em; line-height: 1.15; }
-.plan-top-mirror { visibility: hidden; }
-.plan-top-row > .plan-top-side:last-child { justify-self: end; }
-/* Room under the top, then the +, then the cards. */
-.plan-body > .plan-add-part:first-child { margin: 18px 0 10px; }
+/* The + under the cards, room round it, above the line to When training?. */
+.plan-body > .plan-add-part { margin: 6px 0 10px; }
+/* Room over the first card (no top on the page now). */
+.plan-body { margin-top: 18px; }
 /* A card's Match / Training, big. */
 .plan-term .plan-term-head .plan-term-title,
 .plan-term.agreed .plan-term-head .plan-term-title { font-size: 1.15rem; letter-spacing: 0.1em; margin-bottom: 4px; }
@@ -2485,10 +2462,27 @@ body.money-pad-open { padding-bottom: 240px; }
 /* The menu: each club under its name, a heading over its Plan and its
    Felgalizacija (the buttons say only that); one club under another. */
 .menu-club { display: grid; gap: 12px; }
+.menu-club-head { display: flex; flex-direction: column; align-items: stretch; margin: calc(10px + 0.5cm) 0 -2px; }
+/* The name in the very middle (an unseen column as wide as the + on its
+   left), the + right by it. Pressed, the name: a line for a new one under
+   it; the +: the password, "Change password" and "notifications". */
+.menu-club-row {
+  display: grid; grid-template-columns: 22px minmax(0, max-content) 22px; justify-content: center; align-items: center;
+  column-gap: 8px;
+}
+.menu-club-row > .menu-club-title { grid-column: 2; }
+.menu-club-row > .menu-club-plus { grid-column: 3; }
 .menu-club-title {
-  margin: calc(10px + 0.5cm) 0 -2px; text-align: center; color: var(--fg); font-size: 1.15rem; font-weight: 800;
+  margin: 0; padding: 0; border: 0; background: none; cursor: pointer; font-family: inherit;
+  text-align: center; color: var(--fg); font-size: 1.15rem; font-weight: 800;
   letter-spacing: 0.12em; text-transform: uppercase; overflow-wrap: anywhere;
 }
+.menu-club-box { display: flex; flex-direction: column; align-items: center; }
+.menu-club-settings { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0 0; }
+.menu-club-settings .menu-club-pass-word { margin: 0; }
+.menu-club-settings .felga-password { display: block; margin: 2px 0 0; }
+.menu-club-settings .felga-change-pass { margin: 0; }
+.menu-club-settings .plan-remind-line { display: flex; justify-content: center; }
 
 /* Countdown, "End": today's summary in the middle, "Again" at the foot. */
 .cd-done .cd-centre p { margin: 0; }

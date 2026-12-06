@@ -182,8 +182,8 @@ void main() {
   test("Answers and History: each word over the next, colons in a column, in the middle; a card's boxes glide clipped", () {
     final screen = File('lib/ui/plan_screen.dart').readAsStringSync();
     final css = File('web/styles.css').readAsStringSync();
-    // Every list of who - a match's Answers, When training?'s, the History.
-    expect(RegExp(r"cls: 'plan-names plan-name-grid'").allMatches(screen).length, 3);
+    // Every list of who - a match's Answers, a training's, When training?'s, the History.
+    expect(RegExp(r"cls: 'plan-names plan-name-grid'").allMatches(screen).length, 4); // a training's too
     expect(screen, contains("_addWho(names, tr('No answer'), none, grey: true);"));
     expect(screen, contains("_addWho(pollNames, tr('No answer'), none, grey: true);"));
     expect(screen, contains("_addWho(list, tr('Did not come'), not, grey: true);"));
@@ -547,5 +547,52 @@ void main() {
     expect(screen, contains('..append(_roundCorner(book.matchOf(term)?.round))'));
     expect(croatian['Round'], 'Kolo');
     expect(File('web/styles.css').readAsStringSync(), contains('margin: calc(10px + 0.5cm) 0 -2px;'));
+  });
+
+  test('a best day only when one day alone has the most picks; a tie has none', () {
+    final book = plan();
+    final riko = book.members.first.id, tin = book.members.last.id;
+    final wednesday = DateTime(2026, 12, 2, 10), monday = DateTime(2026, 11, 30);
+    expect(book.pollOneBest(wednesday), isFalse); // nothing picked
+    book
+      ..pick(PlanBook.pollDayKey(monday, DateTime.thursday), riko, true)
+      ..pick(PlanBook.pollDayKey(monday, DateTime.friday), tin, true);
+    expect(book.pollOneBest(wednesday), isFalse); // one each: a tie
+    book.pick(PlanBook.pollDayKey(monday, DateTime.friday), riko, true);
+    expect(book.pollOneBest(wednesday), isTrue); // Friday 2, Thursday 1
+    // A day gone by does not count.
+    book.pick(PlanBook.pollDayKey(monday, DateTime.monday), tin, true);
+    book.pick(PlanBook.pollDayKey(monday, DateTime.monday), riko, true);
+    expect(book.pollOneBest(wednesday), isTrue);
+    final screen = File('lib/ui/plan_screen.dart').readAsStringSync();
+    expect(screen, contains("tr('A tie: no best day yet')"));
+  });
+
+  test("a training: \"I'm coming\" - already on for whoever picked its day, until taken back", () {
+    final book = plan();
+    final riko = book.members.first.id, tin = book.members.last.id;
+    final monday = DateTime(2026, 11, 30);
+    final thursday = book.terms(monday, DateTime(2026, 12, 6, 23, 59)).firstWhere((t) => t.key.startsWith('t:thu'));
+    expect(book.comesTo(thursday, riko), isFalse);
+    // Picked Thursday in When training? for that week: coming.
+    book.pick(PlanBook.pollDayKey(monday, DateTime.thursday), riko, true);
+    expect(book.comesTo(thursday, riko), isTrue);
+    expect(book.notComing(thursday, riko), isFalse);
+    // Taken back: not coming, though the pick stays.
+    book.vote(thursday.key, riko, PlanVote.no);
+    expect(book.comesTo(thursday, riko), isFalse);
+    expect(book.notComing(thursday, riko), isTrue);
+    // Pressed by someone who picked nothing: coming; saved and read back.
+    book.vote(thursday.key, tin, PlanVote.yes);
+    final back = PlanBook.fromJson(book.toJson());
+    expect(back.comesTo(thursday, tin), isTrue);
+    expect(back.comesTo(thursday, riko), isFalse);
+    // The page: the answer and the Answers on a training's card; the + under
+    // the cards, above the line to When training?.
+    final screen = File('lib/ui/plan_screen.dart').readAsStringSync();
+    expect(screen, contains("..append(el('span', text: tr(\"I'm coming\")))"));
+    expect(screen, contains('book.vote(term.key, mine.id, coming ? PlanVote.no : PlanVote.yes);'));
+    expect(screen, contains("_addWho(names, tr('Coming'), come);"));
+    expect(screen, contains('      ..append(addPart(book, now))\n      ..append(felgaArrow())'));
   });
 }
