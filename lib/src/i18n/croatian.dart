@@ -119,8 +119,6 @@ const Map<String, String> croatian = {
   'Left for the next visit.': 'Ostaje za sljedeći posjet.',
   'Miss left': 'Promašaj lijevo',
   'Miss right': 'Promašaj desno',
-  'Your darts in Practice': 'Tvoje strelice u Vježbi',
-  'Your darts in Choose': 'Tvoje strelice u dijelu Odaberi',
   'Good, but not optimal.': 'Dobro, ali nije optimalno.',
   'Wrong.': 'Krivo.',
   'The optimal routes are below.': 'Optimalne rute su ispod.',

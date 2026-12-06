@@ -385,7 +385,6 @@ web.HTMLElement _reviewBox(ViewContext ctx, NumberParts session, PracticeReview 
     ReviewKind.wrong => TileState.absent,
   };
   return el('div', cls: 'learn-review ${review.kind.name}', children: [
-    el('p', cls: 'label', text: session is TutorialSession ? tr('Your darts in Practice') : tr('Your darts in Choose')),
     if (darts.isNotEmpty)
       el('figure', cls: 'board-figure', children: [
         buildDartboard(

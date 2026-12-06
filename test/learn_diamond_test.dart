@@ -43,4 +43,9 @@ void main() {
     expect(screen, contains('AttemptOutcome.correct || AttemptOutcome.goodButFewerDarts) {\n          playCheckoutCheer();'));
     expect(File('lib/ui/sound.dart').readAsStringSync(), contains('void playCheckoutCheer() => playCountdownSignal(CountdownSignal.cheer);'));
   });
+
+  test('Learn: no "Your darts in Practice" over the Practice checkout', () {
+    expect(screen, isNot(contains('Your darts in Practice')));
+    expect(screen, isNot(contains('Your darts in Choose')));
+  });
 }

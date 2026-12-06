@@ -1241,7 +1241,6 @@ summary { cursor: pointer; color: var(--muted); }
   width: 100%; display: flex; flex-direction: column; align-items: center;
   margin: 6px 0 4px; padding-bottom: 8px; border-bottom: 1px solid var(--line);
 }
-.learn-review > .label { margin: 0 0 4px; }
 /* As big as a board in the columns under it. */
 .learn-review .board-figure { width: calc((100% - 10px) / 2); max-width: 170px; }
 .review-headline { margin: 4px 0 2px; font-weight: 700; font-size: 1.05rem; }
