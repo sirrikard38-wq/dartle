@@ -976,6 +976,21 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
           draw();
         }),
     ]));
+    // First: the best so far - the day, time and place picked most, what
+    // the confirm dart would make. Always there (nothing picked yet: it
+    // says so), so the first pick moves nothing under it.
+    final best = book.pollBest(now);
+    final place = book.pollBestPlace(now);
+    final picked = book.pickers(PlanBook.pollDayKey(monday, best.day.weekday)).isNotEmpty;
+    poll.append(el('div', cls: 'plan-best', children: [
+      el('p', cls: 'label plan-best-title', text: tr('Best so far')),
+      el('p',
+          cls: 'plan-best-line${picked ? '' : ' none'}',
+          text: picked
+              ? '${tr('{day} at {time}', {'day': _day(best.day), 'time': best.time})}'
+                  '${place.isEmpty ? '' : ' · $place'}'
+              : tr('Nothing picked yet')),
+    ]));
     if (mine == null) poll.append(el('p', cls: 'hint plan-poll-hint', text: tr('Only members can answer.')));
 
     final cantWord = monday == thisMonday ? tr("Can't this week") : tr("Can't next week");

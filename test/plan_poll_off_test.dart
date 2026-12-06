@@ -44,4 +44,13 @@ void main() {
     final css = File('web/styles.css').readAsStringSync();
     expect(css, contains('.plan-place-list .plan-pick-row { grid-column: 1 / 3; justify-self: end; }'));
   });
+
+  test('When training?: first the best so far - the day, time and place picked most', () {
+    final plan = File('lib/ui/plan_screen.dart').readAsStringSync();
+    final best = plan.indexOf("tr('Best so far')"), days = plan.indexOf("text: tr('Day')");
+    expect(best > 0 && best < days, isTrue);
+    expect(plan, contains('final picked = book.pickers(PlanBook.pollDayKey(monday, best.day.weekday)).isNotEmpty;'));
+    // Always there: the first pick moves nothing under it.
+    expect(plan, contains(": tr('Nothing picked yet')),"));
+  });
 }

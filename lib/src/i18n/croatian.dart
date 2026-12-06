@@ -494,4 +494,13 @@ const Map<String, String> croatian = {
       'Novo vrijeme vrijedi od iduće runde. Krenuti odmah novu rundu s njim? Ova runda se neće spremiti.',
   'Confirm the training': 'Potvrdi trening',
   'Create a training on {day} at {time}?': 'Stvori trening u {day} u {time}?',
+  'Best so far': 'Zasad najbolje',
+  '{day} at {time}': '{day} u {time}',
+  'End': 'Kraj',
+  'Training over': 'Trening gotov',
+  'Played today': 'Danas odigrano',
+  'Rounds': 'Krugova',
+  'Best: {segment}, {rate} a minute': 'Najbolje: {segment}, {rate} u minuti',
+  'Again': 'Opet',
+  'Nothing picked yet': 'Još ništa nije odabrano',
 };

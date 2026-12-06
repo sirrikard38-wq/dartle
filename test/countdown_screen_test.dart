@@ -116,7 +116,7 @@ void main() {
   test('setup, round and break: the middle centred, the foot at the foot', () {
     expect(css, contains('.cd-centre { margin: auto 0;'));
     expect(css, contains('.cd-links { margin-top: 0;'));
-    expect(RegExp("cls: 'cd-centre'").allMatches(screen).length, 3);
+    expect(RegExp("cls: 'cd-centre'").allMatches(screen).length, 4); // setup, round, break, End
   });
 
   test('at the foot: Time, Segment, then "Restart" (in the break too): the same segment again', () {
@@ -167,5 +167,19 @@ void main() {
 
   test('in the break: all played today', () {
     expect(screen, contains("tr('Played today: {time}', {'time': CountdownClock.span(today)})"));
+  });
+
+  test('"End": the round being played kept for the time it ran, then today\'s summary; "Again" a fresh setup', () {
+    final links = screen.substring(screen.indexOf('web.HTMLElement _links('));
+    expect(links.substring(0, links.indexOf('\n    ]);')), contains("button(tr('End'), cls: 'cd-small cd-end'"));
+    final end = screen.substring(screen.indexOf('void _end()'));
+    final body = end.substring(0, end.indexOf('\n}'));
+    expect(body, contains('final ran = (_roundSeconds - _leftNow()).floor();'));
+    expect(body, contains('_step = _Step.done;'));
+    expect(screen, contains("text: tr('Best: {segment}, {rate} a minute'"));
+    final archive = CountdownArchive()
+      ..add('Riko', CountdownRound(label: 'T20', hits: 9, seconds: 120, at: DateTime(2026, 12, 6, 18)))
+      ..add('Riko', CountdownRound(label: 'D16', hits: 3, seconds: 60, at: DateTime(2026, 12, 5, 18)));
+    expect(archive.roundsOn('riko ', DateTime(2026, 12, 6, 23)).single.label, 'T20');
   });
 }

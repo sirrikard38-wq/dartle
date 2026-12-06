@@ -2115,6 +2115,11 @@ body.money-pad-open { padding-bottom: 240px; }
 .plan-votes.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .plan-poll .plan-poll-label { margin: 12px 0 6px; text-align: center; }
 .plan-poll-hint { margin: 2px 0 4px; text-align: center; }
+/* First in When training?: the day, time and place picked most so far. */
+.plan-best { margin: 10px 0 2px; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 10px; text-align: center; }
+.plan-best .plan-best-title { margin: 0 0 2px; }
+.plan-best-line { margin: 0; font-size: 1.1rem; line-height: 1.35; font-weight: 700; color: var(--fg); overflow-wrap: anywhere; }
+.plan-best-line.none { font-weight: 400; color: var(--muted); }
 .plan-picks { margin: 0; }
 .plan-pick { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; max-width: 100%; color: var(--fg); font: inherit; font-size: 0.9rem; cursor: pointer; }
 .plan-pick > span:first-child { min-width: 0; overflow-wrap: anywhere; text-align: left; }
@@ -2345,10 +2350,10 @@ body.money-pad-open { padding-bottom: 240px; }
 .cd-last-value { font-size: 1.7rem; font-weight: 800; line-height: 1.1; color: var(--fg); font-variant-numeric: tabular-nums; }
 .cd-last-name { font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 /* At the foot: three small buttons, Time, Segment, Restart. */
-.cd-links { margin-top: 0; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; padding: 16px 0 6px; }
+.cd-links { margin-top: 0; display: flex; gap: min(8px, 1.6vw); justify-content: center; flex-wrap: wrap; padding: 16px 0 6px; }
 .cd-small {
-  min-width: 0; height: 30px; padding: 0 12px; margin: 0; border: 1px solid var(--line-strong); border-radius: 999px;
-  background: transparent; color: var(--fg); font: inherit; font-size: 0.8rem; letter-spacing: 0.06em; cursor: pointer;
+  min-width: 0; height: 30px; padding: 0 min(12px, 2.4vw); margin: 0; border: 1px solid var(--line-strong); border-radius: 999px;
+  background: transparent; color: var(--fg); font: inherit; font-size: 0.8rem; letter-spacing: min(0.06em, 0.15vw); cursor: pointer;
 }
 .cd-small:active { background: #1a1a1a; }
 .cd-link {
@@ -2437,3 +2442,12 @@ body.money-pad-open { padding-bottom: 240px; }
   margin: 10px 0 -2px; text-align: center; color: var(--fg); font-size: 1.15rem; font-weight: 800;
   letter-spacing: 0.12em; text-transform: uppercase; overflow-wrap: anywhere;
 }
+
+/* Countdown, "End": today's summary in the middle, "Again" at the foot. */
+.cd-done .cd-centre p { margin: 0; }
+.cd-done-time { font-size: 3.4rem; font-weight: 800; line-height: 1.05; margin-top: 6px !important; font-variant-numeric: tabular-nums; }
+.cd-done-sub { margin-top: 2px !important; }
+.cd-done-row { display: flex; gap: 40px; justify-content: center; margin-top: 26px; }
+.cd-done-part { display: flex; flex-direction: column; align-items: center; }
+.cd-done-value { font-size: 2.4rem; font-weight: 800; line-height: 1.05; }
+.cd-done-best { margin-top: 22px !important; color: var(--muted); font-size: 0.95rem; text-align: center; }

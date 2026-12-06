@@ -28,7 +28,7 @@ import 'wheel.dart';
 const String countdownArchiveKey = 'dartle.countdown.v1';
 const String countdownSettingsKey = 'dartle.countdown-set.v1';
 
-enum _Step { setup, running, rest }
+enum _Step { setup, running, rest, done }
 
 _Step _step = _Step.setup;
 
@@ -134,6 +134,7 @@ web.HTMLElement buildCountdownScreen(ViewContext ctx) {
           _Step.setup => _setup(ctx),
           _Step.running => [_running()],
           _Step.rest => [_rest()],
+          _Step.done => [_done()],
         };
   final waiting = _editing == null && _startInUntil != null;
   return el('main', cls: 'screen countdown${waiting ? ' waiting' : ''}', children: [
@@ -610,15 +611,16 @@ web.HTMLElement _rest() {
   ]);
 }
 
-/// At the foot of a round and of its break, three small buttons: a new
+/// At the foot of a round and of its break, four small buttons: a new
 /// time and a new segment (the clock stands while they are open; back,
 /// "Start in" 5 to 1, then it runs on) and "Restart" - the same segment
 /// from the full time, the hits at 0 (in the break, the round just played
-/// stays kept).
+/// stays kept) - and "End": the training over, today's summary.
 web.HTMLElement _links() => el('div', cls: 'cd-links', children: [
       button(tr('Time'), cls: 'cd-small', focusKey: 'cd-new-time', onPressed: (_) => _edit(time: true)),
       button(tr('Segment'), cls: 'cd-small', focusKey: 'cd-new-segment', onPressed: (_) => _edit(time: false)),
       button(tr('Restart'), cls: 'cd-small', focusKey: 'cd-again', onPressed: (_) => _start(newTarget: false)),
+      button(tr('End'), cls: 'cd-small cd-end', focusKey: 'cd-end', onPressed: (_) => _end()),
     ]);
 
 /// "Start in" over the round: the word and the number, big, in the middle
@@ -731,4 +733,65 @@ void _keepAwake() {
   } on Object {
     _asking = false;
   }
+}
+
+/// "End": the training is over. A round being played is kept for the time
+/// it ran (a second at least); the clock stops and today's summary shows.
+void _end() {
+  if (_step == _Step.running && _target != null) {
+    final ran = (_roundSeconds - _leftNow()).floor();
+    if (ran >= 1) {
+      final archive = _archive()
+        ..add(_player, CountdownRound(label: _target!.label, hits: _hits, seconds: ran, at: DateTime.now()));
+      _write(countdownArchiveKey, archive.toJson());
+    }
+  }
+  _stop();
+  _step = _Step.done;
+  playCountdownSignal(CountdownSignal.end);
+  _ctx?.rerender();
+}
+
+/// Today's summary (a new day starts at 0): all the time played, the
+/// rounds, the hits and the best round by hits a minute; "Again" goes back
+/// to a fresh setup.
+web.HTMLElement _done() {
+  final rounds = _archive().roundsOn(_player, DateTime.now());
+  final seconds = rounds.fold(0, (a, r) => a + r.seconds);
+  final hits = rounds.fold(0, (a, r) => a + r.hits);
+  CountdownRound? best;
+  for (final round in rounds) {
+    if (round.seconds > 0 && (best == null || round.perMinute > best.perMinute)) best = round;
+  }
+  String rate(CountdownRound r) {
+    final text = r.perMinute.toStringAsFixed(1);
+    return I18n.current == Language.hr ? text.replaceAll('.', ',') : text;
+  }
+
+  web.HTMLElement part(String value, String name) => el('div', cls: 'cd-done-part', children: [
+        el('p', cls: 'cd-done-value', text: value),
+        el('p', cls: 'label', text: name),
+      ]);
+
+  return el('div', cls: 'cd-page cd-setup cd-done', children: [
+    el('div', cls: 'cd-centre', children: [
+      el('p', cls: 'label', text: tr('Training over')),
+      el('p', cls: 'cd-done-time', text: CountdownClock.span(seconds)),
+      el('p', cls: 'label cd-done-sub', text: tr('Played today')),
+      el('div', cls: 'cd-done-row', children: [
+        part('${rounds.length}', tr('Rounds')),
+        part('$hits', tr('Hits')),
+      ]),
+      if (best != null)
+        el('p',
+            cls: 'cd-done-best',
+            text: tr('Best: {segment}, {rate} a minute', {'segment': best.label, 'rate': rate(best)})),
+    ]),
+    el('div', cls: 'cd-foot', children: [
+      button(tr('Again'), cls: 'cta', focusKey: 'cd-again-all', onPressed: (_) {
+        countdownOpen();
+        _ctx?.rerender();
+      }),
+    ]),
+  ]);
 }

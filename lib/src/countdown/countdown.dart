@@ -141,6 +141,13 @@ class CountdownArchive {
     return best;
   }
 
+  /// [player]'s rounds that ended on the day of [day] (for the summary at
+  /// "End").
+  List<CountdownRound> roundsOn(String player, DateTime day) => [
+        for (final round in players[_key(player)] ?? const <CountdownRound>[])
+          if (round.at.year == day.year && round.at.month == day.month && round.at.day == day.day) round
+      ];
+
   /// How long [player] played on the day of [day]: the time of every round
   /// that ended that day, added up. A new day starts at 0.
   int secondsOn(String player, DateTime day) => [
