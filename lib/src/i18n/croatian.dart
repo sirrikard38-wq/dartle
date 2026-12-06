@@ -352,7 +352,6 @@ const Map<String, String> croatian = {
   'Add a time': 'Dodaj vrijeme',
   'Delete the time {time}': 'Obriši vrijeme {time}',
   'Delete the time {time}?': 'Obrisati vrijeme {time}?',
-  'Create a training at {place}': 'Stvori trening na mjestu {place}',
   'Create a training on {day} at {time}, {place}?': 'Stvori trening u {day} u {time}, {place}?',
   'Delete the training of {day}?': 'Obrisati trening {day}?',
   'No answer': 'Bez odgovora',
@@ -498,4 +497,6 @@ const Map<String, String> croatian = {
   'Played today: {time}': 'Danas odigrano: {time}',
   'The new time counts from the next round. Start a new round with it now? The round now will not be kept.':
       'Novo vrijeme vrijedi od iduće runde. Krenuti odmah novu rundu s njim? Ova runda se neće spremiti.',
+  'Confirm the training': 'Potvrdi trening',
+  'Create a training on {day} at {time}?': 'Stvori trening u {day} u {time}?',
 };

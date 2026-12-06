@@ -315,6 +315,19 @@ class PlanBook {
     if (slot != null) announced.add(slot.id);
   }
 
+  /// The place picked most for the week being agreed (of two as many, the
+  /// first by name); '' when there is no place.
+  String pollBestPlace(DateTime now) {
+    final monday = pollMonday(now);
+    var best = '';
+    var most = -1;
+    for (final p in [...places]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()))) {
+      final n = pickers(pollPlaceKey(monday, p.id)).length;
+      if (n > most) (best, most) = (p.name, n);
+    }
+    return best;
+  }
+
   /// The day and the time picked most for the week being agreed (of as many
   /// picks, the earliest; never a day gone by): what a training is made of.
   /// No time to pick: 19:00.

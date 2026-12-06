@@ -25,13 +25,23 @@ void main() {
     expect(css, contains('text-align: right; }'));
   });
 
-  test('the dart that makes a training flies into a circle and wiggles first, as the welcome one', () {
+  test('one dart under "No training" confirms the training: it hits, then the question; ticked, it misses', () {
     final plan = File('lib/ui/plan_screen.dart').readAsStringSync();
-    final shot = plan.indexOf('await playDartShot(arrow);');
-    expect(shot, greaterThan(0));
-    expect(plan.indexOf('felgaAsk(', shot), greaterThan(shot)); // the question after it
+    expect(plan, isNot(contains('makeArrow')));
+    final confirm = plan.substring(plan.indexOf('Future<void> confirm() async {'));
+    final body = confirm.substring(0, confirm.indexOf('\n      }\n'));
+    expect(body, contains("stage.classList.toggle('missed', off);"));
+    expect(body.indexOf('await playDartShot(stage);'), lessThan(body.indexOf('felgaAsk(')));
+    expect(body, contains("noTrainingRow.classList.add('glow');"));
     final css = File('web/styles.css').readAsStringSync();
-    expect(css, contains('.plan-make.shooting .dart-icon { transform: translateX(10px); }'));
-    expect(css, contains('@keyframes plan-make-wiggle'));
+    expect(css, contains('.plan-confirm-dart.missed.shooting .dart-go { transform: translate(0.5cm, 0.5cm); }'));
+    expect(css, contains('.plan-no-training.glow input { animation: plan-glow 1.5s ease-in-out;'));
+  });
+
+  test('the places end right under the last letter of "Place"', () {
+    final plan = File('lib/ui/plan_screen.dart').readAsStringSync();
+    expect(plan, contains("chip.style.marginRight = '\${spacing - tail}px';"));
+    final css = File('web/styles.css').readAsStringSync();
+    expect(css, contains('.plan-place-list .plan-pick-row { grid-column: 1 / 3; justify-self: end; }'));
   });
 }

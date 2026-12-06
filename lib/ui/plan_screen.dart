@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:js_interop';
 import 'dart:math' as math;
 
 import 'package:web/web.dart' as web;
 
 import '../dartle.dart';
-import 'dart_icon.dart';
 import 'dart_shot.dart';
 import 'dom.dart';
 import 'club_screen.dart';
@@ -621,17 +621,13 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
 
     // The times, the places and the food: a line each, kept until its X
     // (asked first) - pressed, picked or not, how many picked it on its
-    // right; by a place, an arrow: "Create a training on <the day and the
-    // time picked most>, <that place>?". Under each list a + for a new one.
+    // right. Under each list a + for a new one.
     web.HTMLElement pickLine(String word, String key,
             {required String deleteLabel,
             required String deleteQuestion,
-            required void Function() delete,
-            web.HTMLElement? arrow}) =>
+            required void Function() delete}) =>
         el('div', cls: 'plan-pick-line', children: [
           pickChip(word, key, cls: 'plan-pick plan-pick-row'),
-          // By a place the dart comes first, the X a little to its right.
-          if (arrow != null) arrow,
           _cross(deleteLabel, () {
             felgaAsk(deleteQuestion, () {
               delete();
@@ -815,7 +811,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
       return el('div');
     }
 
-    // This week: its title, under it the + (Training / Match), then each
+    // This week: the + (Training / Match), then each
     // training and match of the next 7 days and every match after them
     // ([PlanBook.upcoming]), in the order this phone put them in (held long,
     // they jiggle and can be moved, as a phone's icons).
@@ -823,9 +819,8 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
 // One that has begun stays here all its day, "Now" by its title; it is    // in the History at the bottom as well, to confirm who came.
     final terms = planMatchesFirst(
         planInOrder(book.upcoming(now), _orderOf(entry)));
-    body
-      ..append(el('h3', cls: 'felga-title plan-week-title', text: tr('This week')))
-      ..append(addPart(book, now));
+    // No title: room, then the +, then the cards.
+    body.append(addPart(book, now));
     if (terms.isEmpty) {
       body.append(el('p', cls: 'hint plan-empty', text: tr('No training or match in the next 7 days.')));
     }
@@ -1026,45 +1021,20 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
 
     // Place: a line for its name.
     final places = [...book.places]..sort((a, b) => nameOrder(a.name, b.name));
-    // Pressed, the dart flies a little to the right into a tiny circle and
-    // wiggles there, as the one of the welcome screen - then the question.
-    web.HTMLElement makeArrow(PlanPlace p) {
-      late final web.HTMLButtonElement arrow;
-      var flying = false;
-      return arrow = button('', cls: 'plan-make', ariaLabel: tr('Create a training at {place}', {'place': p.name}),
-          onPressed: (_) async {
-        if (flying) return;
-        flying = true;
-        await playDartShot(arrow);
-        arrow.classList
-          ..remove('shooting')
-          ..remove('stuck');
-        flying = false;
-        final best = book.pollBest(DateTime.now());
-        felgaAsk(
-            tr('Create a training on {day} at {time}, {place}?',
-                {'day': _day(best.day), 'time': best.time, 'place': p.name}), () {
-          book.addOnce(best.day, best.time, p.name);
-          changed();
-          draw();
-        }, note: tr('All the details can be changed later.'));
-      })
-        ..appendChild(dartIcon() as web.Node)
-        ..append(el('span', cls: 'target-dot plan-make-dot', attrs: {'aria-hidden': 'true'}));
-    }
-    poll.append(el('p', cls: 'plan-term-title plan-poll-label', text: tr('Place')));
-    if (places.isEmpty) poll.append(el('p', cls: 'hint plan-poll-hint', text: tr('No place yet: add one with the +.')));
-    // The places in columns: the names in the middle of theirs, the darts
-    // one under the other, the X's (there only while the + is open) to the
-    // right; their room kept, so opening the + moves nothing.
+    // The places under the word "Place", in the middle: each name ends
+    // right under its last letter, the X's (there only while the + is open)
+    // to the right; their room kept, so opening the + moves nothing.
     final placeList = el('div', cls: 'plan-pick-list plan-place-list${_addingPoll ? ' editing' : ''}', children: [
+      el('p', cls: 'plan-term-title plan-poll-label plan-place-label', text: tr('Place')),
       for (final p in places)
         pickLine(p.name, PlanBook.pollPlaceKey(monday, p.id),
             deleteLabel: tr('Delete the place {name}', {'name': p.name}),
             deleteQuestion: tr('Delete the place {name}?', {'name': p.name}),
-            delete: () => book.places.removeWhere((x) => x.id == p.id),
-            arrow: makeArrow(p)),
+            delete: () => book.places.removeWhere((x) => x.id == p.id)),
     ]);
+    if (places.isEmpty) placeList.append(el('p', cls: 'hint plan-poll-hint', text: tr('No place yet: add one with the +.')));
+    // Before it is first seen: each name's last letter right under the E.
+    web.window.requestAnimationFrame(((num _) => _alignPlaces(placeList)).toJS);
     poll
       ..append(placeList)
       // One + under the places, for the times and the places: open, a box
@@ -1122,7 +1092,53 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
       draw();
     });
     if (mine == null) noTraining.querySelector('input')?.setAttribute('disabled', '');
-    poll.append(el('div', cls: 'plan-no-training', children: [noTraining]));
+    final noTrainingRow = el('div', cls: 'plan-no-training', children: [noTraining]);
+    poll.append(noTrainingRow);
+    // Under it the dart that confirms the training: pressed, it flies into
+    // its tiny circle (as the welcome dart), then the training most picked
+    // is asked. With no training that week ticked it misses - drops under
+    // the circle, as on a wrong club password - says so, and the box of
+    // "No training" glows for a moment.
+    if (mine != null) {
+      final missed = el('p', cls: 'plan-confirm-missed', attrs: {'role': 'status', 'aria-live': 'polite'});
+      late final web.HTMLElement stage;
+      var flying = false;
+      Future<void> confirm() async {
+        if (flying) return;
+        flying = true;
+        missed.textContent = '';
+        final off = book.noTrainingIn(monday);
+        stage.classList.toggle('missed', off);
+        await playDartShot(stage);
+        stage.classList
+          ..remove('shooting')
+          ..remove('stuck');
+        Timer(const Duration(milliseconds: 200), () => stage.classList.remove('missed'));
+        flying = false;
+        if (off) {
+          missed.textContent = monday == thisMonday ? tr('No training this week') : tr('No training next week');
+          noTrainingRow.classList.remove('glow');
+          noTrainingRow.offsetWidth; // the glow from its start again
+          noTrainingRow.classList.add('glow');
+          return;
+        }
+        final best = book.pollBest(DateTime.now());
+        final place = book.pollBestPlace(DateTime.now());
+        felgaAsk(
+            place.isEmpty
+                ? tr('Create a training on {day} at {time}?', {'day': _day(best.day), 'time': best.time})
+                : tr('Create a training on {day} at {time}, {place}?',
+                    {'day': _day(best.day), 'time': best.time, 'place': place}), () {
+          book.addOnce(best.day, best.time, place);
+          changed();
+          draw();
+        }, note: tr('All the details can be changed later.'));
+      }
+
+      stage = buildDartStage(
+          label: tr('Confirm the training'), focusKey: 'plan-confirm', stageClass: 'plan-confirm-dart', onPressed: confirm);
+      poll.append(el('div', cls: 'plan-confirm', children: [stage, missed]));
+    }
     // Ticked: every day, time and place of that week (and "Can't", and the
     // darts) greyed and still, as if it could not be voted for - the votes
     // are kept, back as they were once it is unticked.
@@ -1663,6 +1679,8 @@ web.HTMLElement _top(ViewContext ctx, PlanEntry entry) {
         final mine = _mine(book, _player);
         final inner = el('div', cls: 'felga-settings', children: [
           el('div', cls: 'felga-pass-line', children: [renameWord, renamePlus]),
+          el('div', cls: 'felga-pass-line', children: [passWord, passPlus]),
+          passBox,
           if (mine != null)
             el('div', cls: 'felga-pass-line plan-remind-line', children: [
               _check(tr('notifications'), !mine.quiet, (on) {
@@ -1677,8 +1695,6 @@ web.HTMLElement _top(ViewContext ctx, PlanEntry entry) {
                 }
               }),
             ]),
-          el('div', cls: 'felga-pass-line', children: [passWord, passPlus]),
-          passBox,
           // Not in a club yet, and a Felgalizacija on this phone is not either:
           // pressed, this Plan takes its password - the two are one club.
           if (clubLinkable(now().password))
@@ -1704,12 +1720,21 @@ web.HTMLElement _top(ViewContext ctx, PlanEntry entry) {
     },
   );
   final settingsWord = button(tr('settings'), cls: 'felga-pass-word', onPressed: (_) => settingsPlus.click());
+  // The club's name big in the middle, "settings +" at the far right of its
+  // row; what settings opens comes under that row, on the right.
+  final settingsLine = el('div', cls: 'felga-pass-line', children: [settingsWord, settingsPlus]);
+  // On the left an unseen copy of it, so both sides are as wide and the
+  // name is in the very middle (a long one goes on two lines between).
+  final mirror = (settingsLine.cloneNode(true) as web.HTMLElement)
+    ..setAttribute('inert', '')
+    ..setAttribute('aria-hidden', 'true');
   return el('div', cls: 'plan-top', children: [
-    title,
-    el('div', cls: 'felga-pass plan-settings-col', children: [
-      el('div', cls: 'felga-pass-line', children: [settingsWord, settingsPlus]),
-      settingsBox,
+    el('div', cls: 'plan-top-row', children: [
+      el('div', cls: 'felga-pass plan-settings-col plan-top-side plan-top-mirror', children: [mirror]),
+      title,
+      el('div', cls: 'felga-pass plan-settings-col plan-top-side', children: [settingsLine]),
     ]),
+    el('div', cls: 'felga-pass plan-settings-col', children: [settingsBox]),
     renameBox,
   ]);
 }
@@ -2028,4 +2053,25 @@ void _goToNow() {
   target.scrollIntoView(web.ScrollIntoViewOptions(block: 'center', behavior: 'smooth'));
   target.classList.add('plan-flash');
   Timer(const Duration(milliseconds: 1800), () => target.classList.remove('plan-flash'));
+}
+
+/// The places under "Place": each chip reaches past the word's end by what
+/// stands right of its name (the count, the room round it), so the name's
+/// last letter is right under the word's last; the X's after the widest
+/// of those.
+void _alignPlaces(web.HTMLElement list) {
+  final chips = list.querySelectorAll('.plan-pick-row');
+  // The word's letters are spaced: its last one ends that much before its box.
+  final label = list.querySelector('.plan-place-label');
+  final spacing = label == null ? 0.0 : double.tryParse(web.window.getComputedStyle(label).letterSpacing.replaceAll('px', '')) ?? 0.0;
+  var widest = 0.0;
+  for (var i = 0; i < chips.length; i++) {
+    final chip = chips.item(i) as web.HTMLElement;
+    final name = chip.firstElementChild;
+    if (name == null) continue;
+    final tail = chip.getBoundingClientRect().right - name.getBoundingClientRect().right;
+    chip.style.marginRight = '${spacing - tail}px';
+    widest = math.max(widest, tail);
+  }
+  list.style.setProperty('--tail', '${widest}px');
 }
