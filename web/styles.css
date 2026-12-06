@@ -1207,44 +1207,30 @@ summary { cursor: pointer; color: var(--muted); }
 .type-a-number { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; padding: 40px 16px; text-align: center; }
 .type-a-number .hint { margin: 0; font-size: 1rem; }
 
-/* Learn and Missing: the routes in columns, a heading over each column once
-   ("Route" and "Miss into single"; "Left neighbour", "Route", "Right
-   neighbour"). Each board is as wide as its column (170px at the most) and
-   its boxes share that width. The page scrolls when there are many. */
-.tab-learn .learn-top .number-display, .tab-missing .learn-top .number-display { font-size: clamp(2.5rem, 7dvh, 3.4rem); }
-.route-grid { display: grid; gap: 12px 20px; width: 100%; align-items: start; justify-items: center; margin: 4px 0 2px; }
-.route-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.route-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 6px; }
-.route-grid .grid-head { margin: 2px 0 0; text-align: center; font-size: 0.95rem; color: var(--fg); }
-/* In Learn and Missing the favorite dart is half the size. */
-/* The favorite dart grows with its board (cqw: the board's width), just as
-   big as the empty corner outside the ring of numbers. */
-.route-grid .fav-btn { width: 16cqw; height: 18cqw; padding: 1.5cqw; top: -3cqw; right: -3cqw; }
-.route-grid .fav-icon { width: 6.5cqw; height: 12cqw; }/* Learn: a third bigger, and inside the board's own box (the second column
-   ends at the edge of the screen, where anything past it is cut off). */
-.route-grid.two .fav-btn { width: 18cqw; height: 22cqw; padding: 1cqw; top: -2cqw; right: 2cqw; }
-.route-grid.two .fav-icon { width: 8.7cqw; height: 16cqw; }
-.route-grid .board-figure, .learn-review .board-figure { flex: none; width: 100%; max-width: 170px; container-type: inline-size; }
-.route-grid .board-figure .tile-row.small .tile, .learn-review .board-figure .tile-row.small .tile {
+/* Learn: a diamond for every optimal route - the route on top, its first
+   dart missed left and right under it, the same number's other bed at the
+   foot. The four boards the same size (170px at the most), a line between
+   one route's diamond and the next. The page scrolls when there are many. */
+.tab-learn .learn-top .number-display { font-size: clamp(2.5rem, 7dvh, 3.4rem); }
+.route-diamonds { width: 100%; display: flex; flex-direction: column; gap: 14px; margin: 4px 0 2px; }
+.route-diamond { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px; justify-items: center; align-items: start; }
+.route-diamond + .route-diamond { border-top: 1px solid var(--line); padding-top: 14px; }
+.diamond-cell { width: 100%; max-width: 170px; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+.diamond-cell.top, .diamond-cell.foot { grid-column: 1 / -1; width: calc((100% - 20px) / 2); }
+.route-diamond .grid-head { margin: 2px 0 2px; text-align: center; font-size: min(0.85rem, 3.4vw); color: var(--fg); overflow-wrap: break-word; }
+/* The favorite dart grows with its board (cqw: the board's width), inside
+   the board's own box. */
+.route-diamond .fav-btn { width: 18cqw; height: 22cqw; padding: 1cqw; top: -2cqw; right: 2cqw; }
+.route-diamond .fav-icon { width: 8.7cqw; height: 16cqw; }
+.route-diamond .board-figure, .learn-review .board-figure { flex: none; width: 100%; max-width: 170px; container-type: inline-size; }
+.route-diamond .board-figure .tile-row.small .tile, .learn-review .board-figure .tile-row.small .tile {
   width: min(44px, (100cqw - 8px) / 3); height: 36px; min-width: 0; overflow: hidden;
   font-size: min(0.85rem, 100cqw / 9);
 }
-.route-grid .board-figure .hint { font-size: 0.75rem; margin: 2px 0 0; line-height: 1.25; }
+.route-diamond .board-figure .hint { font-size: 0.75rem; margin: 2px 0 0; line-height: 1.25; }
 /* A box with what is left under the dart: S17 over (104). */
 .board-figure .tile-row.small .tile.with-left { height: 44px; align-content: center; gap: 1px; line-height: 1; }
 .tile-left { font-size: 0.8em; font-weight: 600; opacity: 0.75; }
-/* Three boards to a row: narrow boxes, so BULL needs smaller letters. */
-.route-grid.three .board-figure .tile-row.small .tile { font-size: min(0.85rem, 100cqw / 11); letter-spacing: -0.02em; }
-/* Missing: under a treble or double route, its own single. */
-.same-number { width: 100%; display: flex; flex-direction: column; align-items: center; }
-.route-grid .same-number .grid-head { font-size: 0.8rem; margin: 0 0 2px; }
-/* Three columns: each title fits its own (Croatian "PROMAŠAJ LIJEVO" on a
-   narrow phone too) - smaller, the letters closer, a word broken only if it
-   alone cannot fit. */
-.route-grid.three > .grid-head { font-size: min(0.95rem, 3.6vw); letter-spacing: min(0.15em, 0.25vw); overflow-wrap: break-word; }
-/* Three to a row: the boxes are narrow, so their little marks are smaller. */
-.route-grid.three .tile .mark { font-size: 0.5rem; right: 1px; }
-.route-grid.three .board-figure .hint { font-size: 0.7rem; }
 /* Above Learn's routes: the Practice checkout on its board, and what it was. */
 .learn-review {
   width: 100%; display: flex; flex-direction: column; align-items: center;
@@ -1743,8 +1729,6 @@ body.money-pad-open { padding-bottom: 240px; }
 .felga-history-label { margin: 0 0 2px; color: var(--muted); text-align: right; font-size: 0.85rem; letter-spacing: 0.06em; }
 
 /* Miss: the question over the boards, under the darts in hand. */
-.miss-question { margin: 0 0 12px; text-align: center; color: var(--fg); font-size: 0.95rem; line-height: 1.3; flex: none; }
-.learn-top .number-row:has(+ .miss-question) { margin-bottom: 14px; }
 
 /* No Felgalizacija yet: these words over the + in its place. */
 .felga-add-words {

@@ -11,6 +11,7 @@ import 'footer.dart';
 import 'game_screen.dart';
 import 'keyboard.dart';
 import 'result_screen.dart';
+import 'sound.dart';
 import 'swipes.dart';
 import 'tab_reorder.dart';
 import 'tiles.dart';
@@ -27,7 +28,7 @@ web.HTMLElement buildTutorialScreen(ViewContext ctx) {
 
 /// The parts of Checkout calculator and Checkout choice, which look the same:
 /// Input, Favorites, the game ([playLabel], drawn by [play]: Practice or
-/// Choose), Learn and Miss, in the order the player put them in (one order for
+/// Choose) and Learn, in the order the player put them in (one order for
 /// both). A swipe to the side goes from one to the next. [cls] goes on the
 /// screen.
 web.HTMLElement buildPartsScreen(ViewContext ctx, NumberParts parts,
@@ -45,7 +46,6 @@ web.HTMLElement buildPartsScreen(ViewContext ctx, NumberParts parts,
           TutorialTab.practice => playLabel,
           TutorialTab.learn => tr('Learn'),
           TutorialTab.favorites => tr('Favorites'),
-          TutorialTab.missing => tr('Miss'),
         },
     ],
     index: order.indexOf(parts.tab),
@@ -67,7 +67,6 @@ web.HTMLElement buildPartsScreen(ViewContext ctx, NumberParts parts,
       TutorialTab.learn => [..._learn(ctx, parts), buildFooter()],
       TutorialTab.practice => play(),
       TutorialTab.favorites => [..._favorites(ctx, parts), buildFooter()],
-      TutorialTab.missing => [..._missing(ctx, parts), buildFooter()],
     }),
   )..classList.add('play-area');
   return el('main', cls: 'screen tutorial${cls.isEmpty ? '' : ' $cls'}', children: [area]);
@@ -285,7 +284,7 @@ void _typed() {
   });
 }
 
-/// The darts in hand, 3, 2 or 1, for Learn and Miss (one choice for both, and
+/// The darts in hand, 3, 2 or 1, for Learn (one choice for both, and
 /// Favorites; Practice or Choose too before its first dart).
 web.HTMLElement _dartsChips(ViewContext ctx, NumberParts session, String name) {
   web.HTMLButtonElement darts(int n) => button('$n',
@@ -354,7 +353,7 @@ web.HTMLElement _reviewBox(ViewContext ctx, NumberParts session, PracticeReview 
       if (review.miss case final miss?) {
         lines.add(_ifMissed(miss, session.practiceDarts));
       } else if (darts.length > 1) {
-        lines.add(tr('Your first dart is a single: Missing shows its neighbours.'));
+        lines.add(tr('Your first dart is a single: below, what its misses leave.'));
       }
     case ReviewKind.good:
       headline = tr('Good, but not optimal.');
@@ -438,33 +437,49 @@ List<CheckoutRoute> _learnRouteList(TutorCard card, List<CheckoutRoute> all) {
   return shown;
 }
 
-/// Learn's routes: every optimal route in the column "Optimal route", and
-/// beside each what its first dart leaves when it lands in the other bed of
-/// its number - the single of a treble or double (T18: S18), the treble of a
-/// single (S18: T18), 25 for the Bull.
+/// Learn's routes: for every optimal route a diamond - the route on top,
+/// its first dart missed to the left and to the right side by side under it,
+/// and under them the same number's other bed (the single of a treble or
+/// double, the treble of a single, 25 for the Bull) - each board with what
+/// is left and any checkout there still is with the darts after it. A route
+/// starting at the bull has no side to miss into: only its top and foot.
 web.HTMLElement _learnRoutes(ViewContext ctx, TutorCard card) {
   final target = card.target;
   final tutor = ctx.game.tutorial.tutor;
-  final all = tutor.optimalRoutes(target, card.darts);
-  final grid = el('div', cls: 'route-grid two', children: [
-    el('p', cls: 'label grid-head', text: tr('Optimal route')),
-    el('p', cls: 'label grid-head', text: tr('Miss: single or triple')),
-  ]);
-  _fillRows(grid, [
-    for (final route in _learnRouteList(card, all))
-      () => [
-            routeFigure(ctx, target, route, showLeft: true),
-            _outcomeCell(ctx, card,
-                tutor.outcome(target, card.darts, CheckoutTutor.singleOrTriple(route.darts.first))),
-          ],
+  final list = el('div', cls: 'route-diamonds');
+  web.HTMLElement cell(String title, web.HTMLElement figure, String spot) =>
+      el('div', cls: 'diamond-cell $spot', children: [el('p', cls: 'label grid-head', text: title), figure]);
+  web.HTMLElement outcome(DartThrow dart) => _outcomeCell(ctx, card, tutor.outcome(target, card.darts, dart));
+  _fillRows(list, [
+    for (final route in _learnRouteList(card, tutor.optimalRoutes(target, card.darts)))
+      () {
+        final first = route.darts.first;
+        return [
+          el('div', cls: 'route-diamond', children: [
+            cell(tr('Optimal route'), routeFigure(ctx, target, route, showLeft: true), 'top'),
+            if (_sideMisses(target, first) case (final left, final right)) ...[
+              cell(tr('Miss left'), outcome(left), 'left'),
+              cell(tr('Miss right'), outcome(right), 'right'),
+            ],
+            cell(tr('Same number'), outcome(CheckoutTutor.singleOrTriple(first)), 'foot'),
+          ]),
+        ];
+      },
   ]);
   return el('div', cls: 'tutor-card', children: [
-    grid,
-    if (tutor.onlyPossibility(target, card.darts))
-      el('p', cls: 'hint only-one', text: tr('Only possibility'))
-    else if (tutor.isBestRoute(target, card.darts))
-      el('p', cls: 'hint only-one', text: tr('The best optimal route')),
+    list,
+    if (tutor.onlyPossibility(target, card.darts)) el('p', cls: 'hint only-one', text: tr('Only possibility')),
   ]);
+}
+
+/// Where a first dart lands when it misses to the side: the singles of the
+/// numbers beside it - their trebles when it is a treble aimed at 99 or
+/// more, where the whole visit is about trebles. None for the bull.
+(DartThrow, DartThrow)? _sideMisses(int target, DartThrow first) {
+  final sides = CheckoutTutor.sideNeighbours(first);
+  if (sides == null || target < 99 || first.multiplier != Multiplier.treble) return sides;
+  final (left, right) = sides;
+  return (DartThrow(Multiplier.treble, left.number), DartThrow(Multiplier.treble, right.number));
 }
 
 /// Adds [rows] (each draws its cells) to [grid]: the first few at once, the
@@ -493,69 +508,6 @@ web.HTMLElement _outcomeCell(ViewContext ctx, TutorCard card, DartOutcome miss) 
   final route = card.routeOf(miss);
   if (route == null) return _deadEnd(card, miss);
   return routeFigure(ctx, card.target, route, showLeft: true);
-}
-
-/// Missing: for every first dart of the optimal routes (any bed of 1 to 20:
-/// single, double or treble; not 25 or the Bull), a route with it in the
-/// middle, the singles beside its number to the left and right, and under it
-/// the single of the same number (for a treble or a double) - each with what
-/// it leaves and any checkout there is. The darts in hand as in Learn.
-List<web.HTMLElement> _missing(ViewContext ctx, NumberParts session) {
-  final target = session.shownTarget;
-  final card = session.learnCard;
-  final tutor = ctx.game.tutorial.tutor;
-  web.HTMLElement body;
-  // Over the boards (only when there are boards): what they answer.
-  var asks = false;
-  if (ctx.game.hasNoCheckout(target)) {
-    body = _impossible(target);
-  } else if (card == null || card.route == null) {
-    body = el('p', cls: 'hint', text: trn(session.learnDarts, 'No checkout with {n} dart.', 'No checkout with {n} darts.'));
-  } else {
-    // One row for each first dart: its misses are the same whatever follows.
-    final byFirst = <DartThrow, CheckoutRoute>{};
-    for (final route in _learnRouteList(card, tutor.optimalRoutes(target, card.darts))) {
-      if (CheckoutTutor.sideNeighbours(route.darts.first) != null) byFirst.putIfAbsent(route.darts.first, () => route);
-    }
-    if (byFirst.isEmpty) {
-      body = el('p', cls: 'hint', text: tr('Every optimal route starts at the bull, so there is no neighbour to miss into.'));
-    } else {
-      final grid = el('div', cls: 'route-grid three', children: [
-        el('p', cls: 'label grid-head', text: tr('Miss left')),
-        el('p', cls: 'label grid-head', text: tr('Optimal route')),
-        el('p', cls: 'label grid-head', text: tr('Miss right')),
-      ]);
-      web.HTMLElement outcome(DartThrow dart) => _outcomeCell(ctx, card, tutor.outcome(target, card.darts, dart));
-      _fillRows(grid, [
-        for (final MapEntry(key: first, value: route) in byFirst.entries)
-          if (CheckoutTutor.sideNeighbours(first) case (final left, final right))
-            () => [
-                  outcome(left),
-                  routeFigure(ctx, target, route, showLeft: true),
-                  outcome(right),
-                  // A treble or a double can also land in its own single.
-                  if (first.multiplier != Multiplier.single) ...[
-                    el('span', cls: 'grid-gap'),
-                    el('div', cls: 'same-number', children: [
-                      el('p', cls: 'label grid-head', text: tr('Same number')),
-                      outcome(DartThrow(Multiplier.single, first.number)),
-                    ]),
-                    el('span', cls: 'grid-gap'),
-                  ],
-                ],
-      ]);
-      body = grid;
-      asks = true;
-    }
-  }
-  return [
-    el('div', cls: 'learn-top missing-top', children: [
-      _numberSpacer(),
-      _numberAndDarts(ctx, session, target, 'missing'),
-      if (asks) el('p', cls: 'miss-question', text: tr('What if you miss into a neighbouring number?')),
-      body,
-    ]),
-  ];
 }
 
 /// Favorites: the favorite routes of the number (typed in Input, or the
@@ -679,6 +631,10 @@ List<web.HTMLElement> _practice(ViewContext ctx, TutorialSession session) {
         ];
         final at = spreadMark(dart, point ?? segmentCenter(dart), earlier, ctx.random);
         session.throwPractice(dart, at);
+        // Checked out (right, optimal or not): a short happy sound.
+        if (session.result?.validation.outcome case AttemptOutcome.correct || AttemptOutcome.goodButFewerDarts) {
+          playCheckoutCheer();
+        }
         ctx.rerender();
       },
       onUndo: (kb) {
@@ -754,9 +710,7 @@ web.HTMLElement tutorBoards(ViewContext ctx, TutorCard card) {
             ariaLabel: tr('Also optimal: show every optimal way to check out {n}', {'n': target}),
             onPressed: (_) => showAllOptimal(ctx, target, all))
       else if (ctx.game.tutorial.tutor.onlyPossibility(target, card.darts))
-        el('p', cls: 'hint only-one', text: tr('Only possibility'))
-      else if (ctx.game.tutorial.tutor.isBestRoute(target, card.darts))
-        el('p', cls: 'hint only-one', text: tr('The best optimal route')),
+        el('p', cls: 'hint only-one', text: tr('Only possibility')),
     if (card.whyNot case final other?) ...[
       el('p', cls: 'card-why', text: tr('Why not {dart}?', {'dart': other.notation})),
       for (final miss in card.whyNotMisses)

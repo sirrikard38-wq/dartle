@@ -349,6 +349,8 @@ List<(double, double, double, double)> _tonesOf(CountdownSignal signal) {
     // A hit: a short blip; undone, a lower one.
     CountdownSignal.hit => [(1245, 0, 0.05, 0.2)],
     CountdownSignal.undo => [(523, 0, 0.06, 0.18)],
+    // A checkout in Practice: two bright chords, up - "ding-ding!".
+    CountdownSignal.cheer => [(1047, 0, 0.09, 0.22), (1319, 0, 0.09, 0.16), (1319, 0.11, 0.3, 0.22), (1568, 0.11, 0.3, 0.18)],
   };
 }
 
@@ -490,3 +492,7 @@ Uint8List countdownSignalWav(CountdownSignal signal) {
   }
   return data.buffer.asUint8List();
 }
+
+/// Practice: a number checked out - a short happy "ding-ding!" (as the
+/// Countdown signals are played: a clip on Android).
+void playCheckoutCheer() => playCountdownSignal(CountdownSignal.cheer);

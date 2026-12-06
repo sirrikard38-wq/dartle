@@ -14,10 +14,10 @@ import 'number_input.dart';
 /// The parts of Checkout tutorial, in the order they stand on the screen.
 /// In Checkout choice the same parts stand there, its game ("Choose") in
 /// Practice's place.
-enum TutorialTab { input, practice, learn, favorites, missing }
+enum TutorialTab { input, practice, learn, favorites }
 
 /// What the parts Checkout calculator and Checkout choice share (Input,
-/// Favorites, Learn and Miss, all about one number) need of the mode.
+/// Favorites and Learn, all about one number) need of the mode.
 abstract interface class NumberParts {
   /// The part showing.
   TutorialTab get tab;
@@ -31,11 +31,11 @@ abstract interface class NumberParts {
   /// The number the parts are about.
   int get shownTarget;
 
-  /// Learn, Miss and Favorites: the darts in hand.
+  /// Learn and Favorites: the darts in hand.
   int get learnDarts;
   set learnDarts(int value);
 
-  /// [darts] chosen in Learn, Miss or Favorites: the darts in hand of all
+  /// [darts] chosen in Learn or Favorites: the darts in hand of all
   /// three, and the game's too (2 or 3 darts) while no dart is thrown yet.
   void chooseDarts(int darts);
 
@@ -88,7 +88,6 @@ class TutorialSession implements NumberParts {
     TutorialTab.favorites,
     TutorialTab.practice,
     TutorialTab.learn,
-    TutorialTab.missing,
   ];
   List<TutorialTab> order = List.of(defaultOrder);
 

@@ -197,7 +197,10 @@ enum CountdownSignal {
 
   /// "Hit" pressed, and a hit undone.
   hit,
-  undo;
+  undo,
+
+  /// Not of Countdown: a number checked out in Practice (a short "ding-ding!").
+  cheer;
 
   /// The signal of the last [second] seconds (5 to 1).
   static CountdownSignal last(int second) => const [one, two, three, four, five][second - 1];

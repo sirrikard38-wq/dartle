@@ -7,7 +7,7 @@ import 'tutorial_session.dart';
 
 /// Checkout choice's parts, the same as Checkout calculator's: Input,
 /// Favorites, Choose (the game: before every dart the board lights up the
-/// optimal darts), Learn and Miss, all about the number dealt or typed.
+/// optimal darts) and Learn, all about the number dealt or typed.
 /// [marks] are where the darts of Choose were pressed on the board (the screen
 /// keeps them beside the game's darts).
 class ChoiceParts implements NumberParts {

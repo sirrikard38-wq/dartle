@@ -29,7 +29,6 @@ const Map<String, String> croatian = {
   'change name': 'promijeni ime',
   'Change the name': 'Promijeni ime',
   'New name of the Felgalizacija': 'Novo ime Felgalizacije',
-  'What if you miss into a neighbouring number?': 'Što ako promašiš u susjedni broj?',
   'Money in the club': 'Lova u klubu',
   'Payments': 'Uplate',
   'History': 'Povijest',
@@ -76,9 +75,7 @@ const Map<String, String> croatian = {
   '{n} dart in hand|{n} darts in hand': '{n} strelica u ruci|{n} strelice u ruci|{n} strelica u ruci',
   'Type a number from 2 to 170.': 'Upiši broj od 2 do 170.',
   'Or': 'Ili',
-  'Miss': 'Promašaj',
   'Type a number to checkout and learn.': 'Upiši broj koji želiš zatvoriti i naučiti.',
-  'Miss: single or triple': 'Promašaj: single ili triple',
   'Same number': 'Isti broj',
   'Add a name': 'Dodaj ime',
   'Stop adding names': 'Prestani dodavati imena',
@@ -123,8 +120,6 @@ const Map<String, String> croatian = {
   'Left for the next visit.': 'Ostaje za sljedeći posjet.',
   'Miss left': 'Promašaj lijevo',
   'Miss right': 'Promašaj desno',
-  'Every optimal route starts at the bull, so there is no neighbour to miss into.':
-      'Svaka optimalna ruta počinje na bullu, pa nema susjeda u kojeg bi promašio.',
   'Your darts in Practice': 'Tvoje strelice u Vježbi',
   'Your darts in Choose': 'Tvoje strelice u dijelu Odaberi',
   'Good, but not optimal.': 'Dobro, ali nije optimalno.',
@@ -137,7 +132,7 @@ const Map<String, String> croatian = {
       'Optimalnim rutama treba samo {n} strelica.|Optimalnim rutama trebaju samo {n} strelice.|Optimalnim rutama treba samo {n} strelica.',
   'The optimal routes are better: if the first dart misses into single, you can still check out with {n} dart ({dart} leaves {left}: {route}).|The optimal routes are better: if the first dart misses into single, you can still check out with {n} darts ({dart} leaves {left}: {route}).':
       'Optimalne rute su bolje: ako prva strelica promaši u single, još uvijek možeš zatvoriti s {n} strelicom ({dart} ostavlja {left}: {route}).|Optimalne rute su bolje: ako prva strelica promaši u single, još uvijek možeš zatvoriti s {n} strelice ({dart} ostavlja {left}: {route}).|Optimalne rute su bolje: ako prva strelica promaši u single, još uvijek možeš zatvoriti s {n} strelica ({dart} ostavlja {left}: {route}).',
-  'Your first dart is a single: Missing shows its neighbours.': 'Prva strelica ti je single: Promašaji pokazuju njegove susjede.',
+  'Your first dart is a single: below, what its misses leave.': 'Prva strelica ti je single: ispod je što ostavljaju promašaji.',
   'If you miss into single ({dart}), it is a bust.': 'Ako promašiš u single ({dart}), to je bust.',
   'If you miss into single ({dart}), {left} is left and you can still check out: {route}.':
       'Ako promašiš u single ({dart}), ostaje {left} i još uvijek možeš zatvoriti: {route}.',
