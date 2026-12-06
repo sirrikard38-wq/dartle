@@ -108,4 +108,19 @@ void main() {
     final start = screen.substring(screen.indexOf('void _start('));
     expect(start.substring(0, start.indexOf('\n}')), isNot(contains('_kindsSet!.contains(_target!.kind)')));
   });
+
+  test('the time is a dart round the segment: flight at the top, tip at the end of the shaft', () {
+    expect(screen, contains("svg('path', cls: 'cd-dart-flight'"));
+    expect(screen, contains("svg('g', cls: 'cd-dart-tip'"));
+    expect(screen, contains('const double _tipLeast = 20, _tipMost = 338;'));
+    final tick = screen.substring(screen.indexOf('void _tick()'));
+    expect(tick, contains("?.style.transform = _tipTurn(angle);"));
+    expect(css, contains('.cd-dart-tip { transition: transform 100ms linear; }'));
+  });
+
+  test('in a round, under the best: the round played last, "7 D8", big, no words', () {
+    expect(screen, contains("el('p', cls: 'cd-last', text: _lastPlayed()),"));
+    expect(screen, contains("rounds.isEmpty ? '' : '\${rounds.first.hits} \${rounds.first.label}'"));
+    expect(css, contains('.cd-last { margin: 8px 0 0; min-height: 1.3em;'));
+  });
 }

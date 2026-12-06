@@ -2,14 +2,22 @@ import 'plan_book.dart';
 
 /// What the push job (`tool/push.dart`) tells a phone: [title] and [body], and
 /// [tag] (a second one of the same tag takes the first one's place on it).
+/// [at] is what it is about, for a tap to open: a match or training of This
+/// week (its [PlanTerm.key]), "poll" (When training?) or '' (the Plan).
 class PlanNotice {
-  const PlanNotice({required this.token, required this.title, required this.body, required this.tag});
+  const PlanNotice({required this.token, required this.title, required this.body, required this.tag, this.at = ''});
 
   final String token;
   final String title;
   final String body;
   final String tag;
+  final String at;
 }
+
+/// What a tap on a notice opens: the app, the Plan at [address] (its place
+/// online) and in it [at] ([PlanNotice.at]).
+String planNoticeLink(String app, String address, String at) =>
+    '$app?open=plan&p=$address${at.isEmpty ? '' : '&at=${Uri.encodeQueryComponent(at)}'}';
 
 /// The time on the team's clock (Croatia) at [utc]: one hour ahead of UTC,
 /// two in summer time (from the last Sunday of March to the last Sunday of
@@ -54,6 +62,9 @@ List<PlanNotice> planReminders(PlanBook book, String planName, DateTime now) => 
               title: 'Plan · $planName',
               body: 'Hej ${member.name}, čeka se tvoj glas za $what. 🎯',
               tag: 'remind',
+              // A tap opens the first thing owed, as on the screen: a match
+              // (This week is above When training?), else the poll.
+              at: owed.matches.isNotEmpty ? owed.matches.first.key : 'poll',
             );
           }(),
     ];
@@ -78,6 +89,7 @@ const List<String> _days = ['ponedjeljak', 'utorak', 'srijeda', 'četvrtak', 'pe
           title: 'Plan · $planName',
           body: 'Trening je dogovoren: $when${place.isEmpty ? '' : ' · $place'}',
           tag: 'training-${slot?.id ?? term.key}',
+          at: term.key,
         ));
       }
     }

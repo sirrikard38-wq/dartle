@@ -77,4 +77,29 @@ void main() {
     expect(sw, contains("self.addEventListener('push', (event) => {"));
     expect(sw, contains("self.addEventListener('notificationclick', (event) => {"));
   });
+
+  test('a tap on a notification opens what it is about', () {
+    final now = DateTime(2026, 12, 7, 12, 30); // a Monday
+    final book = PlanBook()
+      ..members.add(PlanMember(id: 'a', name: 'Marko', uid: 'u1', push: 'tok'))
+      ..matches.add(PlanMatch(id: 'm1', date: '2026-12-09', time: '20:00'));
+    // Owed a match (and the poll): the match first, as on the screen.
+    expect(planReminders(book, 'Klub', now).single.at, 'm:m1');
+    book.vote('m:m1', 'a', PlanVote.yes);
+    expect(planReminders(book, 'Klub', now).single.at, 'poll');
+    expect(planNoticeLink('https://x/dartle/', 'abc', 'm:m1'), 'https://x/dartle/?open=plan&p=abc&at=m%3Am1');
+    expect(planNoticeLink('https://x/dartle/', 'abc', ''), 'https://x/dartle/?open=plan&p=abc');
+    expect(File('tool/push.dart').readAsStringSync(), contains("'link': planNoticeLink(appLink, address, notice.at),"));
+    // An app already open is told where to go; else it opens at the link.
+    final sw = File('web/sw.js').readAsStringSync();
+    expect(sw, contains('client.postMessage({ dartleOpen: link });'));
+    expect(sw, contains('return self.clients.openWindow(link);'));
+    final app = File('lib/ui/app.dart').readAsStringSync();
+    expect(app, contains("if (data is Map && data['dartleOpen'] is String) _openFromLink(data['dartleOpen'] as String);"));
+    expect(app, contains('if (fromNotice) _openFromLink(link);'));
+    final plan = File('lib/ui/plan_screen.dart').readAsStringSync();
+    expect(plan, contains("attrs: {'data-i': '\$index', 'data-at': term.key},"));
+    expect(plan, contains("attrs: {'data-at': 'poll'}"));
+    expect(plan, contains('planKind.key(e.password) == address'));
+  });
 }

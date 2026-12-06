@@ -592,6 +592,8 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
   }
 
   draw = () {
+    // Opened from a notification: to what it is about, once it is drawn.
+    Timer(const Duration(milliseconds: 50), _goToNow);
     final book = _bookOf(entry);
     final mine = _mine(book, _player);
     final now = DateTime.now();
@@ -864,7 +866,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
             : el('span', cls: 'plan-place-line', text: place));
       final card = el('div',
           cls: 'plan-term${term.match ? ' match' : ' agreed'}${term.start.isBefore(now) ? ' now' : ''}',
-          attrs: {'data-i': '$index'},
+          attrs: {'data-i': '$index', 'data-at': term.key},
           children: [head, editBox]);
       if (editing) {
         final inner = editor(term);
@@ -963,7 +965,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
     final today = DateTime(now.year, now.month, now.day);
     body
       ..append(felgaArrow())
-      ..append(el('h3', cls: 'felga-title', text: tr('When training?')));
+      ..append(el('h3', cls: 'felga-title', text: tr('When training?'), attrs: {'data-at': 'poll'}));
     final poll = el('div', cls: 'plan-poll');
     body.append(poll);
     poll.append(el('div', cls: 'plan-votes two', children: [
@@ -1993,4 +1995,37 @@ web.HTMLElement? _pushLine(PlanEntry entry) {
       line.append(turnOn);
   }
   return line;
+}
+
+/// Opened from a notification: what it is about ([PlanNotice.at]) - a card
+/// of This week or When training? - until it is on the screen (a Plan just
+/// brought from online may draw it a moment later), for 10 seconds at most.
+String? _goTo;
+DateTime _goToUntil = DateTime(0);
+
+/// A tap on a notification: the Plan at [address] (its place online) opens,
+/// and in it [at] comes to the middle of the screen, lit for a moment. False
+/// when this phone has no such Plan.
+bool planOpenAt(ViewContext ctx, String address, String at) {
+  final entry = planList().where((e) => e.password.isNotEmpty && planKind.key(e.password) == address).firstOrNull;
+  if (entry == null) return false;
+  _goTo = at.isEmpty ? null : at;
+  _goToUntil = DateTime.now().add(const Duration(seconds: 10));
+  _openPlan(ctx, entry);
+  return true;
+}
+
+void _goToNow() {
+  final at = _goTo;
+  if (at == null) return;
+  if (DateTime.now().isAfter(_goToUntil)) {
+    _goTo = null;
+    return;
+  }
+  final target = web.document.querySelector('.screen.plan [data-at="$at"]') as web.HTMLElement?;
+  if (target == null) return;
+  _goTo = null;
+  target.scrollIntoView(web.ScrollIntoViewOptions(block: 'center', behavior: 'smooth'));
+  target.classList.add('plan-flash');
+  Timer(const Duration(milliseconds: 1800), () => target.classList.remove('plan-flash'));
 }

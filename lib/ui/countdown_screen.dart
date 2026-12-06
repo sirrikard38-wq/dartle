@@ -393,9 +393,19 @@ void _start({required bool newTarget}) {
 }
 
 const double _ringRadius = 66;
-final double _ringLength = 2 * pi * _ringRadius;
 
-double _ringOffset(double left) => _ringLength * (1 - (left / _secondsSet!).clamp(0.0, 1.0));
+/// The time is a dart round the segment: its flight at the top, its shaft
+/// the time left (clockwise), its tip at the end of the shaft. With all the
+/// time the tip is at [_tipMost] degrees, short of the flight; at 0 at
+/// [_tipLeast], just past it.
+const double _tipLeast = 20, _tipMost = 338;
+
+double _tipAngle(double left) => _tipLeast + (_tipMost - _tipLeast) * (left / _secondsSet!).clamp(0.0, 1.0);
+
+/// The shaft: as long as the arc from the top to the tip.
+String _shaftDash(double angle) => '${(angle * pi / 180 * _ringRadius).toStringAsFixed(2)} 999';
+
+String _tipTurn(double angle) => 'rotate(${angle.toStringAsFixed(2)}deg)';
 
 web.HTMLElement _running() {
   final target = _target!;
@@ -414,12 +424,24 @@ web.HTMLElement _running() {
           'aria-label': tr('Aim at {segment}', {'segment': target.label}),
         }, children: [
           svg('circle', cls: 'cd-ring-back', attrs: {'r': '$_ringRadius'}),
+          // The shaft, from the top round to the tip.
           svg('circle', cls: 'cd-ring-time', attrs: {
             'r': '$_ringRadius',
             'transform': 'rotate(-90)',
-            'stroke-dasharray': _ringLength.toStringAsFixed(2),
-            'stroke-dashoffset': _ringOffset(_left).toStringAsFixed(2),
+            'stroke-dasharray': _shaftDash(_tipAngle(_left)),
           }),
+          // The flight, at the top: two thin points behind, as on an arrow -
+          // a very plain feather, narrower than the tip.
+          svg('path', cls: 'cd-dart-flight', attrs: {
+            'd': 'M -6.5 -4.5 L -2.5 0 L -6.5 4.5 M -0.5 -4.5 L 3.5 0 L -0.5 4.5',
+            'transform': 'rotate(6) translate(0 -$_ringRadius)',
+          }),
+          // The tip: a plain point - an A with no bar - at the end of the shaft.
+          svg('g', cls: 'cd-dart-tip', attrs: {
+            'style': 'transform: ${_tipTurn(_tipAngle(_left))}'
+          }, children: [
+            svg('path', attrs: {'d': 'M -5 -6.5 L 4 0 L -5 6.5', 'transform': 'translate(0 -$_ringRadius)'}),
+          ]),
           svg('text', cls: 'cd-ring-target', text: target.label, attrs: {'x': '0', 'y': '8', 'text-anchor': 'middle'}),
           svg('text',
               cls: 'cd-ring-clock',
@@ -450,6 +472,10 @@ web.HTMLElement _running() {
         ]),
       ]),
       el('p', cls: 'cd-best', text: _bestLine(target.label)),
+      // The round played last (any segment, any time): its hits and its
+      // segment, "7 D8", big; the line kept (empty) before the first one,
+      // so nothing moves.
+      el('p', cls: 'cd-last', text: _lastPlayed()),
     ]),
     _links(again: _step == _Step.rest ? tr('Redo') : tr('Restart')),
   ]);
@@ -506,9 +532,9 @@ void _tick() {
     }
     _left = left;
     if (left <= 0) return _finish();
-    web.document
-        .querySelector('.cd-ring-time')
-        ?.setAttribute('stroke-dashoffset', _ringOffset(left).toStringAsFixed(2));
+    final angle = _tipAngle(left);
+    web.document.querySelector('.cd-ring-time')?.setAttribute('stroke-dasharray', _shaftDash(angle));
+    (web.document.querySelector('.cd-dart-tip') as web.SVGElement?)?.style.transform = _tipTurn(angle);
     final clock = web.document.querySelector('.cd-ring-clock');
     final face = CountdownClock.face(left);
     if (clock != null && clock.textContent != face) clock.textContent = face;
@@ -566,4 +592,10 @@ void _keepAwake() {
   } on Object {
     _asking = false;
   }
+}
+
+/// The player's round played last, as "7 D8" (hits, segment); '' when none.
+String _lastPlayed() {
+  final rounds = _archive().roundsOf(_player);
+  return rounds.isEmpty ? '' : '${rounds.first.hits} ${rounds.first.label}';
 }

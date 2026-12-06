@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 
 import 'package:web/web.dart' as web;
 
@@ -60,6 +61,7 @@ class DartleApp {
     _toTop = ToTopDart();
     web.EventStreamProviders.keyDownEvent.forTarget(web.document).listen(_onKey);
     _listenForBack();
+    _listenForNotices();
     // Only the clock text is updated per tick, never the whole tree. The value
     // comes from the monotonic AttemptTimer, so re-renders can't skew it.
     Timer.periodic(const Duration(milliseconds: 50), (_) => _tickClock());
@@ -97,7 +99,37 @@ class DartleApp {
     // The steps of history kept for the way back survive a reload.
     final state = web.window.history.state.dartify();
     if (state is Map && state['d'] is num) _historyDepth = (state['d'] as num).toInt();
+    // Opened by a tap on a notification: straight to what it is about (past
+    // the welcome when the name is known), its words off the address.
+    final link = web.window.location.href;
+    final fromNotice = Uri.base.queryParameters.containsKey('open');
+    if (fromNotice) {
+      web.window.history.replaceState(web.window.history.state, '', web.window.location.pathname);
+      if (!_game.needsPlayerName) _page = MenuPage.home;
+    }
     render();
+    if (fromNotice) _openFromLink(link);
+  }
+
+  /// A notification tapped while the app is open: the service worker says
+  /// where to go (web/sw.js).
+  void _listenForNotices() {
+    final navigator = web.window.navigator;
+    if (!(navigator as JSObject).has('serviceWorker')) return;
+    web.EventStreamProviders.messageEvent.forTarget(navigator.serviceWorker).listen((event) {
+      final data = event.data.dartify();
+      if (data is Map && data['dartleOpen'] is String) _openFromLink(data['dartleOpen'] as String);
+    });
+  }
+
+  /// What a notification's [link] is about ([planNoticeLink]): its Plan, at
+  /// the match, the training or When training?. Nothing before the player's
+  /// name is known.
+  void _openFromLink(String link) {
+    final query = Uri.tryParse(link)?.queryParameters ?? const <String, String>{};
+    final address = query['p'];
+    if (query['open'] != 'plan' || address == null || _game.needsPlayerName) return;
+    if (!planOpenAt(_ctx, address, query['at'] ?? '')) _showPage(MenuPage.plan);
   }
 
   /// The menu page on screen, for a reload to come back to.

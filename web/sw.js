@@ -156,14 +156,20 @@ self.addEventListener('push', (event) => {
   );
 });
 
-// A tap on it: the app, brought forward if it is open, else opened.
+// A tap on it: what it is about (its link: the Plan, and in it the match,
+// the training or When training?). An app already open is brought forward
+// and told to go there (it stays as it was otherwise); else the app opens
+// at the link.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const link = new URL((event.notification.data && event.notification.data.link) || './', self.registration.scope).href;
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((open) => {
       for (const client of open) {
-        if ('focus' in client) return client.focus();
+        if ('focus' in client) {
+          client.postMessage({ dartleOpen: link });
+          return client.focus();
+        }
       }
       return self.clients.openWindow(link);
     }),
