@@ -23,8 +23,9 @@ void main() {
     expect(css, contains('.cd-rest-target { font-size: 3rem;'));
   });
 
-  test('"Hit" a square of 3.2 cm (2.3 cm + 40%) under the middle of the ring; the undo beside it, outside its width', () {
-    expect(css, contains('width: 3.2cm; height: 3.2cm;'));
+  test('"Hit" a square of 3.04 cm (2.3 cm + 40%, then - 5%) under the middle of the ring; the undo beside it, outside its width', () {
+    expect(css, contains('width: 3.04cm; height: 3.04cm;'));
+    expect(css, contains('.cd-middle:has(> .cd-hit-row) { height: calc(3.04cm + 14px); }'));
     expect(css, contains('.cd-hit-row .cd-undo { position: absolute; left: calc(100% + 10px);'));
     expect(screen, contains("tr('Undo a hit')"));
     expect(screen, contains('if (_hits == 0) return;'));

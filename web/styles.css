@@ -296,6 +296,11 @@ h3 { font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; margi
 }
 .screen.menu .greeting { align-self: end; }
 .greeting { color: var(--muted); margin: 28px 0 18px; }
+/* The menu's "Hi, name" as the name of a club over its buttons. */
+.screen.menu .greeting {
+  color: var(--fg); font-size: 1.15rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase;
+  text-align: center; overflow-wrap: anywhere;
+}
 .menu-list { display: grid; gap: 12px; width: min(100%, 340px); }
 .menu-btn {
   height: 60px; border: 2px solid var(--fg); border-radius: 8px;
@@ -2317,12 +2322,15 @@ body.money-pad-open { padding-bottom: 240px; }
 .cd-pause.paused svg { fill: none; stroke-linecap: round; }
 .cd-pause.paused { color: var(--fg); }
 .cd-middle { height: 112px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+/* In a round: as tall as the Hit square and a little more, so the best
+   under it never touches it. */
+.cd-middle:has(> .cd-hit-row) { height: calc(3.04cm + 14px); }
 /* "Hit": a square, 2.3 cm a side, right under the middle of the ring; the
    undo beside it, on its right. */
 .cd-hit-row { position: relative; display: flex; align-items: center; }
 .cd-hit-row .cd-undo { position: absolute; left: calc(100% + 10px); top: calc(50% - 23px); }
 .cd-hit {
-  width: 3.2cm; height: 3.2cm; padding: 0; border: 2px solid var(--fg); border-radius: 16px;
+  width: 3.04cm; height: 3.04cm; padding: 0; border: 2px solid var(--fg); border-radius: 15px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   background: transparent; color: var(--fg); font-variant-numeric: tabular-nums; cursor: pointer;
 }
