@@ -2130,14 +2130,14 @@ body.money-pad-open { padding-bottom: 240px; }
 .plan-history.match + .plan-history-box .plan-history-detail { border-color: var(--white); }
 .plan-history-when { margin: 0 0 6px; font-weight: 700; overflow-wrap: break-word; }
 .plan-history-detail .hint { margin: 0 0 6px; text-align: left; }
-/* A day opened: all on the right - the time and the address, then the list
+/* A day opened: all in the middle - the time and the address, then the list
    of who came. */
-.plan-history-detail:has(> .plan-name-grid) > .plan-history-when { text-align: right; }
-/* Lists of who (Answers, the History): on the right, each "word:" over the
+.plan-history-detail:has(> .plan-name-grid) > .plan-history-when { text-align: center; }
+/* Lists of who (Answers, the History): in the middle, each "word:" over the
    next with their colons one under the other, the names after them; a long
    row goes on under its names, a long word on under itself. */
 .plan-name-grid {
-  display: grid; grid-template-columns: fit-content(55%) minmax(0, max-content); justify-content: end;
+  display: grid; grid-template-columns: fit-content(55%) minmax(0, max-content); justify-content: center;
   column-gap: 6px; row-gap: 2px;
 }
 .plan-name-grid > .plan-names-word { text-align: right; overflow-wrap: anywhere; }

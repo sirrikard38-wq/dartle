@@ -42,6 +42,7 @@ void main() {
     expect(sound, contains('bool _signalsAsClips = _onAndroid();'));
     expect(sound, contains("userAgent.contains('Android')"));
     final screen = File('lib/ui/countdown_screen.dart').readAsStringSync();
-    expect(RegExp(r'prepareCountdownSounds\(\);').allMatches(screen).length, 2);
+    // A fresh setup, a round started, and a round come back (menu or page).
+    expect(RegExp(r'prepareCountdownSounds\(\);').allMatches(screen).length, 4);
   });
 }

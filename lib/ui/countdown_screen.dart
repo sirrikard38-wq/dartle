@@ -22,11 +22,18 @@ import 'wheel.dart';
 /// be paused. At the foot: "Time", "Segment" and "Restart".
 ///
 /// The state is kept here, out of the screen, so a redraw (the language
-/// changed, say) shows the same round; leaving the page ends the round, and
-/// it is not kept.
+/// changed, say) shows the same round. Leaving the page (the way back, the
+/// menu) does not end it: the clock stands where it was, and Countdown
+/// opened again shows the round as it stood - "Start in" 5 to 1, then it
+/// runs on. A round being played is also kept on the phone each second, so
+/// even an app shut or reloaded comes back to it (within an hour).
 
 const String countdownArchiveKey = 'dartle.countdown.v1';
 const String countdownSettingsKey = 'dartle.countdown-set.v1';
+
+/// The round being played (its segment, hits and the time it had left),
+/// kept each second until it ends.
+const String countdownLiveKey = 'dartle.countdown-live.v1';
 
 enum _Step { setup, running, rest, done }
 
@@ -60,9 +67,23 @@ final Random _random = Random();
 web.WakeLockSentinel? _awake;
 bool _asking = false;
 
-/// Opened from the menu: a fresh setup, the time and the kinds asked.
+/// Opened from the menu: a round left on (the way back, say, or the app
+/// shut in it) comes back as it stood - the page then shows it with "Start
+/// in" 5 to 1 ([_resume]); else a fresh setup.
 void countdownOpen() {
+  if (!_roundOn) _restoreLive();
+  if (_roundOn) {
+    _editing = null;
+    prepareCountdownSounds();
+    return;
+  }
+  countdownFresh();
+}
+
+/// A fresh setup, the time and the kinds asked (any round left is dropped).
+void countdownFresh() {
   _stop();
+  _dropLive();
   _step = _Step.setup;
   _askTime = _askKinds = true;
   _editing = null;
@@ -86,6 +107,92 @@ void _write(String key, String value) {
   } on Object {
     // Not kept: the round still plays.
   }
+}
+
+/// A round on: being played, or in the break after one.
+bool get _roundOn => (_step == _Step.running || _step == _Step.rest) && _target != null;
+
+/// The round being played, kept on the phone (a break or no round: nothing).
+void _keepLive() {
+  if (_step != _Step.running || _target == null) return _dropLive();
+  _write(
+      countdownLiveKey,
+      jsonEncode({
+        's': _target!.label,
+        'h': _hits,
+        'l': double.parse(_leftNow().toStringAsFixed(1)),
+        'r': _roundSeconds,
+        'p': _userPaused,
+        'at': DateTime.now().millisecondsSinceEpoch,
+      }));
+}
+
+void _dropLive() {
+  try {
+    web.window.localStorage.removeItem(countdownLiveKey);
+  } on Object {
+    // Nothing kept.
+  }
+}
+
+/// The round kept on the phone, back as it stood (the clock standing), if
+/// it is under an hour old and makes sense; else it is dropped.
+void _restoreLive() {
+  final kept = _read(countdownLiveKey);
+  if (kept == null) return;
+  try {
+    final json = jsonDecode(kept) as Map;
+    final label = json['s'] as String;
+    final target = CountdownTarget.fromLabel(label) ?? CountdownTarget.typed(label);
+    final seconds = (json['r'] as num).toInt();
+    final left = (json['l'] as num).toDouble();
+    final hits = (json['h'] as num).toInt();
+    final age = DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch((json['at'] as num).toInt()));
+    if (target == null ||
+        age.isNegative ||
+        age > const Duration(hours: 1) ||
+        seconds < 1 ||
+        left <= 0 ||
+        left > seconds ||
+        hits < 0) {
+      return _dropLive();
+    }
+    _target = target;
+    _hits = hits;
+    _streak.reset();
+    _roundSeconds = seconds;
+    _left = left;
+    _frozen = left;
+    _userPaused = json['p'] == true;
+    _startInUntil = null;
+    _step = _Step.running;
+    _askTime = _askKinds = false;
+  } on Object {
+    _dropLive();
+  }
+}
+
+/// The page shown with no clock going: a round left on comes back as it
+/// stood - "Start in" 5 to 1 over it (unless it was paused), then it runs on.
+void _resume() {
+  if (_step == _Step.setup) _restoreLive();
+  if (!_roundOn) return;
+  _editing = null;
+  prepareCountdownSounds();
+  _beginStartIn();
+  _ticker = Timer.periodic(const Duration(milliseconds: 100), (_) => _tick());
+}
+
+/// The page left (the way back, the menu): the clock stands where it was
+/// and the round is kept; nothing open over it stays open.
+void _leave() {
+  _freeze();
+  _startInUntil = null;
+  _editing = null;
+  _ticker?.cancel();
+  _ticker = null;
+  _letSleep();
+  _keepLive();
 }
 
 /// The time and kinds picked last on this phone: 10 minutes and all three
@@ -130,6 +237,7 @@ String get _player => _ctx?.game.playerName ?? '';
 web.HTMLElement buildCountdownScreen(ViewContext ctx) {
   _ctx = ctx;
   _loadSettings();
+  if (_ticker == null) _resume();
   if (_draftKinds.isEmpty) _fillDrafts();
   final body = _editing != null
       ? _setup(ctx)
@@ -477,6 +585,7 @@ web.HTMLElement _running() {
   void setHits(int to) {
     _hits = to;
     count.textContent = '$_hits';
+    _keepLive();
   }
 
   return el('div', cls: 'cd-page', children: [
@@ -561,6 +670,7 @@ web.HTMLElement _pauseButton() {
     } else {
       _thaw();
     }
+    _keepLive();
     path.setAttribute('d', _userPaused ? pause : play);
     pressed.classList.toggle('paused', _userPaused);
     pressed.setAttribute('aria-label', _userPaused ? tr('Go on') : tr('Pause'));
@@ -643,11 +753,7 @@ web.HTMLElement _startInCount(int count) => el('p', cls: 'cd-startin-count', tex
 int _startInLeft() => max(1, (_startInUntil!.difference(DateTime.now()).inMilliseconds / 1000).ceil());
 
 void _tick() {
-  if (web.document.querySelector('.screen.countdown') == null) {
-    // Left the page: the round ends, not kept.
-    countdownOpen();
-    return;
-  }
+  if (web.document.querySelector('.screen.countdown') == null) return _leave();
   // Paused, or the clock standing behind a question or Time / Segment: the
   // screen may go dark as usual (one left so for long must not keep it lit
   // and empty the battery); kept lit again once the clock runs.
@@ -677,8 +783,10 @@ void _tick() {
     for (final signal in CountdownClock.crossed(_left, left, total: _roundSeconds)) {
       playCountdownSignal(signal);
     }
+    final second = left.ceil() != _left.ceil();
     _left = left;
     if (left <= 0) return _finish();
+    if (second) _keepLive();
     final angle = _tipAngle(left);
     web.document.querySelector('.cd-ring-time')?.setAttribute('stroke-dasharray', _shaftDash(angle));
     (web.document.querySelector('.cd-dart-tip') as web.SVGElement?)?.style.transform = _tipTurn(angle);
@@ -706,6 +814,7 @@ void _finish() {
   _newBest = identical(archive.bestOf(_player, round.label), round);
   _played = round;
   _step = _Step.rest;
+  _dropLive();
   _endsAt = DateTime.now().add(const Duration(seconds: CountdownClock.breakSeconds));
   _left = CountdownClock.breakSeconds.toDouble();
   _redraw();
@@ -743,7 +852,7 @@ void _keepAwake() {
     web.window.navigator.wakeLock.request('screen').toDart.then((sentinel) {
       _awake = sentinel;
       _asking = false;
-      if (_ticker == null) _stop(); // the round ended meanwhile
+      if (_ticker == null) _letSleep(); // the round ended or was left meanwhile
     }, onError: (Object _) {
       _asking = false;
       _awake = null;
@@ -765,6 +874,7 @@ void _end() {
     }
   }
   _stop();
+  _dropLive();
   _step = _Step.done;
   playCountdownSignal(CountdownSignal.end);
   _ctx?.rerender();
@@ -807,7 +917,7 @@ web.HTMLElement _done() {
     ]),
     el('div', cls: 'cd-foot', children: [
       button(tr('Again'), cls: 'cta', focusKey: 'cd-again-all', onPressed: (_) {
-        countdownOpen();
+        countdownFresh();
         _ctx?.rerender();
       }),
     ]),

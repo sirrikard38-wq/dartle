@@ -38,10 +38,9 @@ void main() {
     expect(screen, contains('if (on && _draftKinds.length == 1) return; // never none'));
   });
 
-  test('a round played goes in the archive; leaving the page ends it, unkept', () {
+  test('a round played goes in the archive', () {
     final finish = screen.substring(screen.indexOf('void _finish()'));
     expect(finish, contains('_write(countdownArchiveKey, archive.toJson());'));
-    expect(screen, contains("if (web.document.querySelector('.screen.countdown') == null) {"));
   });
 
   test('the time on wheels (minutes 0-99, seconds in fives), never under 15 s', () {
@@ -74,6 +73,35 @@ void main() {
     final app = File('lib/ui/app.dart').readAsStringSync();
     expect(app, contains('MenuPage.countdown when countdownEditing => 2,'));
     expect(RegExp(r'if \(_overRound\) return countdownBack\(\);').allMatches(app).length, 2);
+  });
+
+  test('the page left (back, the menu, the app shut): the round stands and comes back with "Start in"', () {
+    // Leaving does not end the round: the clock stands, the round is kept.
+    expect(screen, contains("if (web.document.querySelector('.screen.countdown') == null) return _leave();"));
+    final leave = screen.substring(screen.indexOf('void _leave('));
+    final leaveBody = leave.substring(0, leave.indexOf('\n}'));
+    expect(leaveBody, contains('_freeze();'));
+    expect(leaveBody, contains('_keepLive();'));
+    expect(leaveBody, isNot(contains('_step =')));
+    // The menu keeps a round on; only "Again" starts afresh.
+    final open = screen.substring(screen.indexOf('void countdownOpen('));
+    expect(open.substring(0, open.indexOf('\n}')), contains('if (_roundOn) {'));
+    expect(screen, contains("button(tr('Again'), cls: 'cta', focusKey: 'cd-again-all', onPressed: (_) {\n        countdownFresh();"));
+    // Shown again: "Start in" 5 to 1, then it runs on.
+    expect(screen, contains('if (_ticker == null) _resume();'));
+    final resume = screen.substring(screen.indexOf('void _resume('));
+    expect(resume.substring(0, resume.indexOf('\n}')), contains('_beginStartIn();'));
+    // Kept on the phone each second and with each hit; dropped when it ends.
+    expect(screen, contains("const String countdownLiveKey = 'dartle.countdown-live.v1';"));
+    expect(screen, contains('if (second) _keepLive();'));
+    expect(screen, contains("count.textContent = '\$_hits';\n    _keepLive();"));
+    for (final ends in ['void _finish(', 'void _end(', 'void countdownFresh(']) {
+      final part = screen.substring(screen.indexOf(ends));
+      expect(part.substring(0, part.indexOf('\n}')), contains('_dropLive();'), reason: ends);
+    }
+    expect(screen, contains('age > const Duration(hours: 1) ||'));
+    // A wake lock granted after leaving must not start the clock again.
+    expect(screen, contains('if (_ticker == null) _letSleep();'));
   });
 
   test('a new time over a round: asked whether to start with it now; No goes on where it stood', () {

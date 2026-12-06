@@ -179,7 +179,7 @@ void main() {
     expect(screen, contains('..append(_daysLeft(term.start, now))'));
   });
 
-  test("Answers and History: each word over the next, colons in a column, on the right; a card's boxes glide clipped", () {
+  test("Answers and History: each word over the next, colons in a column, in the middle; a card's boxes glide clipped", () {
     final screen = File('lib/ui/plan_screen.dart').readAsStringSync();
     final css = File('web/styles.css').readAsStringSync();
     // Every list of who - a match's Answers, When training?'s, the History.
@@ -187,7 +187,8 @@ void main() {
     expect(screen, contains("_addWho(names, tr('No answer'), none, grey: true);"));
     expect(screen, contains("_addWho(pollNames, tr('No answer'), none, grey: true);"));
     expect(screen, contains("_addWho(list, tr('Did not come'), not, grey: true);"));
-    expect(css, contains('grid-template-columns: fit-content(55%) minmax(0, max-content); justify-content: end;'));
+    expect(css, contains('grid-template-columns: fit-content(55%) minmax(0, max-content); justify-content: center;'));
+    expect(css, contains('.plan-history-detail:has(> .plan-name-grid) > .plan-history-when { text-align: center; }'));
     expect(css, contains('.plan-name-grid > .plan-names-word { text-align: right; overflow-wrap: anywhere; }'));
     // The edit box grows (the card's border with it), never lies over what is under it.
     expect(screen, contains('        _openEdit(editBox, editor(term), glide: slideEdit);'));
