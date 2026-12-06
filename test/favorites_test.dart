@@ -199,4 +199,13 @@ void yourRouteTests() {
       expect(toggle.substring(0, toggle.indexOf(';')), isNot(contains('_notify')));
     });
   });
+
+  test('Favorites screen: a number crossed out in red, pressed, says "No checkout!" over it', () {
+    final source = File('lib/ui/favorites_ui.dart').readAsStringSync();
+    final number = source.substring(source.indexOf('web.HTMLButtonElement _noCheckoutNumber('));
+    final body = number.substring(0, number.indexOf('\n}'));
+    expect(body, contains("cls: 'fav-number none'"));
+    expect(body, isNot(contains('disabled: true')));
+    expect(body, contains("ctx.toast(tr('No checkout!'), low: true, at: (x: x, y: box.top + box.height / 2, width: width));"));
+  });
 }

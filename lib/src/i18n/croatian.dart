@@ -503,4 +503,5 @@ const Map<String, String> croatian = {
   'Best: {segment}, {rate} a minute': 'Najbolje: {segment}, {rate} u minuti',
   'Again': 'Opet',
   'Nothing picked yet': 'Još ništa nije odabrano',
+  'No checkout!': 'Nema checkouta!',
 };

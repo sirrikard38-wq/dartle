@@ -151,7 +151,8 @@ List<CheckoutRoute> favoritesFirst(
 }
 
 /// Favorites: every number from 170 down to 2. Numbers with a favorite are
-/// white and open their favorites; the others are grey and do nothing.
+/// white and open their favorites; those with no checkout, crossed out in
+/// red, say so; the others are grey and do nothing.
 web.HTMLElement buildFavoritesScreen(ViewContext ctx) {
   final favorites = ctx.game.favorites;
   return el('main', cls: 'screen favorites', children: [
@@ -164,12 +165,7 @@ web.HTMLElement buildFavoritesScreen(ViewContext ctx) {
       el('div', cls: 'fav-grid', children: [
         for (var n = CheckoutEngine.maxCheckout; n >= CheckoutEngine.minCheckout; n--)
           if (ctx.game.hasNoCheckout(n))
-            // Crossed out in red, like a box that is already used.
-            button('$n',
-                cls: 'fav-number none',
-                disabled: true,
-                ariaLabel: tr('{n}: no checkout', {'n': n}),
-                onPressed: (_) {})
+            _noCheckoutNumber(ctx, n)
           else if (favorites.hasAny(n))
             button('$n',
                 cls: 'fav-number has',
@@ -265,4 +261,20 @@ void showAllOptimal(ViewContext ctx, int target, List<CheckoutRoute> routes) {
     // the treble of its single (T7 D18 and S7 Bull).
     routeGrid(ctx, target, favoritesFirst(ctx.game.favorites, target, routes, RouteOrder.forPopup(routes))),
   ]);
+}
+
+/// A number with no checkout in Favorites: crossed out in red, like a box
+/// that is already used; pressed, "No checkout!" over it, as "Added to
+/// favorites!" over a board (kept inside the screen at its edges).
+web.HTMLButtonElement _noCheckoutNumber(ViewContext ctx, int n) {
+  late final web.HTMLButtonElement b;
+  b = button('$n', cls: 'fav-number none', focusKey: 'fav-$n', ariaLabel: tr('{n}: no checkout', {'n': n}),
+      onPressed: (_) {
+    final box = b.getBoundingClientRect();
+    const width = 180.0;
+    final half = width / 2 + 8;
+    final x = (box.left + box.width / 2).clamp(half, math.max(half, web.window.innerWidth - half)).toDouble();
+    ctx.toast(tr('No checkout!'), low: true, at: (x: x, y: box.top + box.height / 2, width: width));
+  });
+  return b;
 }
