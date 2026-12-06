@@ -395,6 +395,52 @@ String _two(int n) => n.toString().padLeft(2, '0');
 String _when(DateTime start) => '${_dayName(start.weekday)} ${_two(start.day)}.${_two(start.month)}. · '
     '${_two(start.hour)}:${_two(start.minute)}';
 
+/// A card's boxes (to change it) come in under its head: the box grows from
+/// nothing to its height, what is under it - the card's own border too -
+/// gliding down with it; what is not yet uncovered is cut off, so nothing of
+/// it lies over the rest ([glide] false: there at once).
+void _openEdit(web.HTMLElement editBox, web.HTMLElement inner, {required bool glide}) {
+  editBox.append(el('div', cls: 'plan-edit-clip', children: [inner]));
+  if (!glide) {
+    editBox.classList
+      ..add('open')
+      ..add('shown');
+    return;
+  }
+  web.window.requestAnimationFrame(((num _) {
+    editBox.getBoundingClientRect(); // drawn shut first
+    editBox.classList.add('open');
+    Timer(const Duration(milliseconds: 420), () {
+      if (editBox.classList.contains('open')) editBox.classList.add('shown');
+    });
+  }).toJS);
+}
+
+/// The same backwards: the box shrinks to nothing and fades, what is under
+/// it gliding up; then it is emptied.
+void _shutEdit(web.HTMLElement editBox) {
+  editBox.classList
+    ..remove('shown')
+    ..remove('open');
+  Timer(const Duration(milliseconds: 420), () {
+    if (!editBox.classList.contains('open')) editBox.textContent = '';
+  });
+}
+
+/// A card's top right corner: in how many days it is ("3" over "days"), or
+/// "Today".
+web.HTMLElement _daysLeft(DateTime start, DateTime now) {
+  final days = planDaysUntil(start, now);
+  return el('span', cls: 'plan-days', children: [
+    if (days <= 0)
+      el('span', cls: 'plan-days-today', text: tr('Today'))
+    else ...[
+      el('span', cls: 'plan-days-n', text: '$days'),
+      el('span', cls: 'plan-days-word', text: trn(days, 'day', 'days')),
+    ],
+  ]);
+}
+
 /// "Tuesday 24.11.".
 String _day(DateTime start) => '${_dayName(start.weekday)} ${_two(start.day)}.${_two(start.month)}.';
 
@@ -405,12 +451,12 @@ String _voteWord(PlanVote vote) => switch (vote) {
       PlanVote.ifNeeded => tr('I come if people are missing'),
     };
 
-/// The order this phone put the cards of "This week" in ([planOrderId]s).
-String _orderKey(String id) => 'dartle.plan-order.$id';
+/// The order this phone put the places of When training? in (their ids).
+String _placeOrderKey(String id) => 'dartle.plan-place-order.$id';
 
-List<String> _orderOf(PlanEntry entry) {
+List<String> _placeOrderOf(PlanEntry entry) {
   try {
-    return (jsonDecode(_read(_orderKey(entry.id)) ?? '[]') as List<Object?>).cast<String>();
+    return (jsonDecode(_read(_placeOrderKey(entry.id)) ?? '[]') as List<Object?>).cast<String>();
   } on Object {
     return [];
   }
@@ -474,8 +520,9 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
 
   late final void Function() draw;
 
-  // The cards of this week, once held long: they jiggle and can be moved.
-  TabReorder? cardMoves;
+  // The places of When training?, once held long: they jiggle and can be
+  // moved (the order kept on this phone).
+  TabReorder? placeMoves;
 
   // Under "This week": a + - pressed, "Training" and "Match" come out under
   // it; one of them pressed, the + turns into an X and its box comes in
@@ -623,10 +670,11 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
     // (asked first) - pressed, picked or not, how many picked it on its
     // right. Under each list a + for a new one.
     web.HTMLElement pickLine(String word, String key,
-            {required String deleteLabel,
+            {int? index,
+            required String deleteLabel,
             required String deleteQuestion,
             required void Function() delete}) =>
-        el('div', cls: 'plan-pick-line', children: [
+        el('div', cls: 'plan-pick-line', attrs: {if (index != null) 'data-i': '$index'}, children: [
           pickChip(word, key, cls: 'plan-pick plan-pick-row'),
           _cross(deleteLabel, () {
             felgaAsk(deleteQuestion, () {
@@ -813,12 +861,10 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
 
     // This week: the + (Training / Match), then each
     // training and match of the next 7 days and every match after them
-    // ([PlanBook.upcoming]), in the order this phone put them in (held long,
-    // they jiggle and can be moved, as a phone's icons).
-    // The matches always above the trainings.
-// One that has begun stays here all its day, "Now" by its title; it is    // in the History at the bottom as well, to confirm who came.
-    final terms = planMatchesFirst(
-        planInOrder(book.upcoming(now), _orderOf(entry)));
+    // ([PlanBook.upcoming]), soonest first, the matches always above the
+    // trainings. One that has begun stays here all its day, "Now" by its
+    // title; it is in the History at the bottom as well, to confirm who came.
+    final terms = planMatchesFirst(book.upcoming(now));
     // No title: room, then the +, then the cards.
     body.append(addPart(book, now));
     if (terms.isEmpty) {
@@ -826,11 +872,9 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
     }
     final week = el('div', cls: 'plan-week');
     if (terms.isNotEmpty) body.append(week);
-    cardMoves?.cancel(); // the old cards are gone
-    cardMoves = TabReorder(week, item: '.plan-term', vertical: true, onDone: (order) {
-      _write(_orderKey(entry.id), jsonEncode([for (final i in order) planOrderId(terms[i])]));
-      draw();
-    });
+    placeMoves?.cancel(); // the old places are gone
+    // A head just pressed: its boxes glide open (once).
+    final slideEdit = _slideEdit;
     _slideEdit = false;
     for (final (index, term) in terms.indexed) {
       // Its head in the middle - Match / Training, the day and time, the
@@ -843,8 +887,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
         if (_editingTerm == term.key) {
           _editingTerm = null;
           head.setAttribute('aria-expanded', 'false');
-          final inner = editBox.firstElementChild;
-          if (inner != null) felgaSlideShut(inner as web.HTMLElement);
+          _shutEdit(editBox);
           return;
         }
         _editingTerm = term.key;
@@ -855,6 +898,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
           el('span', text: term.match ? tr('Match') : tr('Training')),
           if (term.start.isBefore(now)) el('span', cls: 'plan-now', text: tr('Now')),
         ]))
+        ..append(_daysLeft(term.start, now))
         ..append(el('span', cls: 'plan-when', text: _when(term.start)))
         ..append(place.isEmpty
             ? el('span', cls: 'plan-place-line empty', text: tr('Add an address'))
@@ -863,11 +907,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
           cls: 'plan-term${term.match ? ' match' : ' agreed'}${term.start.isBefore(now) ? ' now' : ''}',
           attrs: {'data-i': '$index', 'data-at': term.key},
           children: [head, editBox]);
-      if (editing) {
-        final inner = editor(term);
-        editBox.append(inner);
-        if (_slideEdit) felgaSlideOpen(inner);
-      }
+      if (editing) _openEdit(editBox, editor(term), glide: slideEdit);
       // A training here is agreed (the voting is in When training?): just
       // its card, a little bigger, no answers. A match is still answered.
       if (!term.match) {
@@ -1034,20 +1074,26 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
     ]);
     poll.append(timeList);
 
-    // Place: a line for its name.
-    final places = [...book.places]..sort((a, b) => nameOrder(a.name, b.name));
+    // Place: a line for its name, in the order this phone put them in (by
+    // name until then): held long, they jiggle and can be moved.
+    final places = planPlacesInOrder(book.places, _placeOrderOf(entry));
     // The places under the word "Place", in the middle: each name ends
     // right under its last letter, the X's (there only while the + is open)
     // to the right; their room kept, so opening the + moves nothing.
     final placeList = el('div', cls: 'plan-pick-list plan-place-list${_addingPoll ? ' editing' : ''}', children: [
       el('p', cls: 'plan-term-title plan-poll-label plan-place-label', text: tr('Place')),
-      for (final p in places)
+      for (final (i, p) in places.indexed)
         pickLine(p.name, PlanBook.pollPlaceKey(monday, p.id),
+            index: i,
             deleteLabel: tr('Delete the place {name}', {'name': p.name}),
             deleteQuestion: tr('Delete the place {name}?', {'name': p.name}),
             delete: () => book.places.removeWhere((x) => x.id == p.id)),
     ]);
     if (places.isEmpty) placeList.append(el('p', cls: 'hint plan-poll-hint', text: tr('No place yet: add one with the +.')));
+    placeMoves = TabReorder(placeList, item: '.plan-pick-line', vertical: true, onDone: (order) {
+      _write(_placeOrderKey(entry.id), jsonEncode([for (final i in order) places[i].id]));
+      draw();
+    });
     // Before it is first seen: each name's last letter right under the E.
     web.window.requestAnimationFrame(((num _) => _alignPlaces(placeList)).toJS);
     poll
@@ -1470,16 +1516,16 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
             for (final m in byName)
               if (book.came[term.key]?[m.id]?.value == 'n') m.name,
           ];
-          inner.append(el('div', cls: 'plan-names', children: [
-            el('p', children: [
-              el('span', cls: 'plan-names-word', text: '${tr('Came')}: '),
-              el('span', text: came.isEmpty ? '–' : came.join(', ')),
-            ]),
-            if (not.isNotEmpty)
-              el('p', cls: 'plan-none', children: [
-                el('span', cls: 'plan-names-word', text: '${tr('Did not come')}: '),
-                el('span', text: not.join(', ')),
-              ]),
+          // On the right: "Came:" over "Did not come:", their colons one
+          // under the other, the names after them (a long row goes on
+          // under its names).
+          inner.append(el('div', cls: 'plan-names plan-came', children: [
+            el('span', cls: 'plan-names-word', text: '${tr('Came')}:'),
+            el('span', cls: 'plan-came-names', text: came.isEmpty ? '–' : came.join(', ')),
+            if (not.isNotEmpty) ...[
+              el('span', cls: 'plan-names-word plan-none', text: '${tr('Did not come')}:'),
+              el('span', cls: 'plan-came-names plan-none', text: not.join(', ')),
+            ],
           ]));
           inner.append(el('div', cls: 'plan-corner', children: [
             button(tr('Change'), cls: 'plan-answers', onPressed: (_) {
@@ -1561,7 +1607,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
   // What another phone changed comes in - checked at once and every 5 s -
   // drawn when nobody is typing or moving the cards.
   var later = false;
-  bool typing() => web.document.activeElement?.tagName == 'INPUT' || (cardMoves?.moving ?? false);
+  bool typing() => web.document.activeElement?.tagName == 'INPUT' || (placeMoves?.moving ?? false);
   _cameIn = () {
     if (!screen.isConnected) return;
     if (typing()) {
@@ -1573,7 +1619,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
   Timer.periodic(const Duration(seconds: 5), (timer) {
     if (!screen.isConnected) {
       timer.cancel();
-      cardMoves?.cancel();
+      placeMoves?.cancel();
       return;
     }
     if (later && !typing()) {

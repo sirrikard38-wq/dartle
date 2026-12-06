@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import '../felga/felga_ledger.dart' show nameOrder;
 import '../felga/felga_online.dart';
 import '../storage/read_each.dart';
 
@@ -858,10 +859,6 @@ String _mergePlan(String base, String mine, String theirs) =>
 
 String? _planPassword(String book) => PlanBook.fromJson(book).password;
 
-/// What stands for [term] in an order of the cards: its match, or its
-/// training of every week (the same one each week).
-String planOrderId(PlanTerm term) => term.match ? term.key : term.key.substring(0, term.key.lastIndexOf(':'));
-
 /// [terms] with the matches first, then the trainings - each in the order
 /// they had.
 List<PlanTerm> planMatchesFirst(List<PlanTerm> terms) => [
@@ -871,17 +868,23 @@ List<PlanTerm> planMatchesFirst(List<PlanTerm> terms) => [
         if (!t.match) t,
     ];
 
-/// [terms] (soonest first) in the [order] this phone put them in (their
-/// [planOrderId]s): those in it keep that order among the places they hold;
-/// one not in it (new) stays where its day puts it.
-List<PlanTerm> planInOrder(List<PlanTerm> terms, List<String> order) {
-  int rank(PlanTerm t) => order.indexOf(planOrderId(t));
+/// In how many days [start] is, by the calendar (0: today, 1: tomorrow -
+/// whatever the hour), counted on dates so a clock change does not matter.
+int planDaysUntil(DateTime start, DateTime now) =>
+    DateTime.utc(start.year, start.month, start.day).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
+
+/// [places] (by name) in the [order] this phone put them in (held long,
+/// they can be moved; their ids): those in it keep that order among the
+/// places they hold; a new one stays where its name puts it.
+List<PlanPlace> planPlacesInOrder(List<PlanPlace> places, List<String> order) {
+  final sorted = [...places]..sort((a, b) => nameOrder(a.name, b.name));
+  int rank(PlanPlace p) => order.indexOf(p.id);
   final known = [
-    for (final t in terms)
-      if (rank(t) >= 0) t,
-  ]..sort((a, b) => rank(a) != rank(b) ? rank(a) - rank(b) : a.start.compareTo(b.start));
+    for (final p in sorted)
+      if (rank(p) >= 0) p,
+  ]..sort((a, b) => rank(a) - rank(b));
   var i = 0;
-  return [for (final t in terms) rank(t) >= 0 ? known[i++] : t];
+  return [for (final p in sorted) rank(p) >= 0 ? known[i++] : p];
 }
 
 /// This phone ([me]) had a name in the Plan [before] and has none in [now]:

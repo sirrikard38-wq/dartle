@@ -2032,10 +2032,22 @@ body.money-pad-open { padding-bottom: 240px; }
 /* A card's head in the middle: Match / Training, the day and time, the
    address (pressed: the boxes to change them glide open under it). */
 .plan-term-head {
-  display: block; width: 100%; margin: 0 0 8px; padding: 0; border: 0; background: none; color: inherit;
+  display: grid; grid-template-columns: 2.9rem minmax(0, 1fr) 2.9rem; column-gap: 4px; align-items: start;
+  width: 100%; margin: 0 0 8px; padding: 0; border: 0; background: none; color: inherit;
   font: inherit; text-align: center; cursor: pointer;
 }
-.plan-term-head > span { display: block; overflow-wrap: break-word; }
+.plan-term-head > span { display: block; overflow-wrap: break-word; grid-column: 1 / -1; }
+/* Match / Training in the middle of its row; in the top right corner, in
+   how many days ("3" over "days") or "Today" - as big as the day and the
+   address under it. */
+.plan-term-head > .plan-term-title { grid-column: 2; grid-row: 1; }
+.plan-term-head > .plan-days {
+  grid-column: 3; grid-row: 1; justify-self: end; display: flex; flex-direction: column; align-items: center;
+  line-height: 1.1; text-transform: none; letter-spacing: 0;
+}
+.plan-days-n { font-size: 1rem; font-weight: 700; }
+.plan-days-word { font-size: 0.85rem; color: var(--muted); }
+.plan-days-today { font-size: 0.85rem; font-weight: 700; }
 .plan-term-head .plan-when { margin: 0; }
 .plan-place-line { margin: 2px 0 0; color: var(--muted); font-size: 0.85rem; line-height: 1.3; }
 .plan-place-line.empty { text-decoration: underline; text-underline-offset: 3px; font-size: 0.8rem; }
@@ -2047,6 +2059,18 @@ body.money-pad-open { padding-bottom: 240px; }
 .plan-term.agreed .plan-place-line.empty { font-size: 0.9rem; }
 .plan-term > .plan-term-title, .plan-term > .plan-when { text-align: center; }
 .plan-edit { margin: 0 0 10px; }
+/* A card's boxes glide open and shut: their row grows from nothing (the
+   card's border with it), the part not yet uncovered cut off. */
+.plan-edit-box {
+  display: grid; grid-template-rows: 0fr; opacity: 0;
+  transition: grid-template-rows 380ms cubic-bezier(0.4, 0, 0.2, 1), opacity 300ms ease;
+}
+.plan-edit-box.open { grid-template-rows: 1fr; opacity: 1; }
+.plan-edit-clip { min-height: 0; overflow: hidden; }
+.plan-edit-box.shown > .plan-edit-clip { overflow: visible; }
+@media (prefers-reduced-motion: reduce) {
+  .plan-edit-box { transition: none; }
+}
 .plan-edit-hint { margin: 0; text-align: center; font-size: 0.8rem; }
 .plan-place { width: min(100%, 280px); box-sizing: border-box; }
 .plan-place::placeholder { color: var(--muted); }
@@ -2060,20 +2084,22 @@ body.money-pad-open { padding-bottom: 240px; }
   background: #111; color: var(--fg); font: inherit; font-weight: 700; outline: none;
 }
 .plan-rename:focus { border-color: var(--fg); }
-/* This week's cards: held long, they jiggle (a little: they are big) and
-   the one held follows the finger up or down. */
+/* This week's cards. */
 .plan-week { display: flex; flex-direction: column; gap: 10px; margin: 0 0 10px; }
-.plan-week > .plan-term { margin: 0; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
-@keyframes card-jiggle {
-  0%, 100% { transform: rotate(-0.6deg); }
-  50% { transform: rotate(0.6deg); }
+.plan-week > .plan-term { margin: 0; }
+/* The places of When training?: held long, they jiggle and the one held
+   follows the finger up or down. */
+.plan-place-list > .plan-pick-line { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+@keyframes place-jiggle {
+  0%, 100% { transform: rotate(-1.2deg); }
+  50% { transform: rotate(1.2deg); }
 }
-.plan-week.jiggle { touch-action: none; }
-.plan-week.jiggle > .plan-term { animation: card-jiggle 260ms ease-in-out infinite; background: var(--bg); }
-.plan-week.jiggle > .plan-term:nth-child(even) { animation-delay: -130ms; }
-.plan-week.jiggle > .plan-term.dragging { animation: none; position: relative; z-index: 2; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.85); }
+.plan-place-list.jiggle { touch-action: none; }
+.plan-place-list.jiggle > .plan-pick-line { animation: place-jiggle 240ms ease-in-out infinite; }
+.plan-place-list.jiggle > .plan-pick-line:nth-child(even) { animation-delay: -120ms; }
+.plan-place-list.jiggle > .plan-pick-line.dragging { animation: none; position: relative; z-index: 2; }
 @media (prefers-reduced-motion: reduce) {
-  .plan-week.jiggle > .plan-term { animation: none; outline: 1px dashed var(--muted); }
+  .plan-place-list.jiggle > .plan-pick-line { animation: none; outline: 1px dashed var(--muted); }
 }
 /* "2/3": each number in a box of its own, seen only while the + under the
    members is open (then pressed, a new one is typed in it); the boxes take
@@ -2106,6 +2132,15 @@ body.money-pad-open { padding-bottom: 240px; }
 .plan-history.match + .plan-history-box .plan-history-detail { border-color: var(--white); }
 .plan-history-when { margin: 0 0 6px; font-weight: 700; overflow-wrap: break-word; }
 .plan-history-detail .hint { margin: 0 0 6px; text-align: left; }
+/* A day opened: all on the right - the time and the address, then "Came:"
+   over "Did not come:" (their colons one under the other) with the names
+   after them; a long row goes on under its names. */
+.plan-history-detail:has(> .plan-came) > .plan-history-when { text-align: right; }
+.plan-came {
+  display: grid; grid-template-columns: auto minmax(0, max-content); justify-content: end; column-gap: 6px; row-gap: 2px;
+}
+.plan-came > .plan-names-word { text-align: right; white-space: nowrap; }
+.plan-came > .plan-came-names { text-align: left; }
 .plan-history-detail .plan-corner { margin: 6px -8px -2px 0; }
 .plan-history-detail .plan-add-btn { margin: 0 8px 4px 0; }
 /* Under Save, small and grey: Delete (the match, or the training of every week). */
@@ -2145,7 +2180,9 @@ body.money-pad-open { padding-bottom: 240px; }
 /* Places: a name, its dart, its X - in columns, so the darts are one under
    the other; the X's room kept while hidden, so the + opening moves nothing. */
 .plan-place-list { display: grid; grid-template-columns: minmax(0, max-content) auto auto; justify-content: center; align-items: center; row-gap: 6px; }
-.plan-place-list > .plan-pick-line { display: contents; }
+/* Each line a row of the list's own columns (a box of its own, so held
+   long it can be moved). */
+.plan-place-list > .plan-pick-line { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; gap: normal; align-items: center; max-width: none; }
 /* Times: side by side, 3 in a row, each row in the middle as if there were
    no X's. Below 360 px 3 with their X's do not fit: the rows give way and
    the times wrap 2 in a row (too narrow for 3 either way, so the X's

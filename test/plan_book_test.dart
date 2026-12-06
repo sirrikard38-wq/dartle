@@ -150,20 +150,45 @@ void main() {
     expect(out.member(riko.id)!.extra, [1, 4, 0, 0]);
   });
 
-  test('the cards in the order this phone put them: the same each week, a new one where its day is', () {
+  test('the cards soonest first, the matches above; the places in the order this phone put them', () {
     final p = plan();
-    final week = p.terms(DateTime(2026, 11, 30), DateTime(2026, 12, 6, 23, 59));
-    // The match put first, then Thursday, then Tuesday.
-    final order = ['m:m1', 't:thu', 't:tue'];
-    expect(planInOrder(week, order).map((t) => t.key), ['m:m1', 't:thu:2026-12-03', 't:tue:2026-12-01']);
-    // The next week: the same trainings keep their order; the new match is where its day is.
     p.matches.add(PlanMatch(id: 'm2', date: '2026-12-09', time: '18:00'));
     final next = p.terms(DateTime(2026, 12, 7), DateTime(2026, 12, 13, 23, 59));
-    expect(planInOrder(next, order).map((t) => t.key), ['t:thu:2026-12-10', 'm:m2', 't:tue:2026-12-08']);
-    expect(planInOrder(week, const []).map((t) => t.key), week.map((t) => t.key));
-    // Shown, the matches are always above the trainings.
-    expect(planMatchesFirst(planInOrder(next, order)).map((t) => t.key),
-        ['m:m2', 't:thu:2026-12-10', 't:tue:2026-12-08']);
+    expect(planMatchesFirst(next).map((t) => t.key), ['m:m2', 't:tue:2026-12-08', 't:thu:2026-12-10']);
+    // The places: by name until moved; moved, that order; a new one where its name puts it.
+    final places = [PlanPlace(id: 'k', name: 'Klub'), PlanPlace(id: 'a', name: 'Arena'), PlanPlace(id: 'd', name: 'Doma')];
+    expect(planPlacesInOrder(places, const []).map((x) => x.name), ['Arena', 'Doma', 'Klub']);
+    expect(planPlacesInOrder(places, ['k', 'a', 'd']).map((x) => x.name), ['Klub', 'Arena', 'Doma']);
+    places.add(PlanPlace(id: 'b', name: 'Bar'));
+    expect(planPlacesInOrder(places, ['k', 'a', 'd']).map((x) => x.name), ['Klub', 'Bar', 'Arena', 'Doma']);
+    expect(planPlacesInOrder(places, ['gone', 'd']).map((x) => x.name), ['Arena', 'Bar', 'Doma', 'Klub']);
+    final screen = File('lib/ui/plan_screen.dart').readAsStringSync();
+    expect(screen, contains("TabReorder(placeList, item: '.plan-pick-line', vertical: true"));
+    expect(screen, isNot(contains("item: '.plan-term'")));
+  });
+
+  test('a card says in how many days it is, or Today', () {
+    final now = DateTime(2026, 12, 6, 23, 30);
+    expect(planDaysUntil(DateTime(2026, 12, 6, 20), now), 0);
+    expect(planDaysUntil(DateTime(2026, 12, 7, 0, 10), now), 1);
+    expect(planDaysUntil(DateTime(2026, 12, 9, 19), now), 3);
+    expect(planDaysUntil(DateTime(2027, 3, 29, 19), DateTime(2027, 3, 27, 10)), 2); // over the clock change
+    expect(croatian['Today'], 'Danas');
+    expect(croatian['day|days'], 'dan|dana|dana');
+    final screen = File('lib/ui/plan_screen.dart').readAsStringSync();
+    expect(screen, contains('..append(_daysLeft(term.start, now))'));
+  });
+
+  test('History: Came over Did not come, colons in a column, on the right; a card\'s boxes glide clipped', () {
+    final screen = File('lib/ui/plan_screen.dart').readAsStringSync();
+    final css = File('web/styles.css').readAsStringSync();
+    expect(screen, contains("el('div', cls: 'plan-names plan-came', children: ["));
+    expect(css, contains('grid-template-columns: auto minmax(0, max-content); justify-content: end;'));
+    expect(css, contains('.plan-came > .plan-names-word { text-align: right; white-space: nowrap; }'));
+    // The edit box grows (the card's border with it), never lies over what is under it.
+    expect(screen, contains('if (editing) _openEdit(editBox, editor(term), glide: slideEdit);'));
+    expect(css, contains('.plan-edit-box.open { grid-template-rows: 1fr; opacity: 1; }'));
+    expect(css, contains('.plan-edit-clip { min-height: 0; overflow: hidden; }'));
   });
 
   test('when training: this week or the next for everyone, days and places picked, saved and shared', () async {
@@ -422,7 +447,7 @@ void main() {
     expect(p.history(nextDay).map((t) => t.key), contains('t:thu:2026-12-03'));
     expect(p.slots, hasLength(1)); // the weekly training itself stays
     final screen = File('lib/ui/plan_screen.dart').readAsStringSync();
-    expect(screen, contains('planInOrder(book.upcoming(now), _orderOf(entry))'));
+    expect(screen, contains('planMatchesFirst(book.upcoming(now))'));
     expect(screen, contains("if (term.start.isBefore(now)) el('span', cls: 'plan-now', text: tr('Now')),"));
     expect(croatian['Now'], 'U tijeku');
   });
