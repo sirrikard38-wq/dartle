@@ -101,9 +101,14 @@ void main() {
     expect(RegExp("cls: 'cd-centre'").allMatches(screen).length, 3);
   });
 
-  test('"Restart" in a round and "Redo" in the break: the same segment again', () {
-    expect(screen, contains("_links(again: _step == _Step.rest ? tr('Redo') : tr('Restart')),"));
-    expect(screen, contains("button(again, cls: 'cd-link', focusKey: 'cd-again', onPressed: (_) => _start(newTarget: false)),"));
+  test('at the foot: New time, New segment, then "Restart" (in the break too): the same segment again', () {
+    final links = screen.substring(screen.indexOf('web.HTMLElement _links('));
+    final time = links.indexOf("tr('New time')"), segment = links.indexOf("tr('New segment')");
+    final restart = links.indexOf(
+        "button(tr('Restart'), cls: 'cd-link', focusKey: 'cd-again', onPressed: (_) => _start(newTarget: false)),");
+    expect([time, segment, restart].every((i) => i > 0), isTrue);
+    expect(time < segment && segment < restart, isTrue);
+    expect(screen, isNot(contains("tr('Redo')")));
     // The same segment kept, whatever the kinds picked.
     final start = screen.substring(screen.indexOf('void _start('));
     expect(start.substring(0, start.indexOf('\n}')), isNot(contains('_kindsSet!.contains(_target!.kind)')));
@@ -112,10 +117,23 @@ void main() {
   test('the time is a dart round the segment: flight at the top, tip at the end of the shaft', () {
     expect(screen, contains("svg('path', cls: 'cd-dart-flight'"));
     expect(screen, contains("svg('g', cls: 'cd-dart-tip'"));
-    expect(screen, contains('const double _tipLeast = 20, _tipMost = 338;'));
+    expect(screen, contains('const double _tipLeast = 20, _tipMost = 338, _shaftFrom = 9;'));
     final tick = screen.substring(screen.indexOf('void _tick()'));
     expect(tick, contains("?.style.transform = _tipTurn(angle);"));
     expect(css, contains('.cd-dart-tip { transition: transform 100ms linear; }'));
+  });
+
+  test('the setup: the three parts in the very middle, Start at the foot, no rounds list', () {
+    expect(css, contains('.cd-page.cd-setup { display: grid; grid-template-rows: 1fr auto 1fr;'));
+    expect(css, contains('.cd-foot { align-self: end;'));
+    expect(screen, isNot(contains("tr('Your rounds')")));
+    // The shaft starts at the flight's front: nothing between its two Vs.
+    expect(screen, contains("'transform': 'rotate(\${-90 + _shaftFrom})',"));
+  });
+
+  test('wheels: no lines round the time picked', () {
+    final band = css.substring(css.indexOf('.time-wheel-band {'));
+    expect(band.substring(0, band.indexOf('}')), isNot(contains('border')));
   });
 
   test('in a round, under the best: the round played last, "7 D8", big, no words', () {

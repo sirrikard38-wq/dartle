@@ -467,10 +467,6 @@ const Map<String, String> croatian = {
   'Singles': 'Singlovi',
   'Doubles': 'Duple',
   'Trebles': 'Triple',
-  'Your rounds': 'Tvoje runde',
-  'best': 'najbolje',
-  'Rounds under a minute do not count for the best.': 'Runde kraće od minute ne računaju se za najbolje.',
-  '{n} time in {time}|{n} times in {time}': '{n} put u {time}|{n} puta u {time}|{n} puta u {time}',
   'Best: none yet': 'Najbolje: još nema',
   'Best: {n} time in {time}|Best: {n} times in {time}':
       'Najbolje: {n} put u {time}|Najbolje: {n} puta u {time}|Najbolje: {n} puta u {time}',
@@ -495,6 +491,5 @@ const Map<String, String> croatian = {
   'For example S17, D1, T20 or Bull': 'Npr. S17, D1, T20 ili Bull',
   'Now': 'U tijeku',
   'Restart': 'Ispočetka',
-  'Redo': 'Ponovi',
   'Checkouts': 'Checkouts',
 };

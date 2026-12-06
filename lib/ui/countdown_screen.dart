@@ -17,7 +17,7 @@ import 'wheel.dart';
 /// "the end", the round goes in the player's archive and its numbers show
 /// for 5 seconds (counted down under them); then, with a happy start, the
 /// same time again with another segment, of the kinds picked (S, D, T). At
-/// the foot: "Restart" (or "Redo"), "New time" and "New segment".
+/// the foot: "New time", "New segment" and "Restart".
 ///
 /// The state is kept here, out of the screen, so a redraw (the language
 /// changed, say) shows the same round; leaving the page ends the round, and
@@ -64,6 +64,7 @@ void countdownOpen() {
   _chosen = null;
   _loadSettings();
   _fillDrafts();
+  prepareCountdownSounds();
 }
 
 String? _read(String key) {
@@ -203,31 +204,29 @@ void _confirm(void Function()? bad) {
   _start(newTarget: newTarget);
 }
 
-/// One block in the middle of the page: the time, the segments, "Input",
-/// Start (and Back under it when a round waits) and, on a fresh visit, the
-/// player's last rounds - each part half a centimetre from the next.
+/// The time, the segments and "Input" in the very middle of the page, with
+/// room between them; Start (and Back under it when a round waits) at its
+/// foot.
 List<web.Node> _setup(ViewContext ctx) {
-  final first = _editing == null;
   final input = _askKinds ? _input() : null;
   return [
     el('div', cls: 'cd-page cd-setup', children: [
       el('div', cls: 'cd-centre', children: [
         if (_askTime) ...[
-          el('p', cls: 'label', text: tr('Time')),
+          el('p', cls: 'label cd-label-time', text: tr('Time')),
           _timeWheels(),
         ],
         if (_askKinds) ...[
-          el('p', cls: 'label', text: tr('Segments')),
+          el('p', cls: 'label cd-label-kinds', text: tr('Segments')),
           _kindPicker(),
           el('p', cls: 'hint cd-kind-note', text: tr('25 counts as a single and the Bull as a double.')),
-          el('p', cls: 'label', text: tr('Input')),
+          el('p', cls: 'label cd-label-input', text: tr('Input')),
           input!.view,
         ],
-        el('div', cls: 'cd-foot', children: [
-          button(tr('Start'), cls: 'cta', focusKey: 'cd-start', onPressed: (_) => _confirm(input?.bad)),
-          if (_editing != null) button(tr('Back'), cls: 'cd-link', focusKey: 'cd-back', onPressed: (_) => countdownBack()),
-        ]),
-        if (first) ..._archivePart(),
+      ]),
+      el('div', cls: 'cd-foot', children: [
+        button(tr('Start'), cls: 'cta', focusKey: 'cd-start', onPressed: (_) => _confirm(input?.bad)),
+        if (_editing != null) button(tr('Back'), cls: 'cd-link', focusKey: 'cd-back', onPressed: (_) => countdownBack()),
       ]),
     ]),
   ];
@@ -333,34 +332,6 @@ web.HTMLElement _kindPicker() {
   return (view: view, bad: bad);
 }
 
-/// The player's last rounds, under the setup of a fresh visit: the
-/// segment, the hits in the time, and "best" by each segment's best.
-List<web.Node> _archivePart() {
-  final archive = _archive();
-  final rounds = archive.roundsOf(_player);
-  if (rounds.isEmpty) return const [];
-  String two(int n) => n.toString().padLeft(2, '0');
-  return [
-    el('p', cls: 'label cd-archive-title', text: tr('Your rounds')),
-    el('ul', cls: 'cd-archive', children: [
-      for (final round in rounds.take(20))
-        el('li', cls: 'cd-archive-row', children: [
-          el('span', cls: 'cd-archive-target', text: round.label),
-          el('span', cls: 'cd-archive-hits', text: _timesIn(round)),
-          el('span',
-              cls: 'cd-archive-when',
-              text: '${two(round.at.day)}.${two(round.at.month)}. ${two(round.at.hour)}:${two(round.at.minute)}'),
-          el('span',
-              cls: 'cd-archive-best', text: identical(archive.bestOf(_player, round.label), round) ? tr('best') : ''),
-        ]),
-    ]),
-    el('p', cls: 'hint cd-archive-note', text: tr('Rounds under a minute do not count for the best.')),
-  ];
-}
-
-String _timesIn(CountdownRound round) =>
-    trn(round.hits, '{n} time in {time}', '{n} times in {time}', {'time': CountdownClock.span(round.seconds)});
-
 String _bestLine(String label) {
   final best = _archive().bestOf(_player, label);
   if (best == null) return tr('Best: none yet');
@@ -383,6 +354,7 @@ void _start({required bool newTarget}) {
     _target = CountdownTarget.random(_random, not: _target, kinds: _kindsSet!);
   }
   _hits = 0;
+  prepareCountdownSounds();
   playCountdownSignal(CountdownSignal.start);
   _endsAt = DateTime.now().add(Duration(seconds: _secondsSet!));
   _left = _secondsSet!.toDouble();
@@ -397,13 +369,15 @@ const double _ringRadius = 66;
 /// The time is a dart round the segment: its flight at the top, its shaft
 /// the time left (clockwise), its tip at the end of the shaft. With all the
 /// time the tip is at [_tipMost] degrees, short of the flight; at 0 at
-/// [_tipLeast], just past it.
-const double _tipLeast = 20, _tipMost = 338;
+/// [_tipLeast], just past it. The shaft starts at the flight's front point
+/// ([_shaftFrom] degrees): nothing runs between its two Vs.
+const double _tipLeast = 20, _tipMost = 338, _shaftFrom = 9;
 
 double _tipAngle(double left) => _tipLeast + (_tipMost - _tipLeast) * (left / _secondsSet!).clamp(0.0, 1.0);
 
-/// The shaft: as long as the arc from the top to the tip.
-String _shaftDash(double angle) => '${(angle * pi / 180 * _ringRadius).toStringAsFixed(2)} 999';
+/// The shaft: the arc from the flight's front point to the tip (its circle
+/// turned to start there).
+String _shaftDash(double angle) => '${((angle - _shaftFrom) * pi / 180 * _ringRadius).toStringAsFixed(2)} 999';
 
 String _tipTurn(double angle) => 'rotate(${angle.toStringAsFixed(2)}deg)';
 
@@ -427,11 +401,11 @@ web.HTMLElement _running() {
           // The shaft, from the top round to the tip.
           svg('circle', cls: 'cd-ring-time', attrs: {
             'r': '$_ringRadius',
-            'transform': 'rotate(-90)',
+            'transform': 'rotate(${-90 + _shaftFrom})',
             'stroke-dasharray': _shaftDash(_tipAngle(_left)),
           }),
-          // The flight, at the top: two thin points behind, as on an arrow -
-          // a very plain feather, narrower than the tip.
+          // The flight, at the top: two thin Vs behind, as on an arrow (the
+          // shaft not between them) - a plain feather, narrower than the tip.
           svg('path', cls: 'cd-dart-flight', attrs: {
             'd': 'M -6.5 -4.5 L -2.5 0 L -6.5 4.5 M -0.5 -4.5 L 3.5 0 L -0.5 4.5',
             'transform': 'rotate(6) translate(0 -$_ringRadius)',
@@ -477,7 +451,7 @@ web.HTMLElement _running() {
       // so nothing moves.
       el('p', cls: 'cd-last', text: _lastPlayed()),
     ]),
-    _links(again: _step == _Step.rest ? tr('Redo') : tr('Restart')),
+    _links(),
   ]);
 }
 
@@ -503,19 +477,18 @@ web.HTMLElement _rest() {
       ]),
       el('p', cls: 'cd-best${_newBest ? ' new' : ''}', text: _newBest ? tr('New best!') : _bestLine(round.label)),
     ]),
-    _links(again: _step == _Step.rest ? tr('Redo') : tr('Restart')),
+    _links(),
   ]);
 }
 
-/// At the foot of a round and of its break: [again] - in a round "Restart"
-/// (the same segment from the full time, the hits at 0, nothing kept), in
-/// the break "Redo" (the round just played, kept, once more on the same
-/// segment) - then a new time and a new segment. The round goes on behind
-/// those two; Back shows it again.
-web.HTMLElement _links({required String again}) => el('div', cls: 'cd-links', children: [
-      button(again, cls: 'cd-link', focusKey: 'cd-again', onPressed: (_) => _start(newTarget: false)),
+/// At the foot of a round and of its break: a new time and a new segment
+/// (the round goes on behind those two; Back shows it again), then
+/// "Restart" - the same segment from the full time, the hits at 0 (in the
+/// break, the round just played stays kept).
+web.HTMLElement _links() => el('div', cls: 'cd-links', children: [
       button(tr('New time'), cls: 'cd-link', focusKey: 'cd-new-time', onPressed: (_) => _edit(time: true)),
       button(tr('New segment'), cls: 'cd-link', focusKey: 'cd-new-segment', onPressed: (_) => _edit(time: false)),
+      button(tr('Restart'), cls: 'cd-link', focusKey: 'cd-again', onPressed: (_) => _start(newTarget: false)),
     ]);
 
 void _tick() {

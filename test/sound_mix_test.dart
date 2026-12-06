@@ -37,4 +37,11 @@ void main() {
     expect(sound, contains("text(0, 'RIFF');"));
     expect(sound, contains("web.BlobPropertyBag(type: 'audio/wav')"));
   });
+
+  test('on Android Countdown signals are clips from the start, read before the first beep', () {
+    expect(sound, contains('bool _signalsAsClips = _onAndroid();'));
+    expect(sound, contains("userAgent.contains('Android')"));
+    final screen = File('lib/ui/countdown_screen.dart').readAsStringSync();
+    expect(RegExp(r'prepareCountdownSounds\(\);').allMatches(screen).length, 2);
+  });
 }

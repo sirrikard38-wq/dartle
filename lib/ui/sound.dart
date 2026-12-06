@@ -353,7 +353,33 @@ double _lengthOf(CountdownSignal signal) => _tonesOf(signal).map((t) => t.$2 + t
 
 /// Once the page's sound context failed to wake for a signal, the signals of
 /// this visit are played as clips straight away.
-bool _signalsAsClips = false;
+///
+/// On Android they are clips from the start: there the sound context may
+/// stay silent while it says it plays (the first round of a visit, or a
+/// video playing beside), and a clip that short (under 5 seconds) only
+/// lowers a video a moment - never stops it.
+bool _signalsAsClips = _onAndroid();
+
+bool _onAndroid() {
+  try {
+    return web.window.navigator.userAgent.contains('Android');
+  } on Object {
+    return false;
+  }
+}
+
+/// The Countdown clips made ready (read, not played) when Countdown opens
+/// or a round starts, so the first beep is not late.
+void prepareCountdownSounds() {
+  if (!_signalsAsClips) return;
+  for (final signal in CountdownSignal.values) {
+    try {
+      _signalPlayer(signal);
+    } on Object {
+      return; // No audio here: the clock still shows the time.
+    }
+  }
+}
 
 /// The sounds of Countdown, made on the page's sound context (the first tap
 /// woke it): two quick notes up at 10 seconds left, a rhythm faster and
@@ -400,15 +426,20 @@ void playCountdownSignal(CountdownSignal signal) {
   }
 }
 
-final Map<CountdownSignal, String> _signalClips = {};
+/// One player for each signal, read once and played again from its start.
+final Map<CountdownSignal, web.HTMLAudioElement> _signalPlayers = {};
+
+web.HTMLAudioElement _signalPlayer(CountdownSignal signal) => _signalPlayers[signal] ??= web.HTMLAudioElement()
+  ..preload = 'auto'
+  ..src = web.URL.createObjectURL(
+      web.Blob([countdownSignalWav(signal).toJS].toJS, web.BlobPropertyBag(type: 'audio/wav')));
 
 void _playSignalClip(CountdownSignal signal) {
   try {
-    final url = _signalClips[signal] ??= web.URL.createObjectURL(
-        web.Blob([countdownSignalWav(signal).toJS].toJS, web.BlobPropertyBag(type: 'audio/wav')));
-    web.HTMLAudioElement()
-      ..src = url
-      ..play().toDart.then((_) {}, onError: (Object _) {});
+    final player = _signalPlayer(signal);
+    // Still sounding (two hits close together): from the start again.
+    if (!player.paused) player.currentTime = 0;
+    player.play().toDart.then((_) {}, onError: (Object _) {});
   } on Object {
     // No sound: the clock still shows the time.
   }
