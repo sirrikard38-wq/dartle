@@ -2322,12 +2322,12 @@ body.money-pad-open { padding-bottom: 240px; }
 .cd-hit-row { position: relative; display: flex; align-items: center; }
 .cd-hit-row .cd-undo { position: absolute; left: calc(100% + 10px); top: calc(50% - 23px); }
 .cd-hit {
-  width: 2.3cm; height: 2.3cm; padding: 0; border: 2px solid var(--fg); border-radius: 12px;
+  width: 3.2cm; height: 3.2cm; padding: 0; border: 2px solid var(--fg); border-radius: 16px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   background: transparent; color: var(--fg); font-variant-numeric: tabular-nums; cursor: pointer;
 }
-.cd-hit .cd-hits { font-size: 2rem; font-weight: 800; line-height: 1; }
-.cd-hit-word { font-size: 0.75rem; letter-spacing: 0.1em; text-transform: uppercase; }
+.cd-hit .cd-hits { font-size: 2.8rem; font-weight: 800; line-height: 1; }
+.cd-hit-word { font-size: 1rem; letter-spacing: 0.1em; text-transform: uppercase; }
 .cd-hit:active { background: #1a1a1a; }
 .cd-undo {
   width: 46px; height: 46px; padding: 0; border: 2px solid var(--line-strong); border-radius: 8px;
@@ -2342,7 +2342,7 @@ body.money-pad-open { padding-bottom: 240px; }
 /* In a round, under the best: LAST DART, then the hits and the segment of
    the round played last, side by side, each named under it. Kept (unseen)
    before the first one, so nothing moves. */
-.cd-last { margin: 10px 0 0; text-align: center; }
+.cd-last { margin: 20px 0 0; text-align: center; }
 .cd-last.none { visibility: hidden; }
 .cd-last-title { margin: 0 0 4px; }
 .cd-last-row { display: flex; justify-content: center; gap: 28px; }

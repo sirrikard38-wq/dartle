@@ -23,8 +23,8 @@ void main() {
     expect(css, contains('.cd-rest-target { font-size: 3rem;'));
   });
 
-  test('"Hit" a square of 2.3 cm under the middle of the ring; the undo beside it, outside its width', () {
-    expect(css, contains('width: 2.3cm; height: 2.3cm;'));
+  test('"Hit" a square of 3.2 cm (2.3 cm + 40%) under the middle of the ring; the undo beside it, outside its width', () {
+    expect(css, contains('width: 3.2cm; height: 3.2cm;'));
     expect(css, contains('.cd-hit-row .cd-undo { position: absolute; left: calc(100% + 10px);'));
     expect(screen, contains("tr('Undo a hit')"));
     expect(screen, contains('if (_hits == 0) return;'));
@@ -158,8 +158,9 @@ void main() {
     expect(band.substring(0, band.indexOf('}')), isNot(contains('border')));
   });
 
-  test('in a round, under the best: LAST DART, the hits and the segment, each named', () {
-    expect(screen, contains("el('p', cls: 'label cd-last-title', text: tr('Last dart')),"));
+  test('in a round, under the best: LAST, the hits and the segment, each named', () {
+    expect(screen, contains("el('p', cls: 'label cd-last-title', text: tr('Last')),"));
+    expect(css, contains('.cd-last { margin: 20px 0 0;'));
     expect(screen, contains("part('\${last?.hits ?? 0}', tr('Hit')),"));
     expect(screen, contains("part(last?.label ?? '-', tr('Segment')),"));
     expect(css, contains('.cd-last.none { visibility: hidden; }'));

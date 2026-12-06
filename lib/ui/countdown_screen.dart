@@ -574,7 +574,7 @@ web.HTMLElement _lastPart() {
         el('span', cls: 'cd-last-name', text: name),
       ]);
   return el('div', cls: 'cd-last${last == null ? ' none' : ''}', children: [
-    el('p', cls: 'label cd-last-title', text: tr('Last dart')),
+    el('p', cls: 'label cd-last-title', text: tr('Last')),
     el('div', cls: 'cd-last-row', children: [
       part('${last?.hits ?? 0}', tr('Hit')),
       part(last?.label ?? '-', tr('Segment')),

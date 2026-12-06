@@ -483,7 +483,7 @@ const Map<String, String> croatian = {
   'Restart': 'Ispočetka',
   'Checkouts': 'Checkouts',
   'Segment': 'Segment',
-  'Last dart': 'Zadnja strelica',
+  'Last': 'Zadnji',
   'Pause': 'Pauza',
   'Go on': 'Nastavi',
   'Start in': 'Kreće za',
