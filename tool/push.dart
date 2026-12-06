@@ -4,7 +4,9 @@
 //  * from 12:00 (Croatian time), once a day: everyone who has not voted
 //    yet is reminded ([planReminders]);
 //  * between 08:00 and 22:00: a training agreed since is told to everyone
-//    ([planAnnouncements]) and marked as told in its Plan, online.
+//    ([planAnnouncements]), and so is a week whose training was called off
+//    ([planCancellations]); on Thursdays from noon, a match with fewer than
+//    4 yes ([planShortHanded]) - each marked as told in its Plan, online.
 //
 // It reads every Plan online with the project's service account (the
 // GitHub secret FIREBASE_SERVICE_ACCOUNT, which never leaves GitHub) and
@@ -100,34 +102,41 @@ Future<void> _run(http.Client client, String database, String testTo) async {
     }
   }
 
-  // Trainings agreed since: told, then marked as told in the Plan online.
+  // Between 08:00 and 22:00: trainings agreed since, weeks called off and
+  // (Thursdays, from noon) matches short of players - each told once,
+  // marked as told in the Plan online first.
   if (announceNow(now)) {
     for (final plan in plans) {
-      final (:notices, :terms) = planAnnouncements(plan.book, plan.name, now);
-      if (terms.isEmpty) continue;
-      if (!await _markTold(client, database, plan.key, terms, now)) continue; // changed meanwhile: next time
+      final agreed = planAnnouncements(plan.book, plan.name, now);
+      final off = planCancellations(plan.book, plan.name, now);
+      final short = remindNow(now) ? planShortHanded(plan.book, plan.name, now) : (notices: <PlanNotice>[], told: <String>[]);
+      final told = [
+        for (final term in agreed.terms)
+          if (plan.book.slotOf(term) case final slot?) slot.id,
+        ...off.told,
+        ...short.told,
+      ];
+      if (told.isEmpty) continue;
+      if (!await _markTold(client, database, plan.key, told)) continue; // changed meanwhile: next time
       var sent = 0;
-      for (final notice in notices) {
+      for (final notice in [...agreed.notices, ...off.notices, ...short.notices]) {
         if (await _send(client, plan.key, notice)) sent++;
       }
-      stdout.writeln('Plan ${plan.key.substring(0, 6)}…: ${terms.length} trainings told, $sent sent.');
+      stdout.writeln('Plan ${plan.key.substring(0, 6)}…: ${told.length} told, $sent sent.');
     }
   }
 }
 
-/// Marks [terms] as told in the Plan at [key] - on the book as it is online
-/// now, written only if nobody wrote it in between (else false, and it is
-/// tried again on the next run).
-Future<bool> _markTold(http.Client client, String database, String key, List<PlanTerm> terms, DateTime now) async {
+/// Marks [told] ([PlanBook.announced]) in the Plan at [key] - on the book as
+/// it is online now, written only if nobody wrote it in between (else false,
+/// and it is tried again on the next run).
+Future<bool> _markTold(http.Client client, String database, String key, List<String> told) async {
   final url = Uri.parse('$database/felga/$key.json');
   final read = await client.get(url, headers: {'X-Firebase-ETag': 'true'});
   final tag = read.headers['etag'];
   final record = jsonDecode(read.body);
   if (read.statusCode != 200 || tag == null || record is! Map) return false;
-  final book = PlanBook.fromJson(record['book'] as String);
-  for (final term in book.toAnnounce(now)) {
-    if (terms.any((t) => t.key == term.key)) book.markAnnounced(term);
-  }
+  final book = PlanBook.fromJson(record['book'] as String)..announced.addAll(told);
   final wrote = await client.put(url,
       headers: {'if-match': tag},
       body: jsonEncode({'name': record['name'], 'book': book.toJson(), 'rev': (record['rev'] as num).toInt() + 1}));

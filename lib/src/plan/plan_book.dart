@@ -181,7 +181,9 @@ class PlanBook {
   /// counted, not asked about any more.
   final Set<String> removed;
 
-  /// The trainings (their ids) everyone was already told were agreed.
+  /// What everyone was already told, once: the trainings agreed (their ids),
+  /// the weeks with no training ([cancelledId]) and the matches short of
+  /// players ([shortId]).
   final Set<String> announced;
 
   /// The names (lower case) of the club's Felgalizacija already brought into
@@ -306,7 +308,10 @@ class PlanBook {
     final seen = <String>{};
     return [
       for (final t in terms(now, now.add(const Duration(days: 7))))
-        if (slotOf(t) case final slot? when !announced.contains(slot.id) && seen.add(slot.id)) t,
+        // A week with no training: only that it is cancelled ([toCancel]).
+        if (slotOf(t) case final slot?
+            when !noTrainingIn(planMonday(t.start)) && !announced.contains(slot.id) && seen.add(slot.id))
+          t,
     ];
   }
 
@@ -314,6 +319,32 @@ class PlanBook {
     final slot = slotOf(term);
     if (slot != null) announced.add(slot.id);
   }
+
+  /// This week and the next, when "No training" is ticked for it and nobody
+  /// was told yet (told once: [cancelledId] goes in [announced]).
+  List<DateTime> toCancel(DateTime now) {
+    final monday = planMonday(now);
+    return [
+      for (final week in [monday, DateTime(monday.year, monday.month, monday.day + 7)])
+        if (noTrainingIn(week) && !announced.contains(cancelledId(week))) week,
+    ];
+  }
+
+  static String cancelledId(DateTime monday) => 'off:${planDate(monday)}';
+
+  /// How many members said yes to [term].
+  int yesFor(String term) => members.where((m) => voteOf(term, m.id) == PlanVote.yes).length;
+
+  /// On a Thursday: the matches of the next 7 days with fewer than 4 yes,
+  /// nobody told yet (told once: [shortId] goes in [announced]).
+  List<PlanTerm> toShortHanded(DateTime now) => now.weekday != DateTime.thursday
+      ? const []
+      : [
+          for (final t in terms(now, now.add(const Duration(days: 7))))
+            if (t.match && yesFor(t.key) < 4 && !announced.contains(shortId(t))) t,
+        ];
+
+  static String shortId(PlanTerm match) => 'short:${match.key}';
 
   /// The place picked most for the week being agreed (of two as many, the
   /// first by name); '' when there is no place.

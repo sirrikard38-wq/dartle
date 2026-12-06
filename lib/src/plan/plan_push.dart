@@ -96,3 +96,55 @@ const List<String> _days = ['ponedjeljak', 'utorak', 'srijeda', 'četvrtak', 'pe
   }
   return (notices: notices, terms: terms);
 }
+
+/// The weeks (this one and the next) whose training was called off and
+/// nobody told yet ([PlanBook.toCancel]): only that, to everyone whose phone
+/// can be told. [told] goes in [PlanBook.announced] once sent.
+({List<PlanNotice> notices, List<String> told}) planCancellations(PlanBook book, String planName, DateTime now) {
+  final weeks = book.toCancel(now);
+  final thisWeek = planMonday(now);
+  return (
+    notices: [
+      for (final week in weeks)
+        for (final member in book.listeners)
+          if (member.push case final token?)
+            PlanNotice(
+              token: token,
+              title: 'Plan · $planName',
+              body: '${week == thisWeek ? 'Ovaj' : 'Idući'} tjedan nema treninga - otkazan je. 🛋️',
+              tag: 'off-${planDate(week)}',
+            ),
+    ],
+    told: [for (final week in weeks) PlanBook.cancelledId(week)],
+  );
+}
+
+/// On a Thursday, the matches of the next 7 days with fewer than 4 yes
+/// ([PlanBook.toShortHanded]): a joke to everyone who has not said yes,
+/// a tap opening the match. [told] goes in [PlanBook.announced] once sent.
+({List<PlanNotice> notices, List<String> told}) planShortHanded(PlanBook book, String planName, DateTime now) {
+  final matches = book.toShortHanded(now);
+  final notices = <PlanNotice>[];
+  for (final term in matches) {
+    final day = term.start;
+    final yes = book.yesFor(term.key);
+    final missing = 4 - yes;
+    for (final member in book.listeners) {
+      if (member.push case final token? when book.voteOf(term.key, member.id) != PlanVote.yes) {
+        notices.add(PlanNotice(
+          token: token,
+          title: 'Plan · $planName',
+          body: 'Upomoć! Za utakmicu u ${_on[day.weekday - 1]} ${day.day}.${day.month}. '
+              '${yes == 0 ? 'nema nikoga' : 'ima nas samo $yes'} - fali ${missing == 1 ? 'jedan igrač' : '$missing igrača'}. '
+              'Strelice se neće same bacati! 🎯',
+          tag: 'short-${term.key}',
+          at: term.key,
+        ));
+      }
+    }
+  }
+  return (notices: notices, told: [for (final term in matches) PlanBook.shortId(term)]);
+}
+
+/// "u ponedjeljak", "u srijedu"...
+const List<String> _on = ['ponedjeljak', 'utorak', 'srijedu', 'četvrtak', 'petak', 'subotu', 'nedjelju'];

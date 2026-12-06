@@ -102,4 +102,45 @@ void main() {
     expect(plan, contains("attrs: {'data-at': 'poll'}"));
     expect(plan, contains('planKind.key(e.password) == address'));
   });
+
+  test('a week with no training: only that it is called off, this week or the next, once', () {
+    final p = PlanBook();
+    p.add('Riko', uid: 'a').push = 't-riko';
+    final now = DateTime(2026, 12, 7, 9); // a Monday
+    p.addOnce(DateTime(2026, 12, 9), '20:00', 'Quattro');
+    p.setNoTraining(DateTime(2026, 12, 7), true);
+    // No "agreed" for that week, no reminder of its poll.
+    expect(planAnnouncements(p, 'Ekipa', now).notices, isEmpty);
+    expect(p.unanswered(p.members.first.id, now).training, isFalse);
+    final off = planCancellations(p, 'Ekipa', now);
+    expect(off.notices.single.body, 'Ovaj tjedan nema treninga - otkazan je. 🛋️');
+    p.announced.addAll(off.told);
+    expect(planCancellations(p, 'Ekipa', now).notices, isEmpty);
+    p.setNoTraining(DateTime(2026, 12, 14), true);
+    expect(planCancellations(p, 'Ekipa', now).notices.single.body, startsWith('Idući tjedan nema treninga'));
+  });
+
+  test('Thursdays: a match with fewer than 4 yes - a joke to those not coming yet, once, a tap opening it', () {
+    final p = PlanBook();
+    final ids = [for (final n in ['Riko', 'Tin', 'Ana', 'Ivo', 'Leo']) (p.add(n, uid: n)..push = 't-$n').id];
+    p.matches.add(PlanMatch(id: 'm', date: '2026-12-05', time: '18:00'));
+    p.vote('m:m', ids[0], PlanVote.yes);
+    p.vote('m:m', ids[1], PlanVote.yes);
+    expect(planShortHanded(p, 'Ekipa', DateTime(2026, 12, 2, 12)).notices, isEmpty, reason: 'a Wednesday');
+    final thursday = DateTime(2026, 12, 3, 12);
+    final short = planShortHanded(p, 'Ekipa', thursday);
+    expect([for (final n in short.notices) n.token], ['t-Ana', 't-Ivo', 't-Leo']);
+    expect(short.notices.first.body, contains('u subotu 5.12. ima nas samo 2 - fali 2 igrača.'));
+    expect(short.notices.first.at, 'm:m');
+    p.announced.addAll(short.told);
+    expect(planShortHanded(p, 'Ekipa', thursday).notices, isEmpty);
+    // Four yes: nobody told.
+    final q = PlanBook.fromJson(p.toJson())..announced.clear();
+    for (final id in ids.take(4)) {
+      q.vote('m:m', id, PlanVote.yes);
+    }
+    expect(planShortHanded(q, 'Ekipa', thursday).notices, isEmpty);
+    expect(File('tool/push.dart').readAsStringSync(),
+        contains('final short = remindNow(now) ? planShortHanded(plan.book, plan.name, now)'));
+  });
 }
