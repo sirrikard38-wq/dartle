@@ -124,7 +124,7 @@ void main() {
     final links = screen.substring(screen.indexOf('web.HTMLElement _links('));
     final time = links.indexOf("tr('Time')"), segment = links.indexOf("tr('Segment')");
     final restart = links.indexOf(
-        "button(tr('Restart'), cls: 'cd-small', focusKey: 'cd-again', onPressed: (_) => _start(newTarget: false)),");
+        "button(tr('Restart'), cls: 'cd-small', focusKey: 'cd-again', onPressed: (_) => _askRestart()),");
     expect([time, segment, restart].every((i) => i > 0), isTrue);
     expect(time < segment && segment < restart, isTrue);
     expect(screen, isNot(contains("tr('Redo')")));
@@ -183,5 +183,16 @@ void main() {
       ..add('Riko', CountdownRound(label: 'T20', hits: 9, seconds: 120, at: DateTime(2026, 12, 6, 18)))
       ..add('Riko', CountdownRound(label: 'D16', hits: 3, seconds: 60, at: DateTime(2026, 12, 5, 18)));
     expect(archive.roundsOn('riko ', DateTime(2026, 12, 6, 23)).single.label, 'T20');
+  });
+
+  test('"Restart" asks first, the clock standing; Yes or No, "Start in" 5 to 1 first', () {
+    final ask = screen.substring(screen.indexOf('void _askRestart()'));
+    final body = ask.substring(0, ask.indexOf('\n}'));
+    expect(body, contains('_freeze();'));
+    // However it closes (No, the X, the dark area, back): it goes on after "Start in".
+    expect(body, contains('onClose: () {\n        _beginStartIn();'));
+    expect(body, contains('closeModal();\n            _start(newTarget: false, startIn: true);'));
+    final modal = File('lib/ui/modal.dart').readAsStringSync();
+    expect(modal, contains('final then = _onClose;\n  _onClose = null;\n  then?.call();'));
   });
 }

@@ -501,4 +501,7 @@ const Map<String, String> croatian = {
   'Nothing picked yet': 'Još ništa nije odabrano',
   'No checkout!': 'Nema checkouta!',
   'Input a number between 2-170': 'Unesi broj između 2-170',
+  'Play this segment again from the full time?': 'Igrati ovaj segment ponovo, od punog vremena?',
+  'Restart this segment from the full time? The hits so far are not kept.':
+      'Krenuti ovaj segment ispočetka, od punog vremena? Dosadašnji pogoci se ne spremaju.',
 };

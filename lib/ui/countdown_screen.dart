@@ -613,13 +613,13 @@ web.HTMLElement _rest() {
 
 /// At the foot of a round and of its break, four small buttons: a new
 /// time and a new segment (the clock stands while they are open; back,
-/// "Start in" 5 to 1, then it runs on) and "Restart" - the same segment
+/// "Start in" 5 to 1, then it runs on) and "Restart" - asked first, then the same segment
 /// from the full time, the hits at 0 (in the break, the round just played
 /// stays kept) - and "End": the training over, today's summary.
 web.HTMLElement _links() => el('div', cls: 'cd-links', children: [
       button(tr('Time'), cls: 'cd-small', focusKey: 'cd-new-time', onPressed: (_) => _edit(time: true)),
       button(tr('Segment'), cls: 'cd-small', focusKey: 'cd-new-segment', onPressed: (_) => _edit(time: false)),
-      button(tr('Restart'), cls: 'cd-small', focusKey: 'cd-again', onPressed: (_) => _start(newTarget: false)),
+      button(tr('Restart'), cls: 'cd-small', focusKey: 'cd-again', onPressed: (_) => _askRestart()),
       button(tr('End'), cls: 'cd-small cd-end', focusKey: 'cd-end', onPressed: (_) => _end()),
     ]);
 
@@ -794,4 +794,32 @@ web.HTMLElement _done() {
       }),
     ]),
   ]);
+}
+
+/// "Restart": asked first, the clock standing meanwhile. Yes: the same
+/// segment from the full time (the hits of a round being played not kept);
+/// No (or the popup closed): it goes on where it stood. Either way "Start
+/// in" 5 to 1 first, as back from a new time or segment.
+void _askRestart() {
+  if (_startInUntil != null) return;
+  _freeze();
+  showModal(
+      title: tr('Restart'),
+      showTitle: false,
+      onClose: () {
+        _beginStartIn();
+        _redraw();
+      },
+      body: [
+        modalLine(_step == _Step.rest
+            ? tr('Play this segment again from the full time?')
+            : tr('Restart this segment from the full time? The hits so far are not kept.')),
+        el('div', cls: 'felga-ask', children: [
+          button(tr('Yes'), cls: 'cta', onPressed: (_) {
+            closeModal();
+            _start(newTarget: false, startIn: true);
+          }),
+          button(tr('No'), cls: 'cta secondary', onPressed: (_) => closeModal()),
+        ]),
+      ]);
 }

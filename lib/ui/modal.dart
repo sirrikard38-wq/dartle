@@ -5,6 +5,10 @@ import 'dom.dart';
 
 web.HTMLElement? _open;
 
+/// What to do once the open popup closes, however it closes (a button in
+/// it, the X, the dark area, Escape, the phone's back) - once.
+void Function()? _onClose;
+
 /// True while a popup is on screen.
 bool get isModalOpen => _open != null;
 
@@ -12,13 +16,18 @@ bool get isModalOpen => _open != null;
 void closeModal() {
   _open?.remove();
   _open = null;
+  final then = _onClose;
+  _onClose = null;
+  then?.call();
 }
 
 /// A popup with a [title] and a [body]. It closes with the X in its top right
 /// corner, a press on the dark area around it, or Escape. It lives on the page
 /// itself, so the screen behind it can redraw without losing it. With
 /// [showTitle] false the title is not drawn (screen readers still hear it).
-void showModal({required String title, required List<web.Node> body, bool showTitle = true}) {
+/// [onClose] runs once when it closes, however it closes.
+void showModal(
+    {required String title, required List<web.Node> body, bool showTitle = true, void Function()? onClose}) {
   closeModal();
   // The X first, floating right: the lines at the top make room for it.
   final close = button('', cls: 'modal-x', ariaLabel: tr('Close'), onPressed: (_) => closeModal())
@@ -41,6 +50,7 @@ void showModal({required String title, required List<web.Node> body, bool showTi
   });
   web.document.body!.appendChild(backdrop);
   _open = backdrop;
+  _onClose = onClose;
   // Focus the X for keyboard users, without scrolling: a popup always opens
   // at its top.
   close.focus(web.FocusOptions(preventScroll: true));
