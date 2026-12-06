@@ -1133,7 +1133,7 @@ summary { cursor: pointer; color: var(--muted); }
 .tutorial-page.tab-favorites { overflow: hidden; }
 /* Learn: "Only possibility" half a centimetre under the routes. */
 .screen.tutorial .tutor-card > .hint.only-one { margin-top: 0.5cm; }
-/* Input: a frame round the number, dark while it is typed; 1.5 s after the
+/* Input: a frame round the number, gone while it is typed; 0.75 s after the
    last key it glows faintly white: the number is taken. */
 .tab-input .input-top .number-display {
   min-width: 2.6ch; padding: 0 0.25em; border: 1px solid transparent; border-radius: 14px;
@@ -1142,6 +1142,14 @@ summary { cursor: pointer; color: var(--muted); }
 .tab-input .input-top .number-display.taken {
   border-color: rgba(255, 255, 255, 0.3);
   box-shadow: 0 0 14px rgba(255, 255, 255, 0.14), inset 0 0 10px rgba(255, 255, 255, 0.06);
+}
+/* The frame as far above the figures as under them, whatever the phone's
+   font: the box is cut to the figures (from their top to the line they
+   stand on), the room round them the same on every side. */
+@supports (text-box: trim-both cap alphabetic) {
+  .tab-input .input-top .number-display {
+    text-box: trim-both cap alphabetic; min-height: 0; padding: 0.2em 0.25em; margin-bottom: 0.1em;
+  }
 }
 @media (max-height: 780px) {
   .practice-result > .target.small { font-size: 2rem; }
@@ -1185,6 +1193,19 @@ summary { cursor: pointer; color: var(--muted); }
 }
 .screen .tab-input .pad-undo { font-size: 0.85rem; gap: 6px; }
 .screen .tab-input .pad-undo svg { width: 18px; height: 18px; }
+/* Undo under the 0: only its sign, no box and no word. */
+.pad-undo-sign {
+  height: 40px; padding: 0; border: 0; background: none; color: var(--fg);
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.pad-undo-sign svg { width: 26px; height: 26px; }
+.pad-undo-sign:disabled { color: var(--line-strong); cursor: default; }
+/* "A number from 2 to 170." only once no key came for 2 s, fading in. */
+.input-top .number-wrap .hint.later { opacity: 0; animation: hint-in 600ms ease both; }
+@keyframes hint-in { from { opacity: 0; } to { opacity: 1; } }
+/* The other parts while the digits typed make no number. */
+.type-a-number { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; padding: 40px 16px; text-align: center; }
+.type-a-number .hint { margin: 0; font-size: 1rem; }
 
 /* Learn and Missing: the routes in columns, a heading over each column once
    ("Route" and "Miss into single"; "Left neighbour", "Route", "Right

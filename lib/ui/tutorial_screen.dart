@@ -61,6 +61,9 @@ web.HTMLElement buildPartsScreen(ViewContext ctx, NumberParts parts,
     // always in sight and slide in with the part.
     pageOf: (i) => el('div', cls: 'tutorial-page tab-${order[i].name}', children: switch (order[i]) {
       TutorialTab.input => [..._input(ctx, parts), buildFooter()],
+      // Digits typed that make no number from 2 to 170: every other part
+      // says so, rather than show the number they made before.
+      _ when _typedNoNumber(parts) => [_typeANumber(), buildFooter()],
       TutorialTab.learn => [..._learn(ctx, parts), buildFooter()],
       TutorialTab.practice => play(),
       TutorialTab.favorites => [..._favorites(ctx, parts), buildFooter()],
@@ -69,6 +72,18 @@ web.HTMLElement buildPartsScreen(ViewContext ctx, NumberParts parts,
   )..classList.add('play-area');
   return el('main', cls: 'screen tutorial${cls.isEmpty ? '' : ' $cls'}', children: [area]);
 }
+
+/// Digits typed in Input that make no number from 2 to 170 ("1", "180").
+bool _typedNoNumber(NumberParts parts) {
+  final digits = parts.typedDigits;
+  final number = int.tryParse(digits);
+  return digits.isNotEmpty &&
+      (number == null || number < CheckoutEngine.minCheckout || number > CheckoutEngine.maxCheckout);
+}
+
+web.HTMLElement _typeANumber() => el('div', cls: 'type-a-number', children: [
+      el('p', cls: 'hint', text: tr('Type a number from 2 to 170.'), attrs: {'role': 'status'}),
+    ]);
 
 /// Where the order of the tutorial's parts is kept (this device only).
 const String _orderKey = 'dartle.tutorial-order.v1';
@@ -183,8 +198,9 @@ List<web.HTMLElement> inputPage(ViewContext ctx, String digits,
         ctx.rerender();
       });
 
-  final undo = button(tr('UNDO'),
-      cls: 'key pad-key pad-undo',
+  // Undo: under the 0, only its sign - no box, no word.
+  final undo = button('',
+      cls: 'pad-undo-sign',
       focusKey: 'input-undo',
       ariaLabel: tr('Delete the last digit'),
       disabled: digits.isEmpty,
@@ -193,22 +209,32 @@ List<web.HTMLElement> inputPage(ViewContext ctx, String digits,
         onDelete();
         _typed();
         ctx.rerender();
-      });
-  undo.insertBefore(undoIcon(), undo.firstChild);
+      })
+    ..append(undoIcon());
 
-  // What the number says: a number outside 2 to 170, or one that cannot be
-  // checked out at all.
+  // What the number says: a number outside 2 to 170 (only once no key came
+  // for 2 seconds - more digits may be on the way - fading in), or one that
+  // cannot be checked out at all.
   final typed = int.tryParse(digits);
   final String line;
+  var later = false;
   if (typed == null) {
     line = tr('Type a number from 2 to 170.');
   } else if (typed < CheckoutEngine.minCheckout || typed > CheckoutEngine.maxCheckout) {
     line = tr('A number from 2 to 170.');
+    later = true;
   } else if (ctx.game.hasNoCheckout(typed)) {
     line = tr('This number is impossible to checkout.');
   } else {
     line = '';
   }
+  final wait = later ? math.max(0, 2000 - DateTime.now().difference(_lastKeyAt).inMilliseconds) : 0;
+  // The frame round a number taken (from 2 to 170), whenever no key is
+  // being typed: shown on coming back too, never while typing.
+  final taken = typed != null &&
+      typed >= CheckoutEngine.minCheckout &&
+      typed <= CheckoutEngine.maxCheckout &&
+      _takeTimer?.isActive != true;
 
   return [
     el('div', cls: 'input-top', children: [
@@ -217,10 +243,13 @@ List<web.HTMLElement> inputPage(ViewContext ctx, String digits,
       // middle; what it says hangs under it.
       el('div', cls: 'input-number', children: [
         el('div', cls: 'number-wrap', children: [
-          el('p', cls: 'target number-display${digits.isEmpty ? ' empty' : ''}${_takenNumber == digits ? ' taken' : ''}',
+          el('p', cls: 'target number-display${digits.isEmpty ? ' empty' : ''}${taken ? ' taken' : ''}',
               text: digits.isEmpty ? '–' : digits,
               attrs: {'aria-label': digits.isEmpty ? tr('No number yet') : tr('Number {n}', {'n': digits})}),
-          el('p', cls: 'hint', text: line, attrs: {'role': 'status'}),
+          el('p',
+              cls: later ? 'hint later' : 'hint',
+              text: line,
+              attrs: {'role': 'status', if (later) 'style': 'animation-delay: ${wait}ms'}),
         ]),
       ]),
     ]),
@@ -228,27 +257,30 @@ List<web.HTMLElement> inputPage(ViewContext ctx, String digits,
       digit(1), digit(2), digit(3),
       digit(4), digit(5), digit(6),
       digit(7), digit(8), digit(9),
-      undo, digit(0), el('span', cls: 'pad-spacer'),
+      el('span', cls: 'pad-spacer'), digit(0), el('span', cls: 'pad-spacer'),
+      el('span', cls: 'pad-spacer'), undo, el('span', cls: 'pad-spacer'),
     ]),
   ];
 }
 
-/// The digits whose number was taken: 1.5 s after the last key the frame
-/// round the number glows faintly white (it stays so until the next key).
-String? _takenNumber;
+/// While a key was pressed less than [_takeAfter] ago, the number is being
+/// typed: no frame round it. Then the frame glows faintly white for the
+/// number shown (from 2 to 170) - on the page or, left meanwhile, when it
+/// is back.
+const Duration _takeAfter = Duration(milliseconds: 750);
 Timer? _takeTimer;
+DateTime _lastKeyAt = DateTime(0);
 
-/// A key of Input was pressed: the frame goes dark and, if no other key comes
-/// within 1.5 s, glows for the number then shown (from 2 to 170).
+/// A key of Input was pressed: the frame goes, and comes back [_takeAfter]
+/// after the last key.
 void _typed() {
-  _takenNumber = null;
+  _lastKeyAt = DateTime.now();
   _takeTimer?.cancel();
-  _takeTimer = Timer(const Duration(milliseconds: 1500), () {
+  _takeTimer = Timer(_takeAfter, () {
     final shown = web.document.querySelector('.tab-input .number-display:not(.empty)');
     final number = int.tryParse(shown?.textContent ?? '');
     if (shown == null || number == null) return;
     if (number < CheckoutEngine.minCheckout || number > CheckoutEngine.maxCheckout) return;
-    _takenNumber = shown.textContent;
     shown.classList.add('taken');
   });
 }
