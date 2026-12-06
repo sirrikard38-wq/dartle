@@ -1432,7 +1432,7 @@ web.HTMLButtonElement _turningPlus({
 /// The menu's buttons for Felgalizacija: one for each (the word, and under it
 /// the name its maker gave it, the two in the middle one under the other).
 /// The menu's one + adds one ([felgaNewPanel]).
-List<web.HTMLElement> buildFelgaButtons(ViewContext ctx) {
+List<MenuClubItem> buildFelgaButtons(ViewContext ctx) {
   final list = felgaList();
   // One this phone was taken out of (on another phone) leaves the menu; one
   // it left with no connection is left online now.
@@ -1451,11 +1451,11 @@ List<web.HTMLElement> buildFelgaButtons(ViewContext ctx) {
               menuAdd = MenuAdd.none;
               openFelga(ctx, entry);
             }))
-      ..append(_felgaLines(entry.name));
+      ..append(_felgaLines('')); // the club's name is the heading over it
     return pressed;
   }
 
-  return [for (final entry in list) felgaButton(entry)];
+  return [for (final entry in list) (club: entry.password, name: entry.name, button: felgaButton(entry))];
 }
 
 web.HTMLElement _felgaLines(String name, [web.HTMLElement? under]) => el('span', cls: 'felga-btn-lines', children: [

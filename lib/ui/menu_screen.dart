@@ -9,9 +9,10 @@ import 'menu_add.dart';
 import 'plan_screen.dart';
 import 'view_context.dart';
 
-/// Main menu: Start (straight into Checkout calculator, the one game left, on
-/// Practice), Countdown (see countdown_screen.dart), Favorites, each Plan,
-/// each Felgalizacija, and one + at the
+/// Main menu: Checkouts (straight into Checkout calculator, the one game left, on
+/// Practice), Countdown (see countdown_screen.dart), Favorites, each club under
+/// its name with its Plan and Felgalizacija,
+/// and one + at the
 /// foot: pressed, "New club" and "Join club" come out under it; one
 /// of them pressed, the + turns into an X and its box comes in their place (a
 /// new club's name, or its password). The X takes it away.
@@ -121,10 +122,10 @@ web.HTMLElement buildMenuScreen(ViewContext ctx) {
         start,
         countdown,
         favorites,
-        // When the team trains and plays, who comes and who came.
-        ...buildPlanButtons(ctx),
-        // The clubs' own pages: names, points and money.
-        ...buildFelgaButtons(ctx),
+        // Each club under its name: its Plan (when the team trains and
+        // plays, who comes and who came) and its Felgalizacija (names,
+        // points and money) - one club under another.
+        ..._clubGroups([...buildPlanButtons(ctx), ...buildFelgaButtons(ctx)]),
         plus,
         // Under the +, small and grey: what it is for (pressed, the same).
         button(tr('manage club'), cls: 'menu-plus-word', focusKey: 'menu-add-word', onPressed: (_) => plus.click()),
@@ -132,4 +133,20 @@ web.HTMLElement buildMenuScreen(ViewContext ctx) {
       ]),
     ]),
   ]);
+}
+
+/// The clubs' buttons in groups, one club under another: its name as a
+/// heading (the Plan's name first), then its Plan, then its Felgalizacija.
+List<web.HTMLElement> _clubGroups(List<MenuClubItem> items) {
+  final groups = <String, List<MenuClubItem>>{};
+  for (final item in items) {
+    groups.putIfAbsent(item.club, () => []).add(item);
+  }
+  return [
+    for (final group in groups.values)
+      el('div', cls: 'menu-club', children: [
+        el('p', cls: 'menu-club-title', text: group.map((i) => i.name).firstWhere((n) => n.isNotEmpty, orElse: () => '')),
+        for (final item in group) item.button,
+      ]),
+  ];
 }

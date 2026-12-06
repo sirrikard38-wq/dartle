@@ -2445,3 +2445,11 @@ body.money-pad-open { padding-bottom: 240px; }
   50% { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9), 0 0 12px 3px rgba(255, 255, 255, 0.45); }
 }
 @media (prefers-reduced-motion: reduce) { .plan-no-training.glow input { animation: none; } }
+
+/* The menu: each club under its name, a heading over its Plan and its
+   Felgalizacija (the buttons say only that); one club under another. */
+.menu-club { display: grid; gap: 12px; }
+.menu-club-title {
+  margin: 10px 0 -2px; text-align: center; color: var(--fg); font-size: 1.15rem; font-weight: 800;
+  letter-spacing: 0.12em; text-transform: uppercase; overflow-wrap: anywhere;
+}

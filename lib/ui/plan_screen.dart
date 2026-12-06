@@ -311,7 +311,7 @@ bool _needsVote(PlanEntry entry, String player) {
 /// The menu's buttons for Plan: one for each ("Plan" and its name); one with
 /// a training or match this week this phone has not answered glows. The
 /// menu's one + adds one ([planNewPanel]).
-List<web.HTMLElement> buildPlanButtons(ViewContext ctx) {
+List<MenuClubItem> buildPlanButtons(ViewContext ctx) {
   _ctx = ctx;
   final list = planList();
   final player = ctx.game.playerName;
@@ -332,11 +332,11 @@ List<web.HTMLElement> buildPlanButtons(ViewContext ctx) {
               menuAdd = MenuAdd.none;
               _openPlan(ctx, entry);
             }))
-      ..append(_planLines(entry.name));
+      ..append(_planLines('')); // the club's name is the heading over it
     return pressed;
   }
 
-  return [for (final entry in list) planButton(entry)];
+  return [for (final entry in list) (club: entry.password, name: entry.name, button: planButton(entry))];
 }
 
 web.HTMLElement _planLines(String name, [web.HTMLElement? under]) => el('span', cls: 'felga-btn-lines', children: [
