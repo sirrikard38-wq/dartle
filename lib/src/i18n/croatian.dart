@@ -73,7 +73,6 @@ const Map<String, String> croatian = {
   'Practice': 'Vježba',
   'Darts in hand': 'Strelice u ruci',
   '{n} dart in hand|{n} darts in hand': '{n} strelica u ruci|{n} strelice u ruci|{n} strelica u ruci',
-  'Type a number from 2 to 170.': 'Upiši broj od 2 do 170.',
   'Or': 'Ili',
   'Type a number to checkout and learn.': 'Upiši broj koji želiš zatvoriti i naučiti.',
   'Same number': 'Isti broj',
@@ -182,7 +181,6 @@ const Map<String, String> croatian = {
   // ------------------------------------------------------- number entry
   'UNDO': 'PONIŠTI',
   'Delete the last digit': 'Obriši zadnju znamenku',
-  'A number from 2 to 170.': 'Broj od 2 do 170.',
   'No number yet': 'Još nema broja',
   'Number {n}': 'Broj {n}',
   'Number pad': 'Tipkovnica s brojevima',
@@ -504,4 +502,5 @@ const Map<String, String> croatian = {
   'Again': 'Opet',
   'Nothing picked yet': 'Još ništa nije odabrano',
   'No checkout!': 'Nema checkouta!',
+  'Input a number between 2-170': 'Unesi broj između 2-170',
 };

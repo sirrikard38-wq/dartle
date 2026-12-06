@@ -23,12 +23,13 @@ void main() {
     expect(css, contains('.pad-undo-sign {\n  height: 40px; padding: 0; border: 0; background: none;'));
   });
 
-  test('"A number from 2 to 170." waits 2 s after the last key and fades in', () {
+  test('"Input a number between 2-170" waits 2 s after the last key and fades in', () {
     expect(screen, contains('final wait = later ? math.max(0, 2000 - DateTime.now().difference(_lastKeyAt).inMilliseconds) : 0;'));
     expect(css, contains('.input-top .number-wrap .hint.later { opacity: 0; animation: hint-in 600ms ease both; }'));
   });
 
-  test('digits that make no number: every other part says "Type a number from 2 to 170."', () {
+  test('digits that make no number: every other part says "Input a number between 2-170"', () {
+    expect(screen, contains("text: tr('Input a number between 2-170'), attrs: {'role': 'status'}"));
     expect(screen, contains('_ when _typedNoNumber(parts) => [_typeANumber(), buildFooter()],'));
   });
 }

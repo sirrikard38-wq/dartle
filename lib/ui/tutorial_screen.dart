@@ -81,7 +81,7 @@ bool _typedNoNumber(NumberParts parts) {
 }
 
 web.HTMLElement _typeANumber() => el('div', cls: 'type-a-number', children: [
-      el('p', cls: 'hint', text: tr('Type a number from 2 to 170.'), attrs: {'role': 'status'}),
+      el('p', cls: 'hint', text: tr('Input a number between 2-170'), attrs: {'role': 'status'}),
     ]);
 
 /// Where the order of the tutorial's parts is kept (this device only).
@@ -218,9 +218,9 @@ List<web.HTMLElement> inputPage(ViewContext ctx, String digits,
   final String line;
   var later = false;
   if (typed == null) {
-    line = tr('Type a number from 2 to 170.');
+    line = tr('Input a number between 2-170');
   } else if (typed < CheckoutEngine.minCheckout || typed > CheckoutEngine.maxCheckout) {
-    line = tr('A number from 2 to 170.');
+    line = tr('Input a number between 2-170');
     later = true;
   } else if (ctx.game.hasNoCheckout(typed)) {
     line = tr('This number is impossible to checkout.');
