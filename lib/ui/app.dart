@@ -52,6 +52,7 @@ class DartleApp {
           _sound.playOptimal();
         }
         if (phase != GamePhase.result) _sound.stop();
+        _clockRuns();
         _lastPhase = phase;
       }
       render();
@@ -64,7 +65,9 @@ class DartleApp {
     _listenForNotices();
     // Only the clock text is updated per tick, never the whole tree. The value
     // comes from the monotonic AttemptTimer, so re-renders can't skew it.
-    Timer.periodic(const Duration(milliseconds: 50), (_) => _tickClock());
+    // It ticks only while a checkout is being played (not a wake-up 20 times
+    // a second all the time the app is open, in the menu too).
+    _clockRuns();
   }
 
   final web.Element _root;
@@ -421,6 +424,18 @@ class DartleApp {
         if (_topToast == toast) _topToast = null;
       });
     });
+  }
+
+  Timer? _clock;
+
+  /// The clock's ticker on while a checkout is played, off otherwise.
+  void _clockRuns() {
+    if (_game.phase == GamePhase.playing) {
+      _clock ??= Timer.periodic(const Duration(milliseconds: 50), (_) => _tickClock());
+    } else {
+      _clock?.cancel();
+      _clock = null;
+    }
   }
 
   void _tickClock() {

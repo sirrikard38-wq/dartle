@@ -648,7 +648,14 @@ void _tick() {
     countdownOpen();
     return;
   }
-  _keepAwake();
+  // Paused, or the clock standing behind a question or Time / Segment: the
+  // screen may go dark as usual (one left so for long must not keep it lit
+  // and empty the battery); kept lit again once the clock runs.
+  if (_userPaused || _frozen != null) {
+    _letSleep();
+  } else {
+    _keepAwake();
+  }
   if (_startInUntil case final until?) {
     if (_editing != null) return;
     if (DateTime.now().isBefore(until)) {
@@ -710,6 +717,11 @@ void _stop() {
   _frozen = null;
   _userPaused = false;
   _startInUntil = null;
+  _letSleep();
+}
+
+/// The screen kept lit no longer.
+void _letSleep() {
   try {
     _awake?.release();
   } on Object {

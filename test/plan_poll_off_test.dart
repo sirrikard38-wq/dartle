@@ -35,7 +35,7 @@ void main() {
     expect(body, contains("noTrainingRow.classList.add('glow');"));
     final css = File('web/styles.css').readAsStringSync();
     expect(css, contains('.plan-confirm-dart.missed.shooting .dart-go { transform: translate(0.5cm, 0.5cm); }'));
-    expect(css, contains('.plan-no-training.glow input { animation: plan-glow 1.5s ease-in-out;'));
+    expect(css, contains('.plan-no-training.glow input { animation: plan-ring-glow 1.5s ease-in-out;'));
   });
 
   test('the places end right under the last letter of "Place"', () {

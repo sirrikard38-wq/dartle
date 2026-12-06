@@ -162,7 +162,10 @@ self.addEventListener('push', (event) => {
 // at the link.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const link = new URL((event.notification.data && event.notification.data.link) || './', self.registration.scope).href;
+  // Only a page of the app itself: a link anywhere else (never sent by the
+  // app's own reminders) opens the app instead.
+  let link = new URL((event.notification.data && event.notification.data.link) || './', self.registration.scope).href;
+  if (!link.startsWith(self.registration.scope)) link = self.registration.scope;
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((open) => {
       for (const client of open) {

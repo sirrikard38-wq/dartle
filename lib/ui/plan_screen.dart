@@ -474,6 +474,10 @@ final Set<String> _openTerms = {};
 String? _editingTerm;
 bool _slideEdit = false;
 
+/// The card whose boxes were open when another's head was pressed: drawn
+/// open once more, then glides shut (not gone at once).
+String? _shutEditTerm;
+
 /// Whether the line for a new member is open (under Attendance).
 bool _addingMember = false;
 
@@ -879,7 +883,8 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
     if (terms.isNotEmpty) body.append(week);
     placeMoves?.cancel(); // the old places are gone
     // A head just pressed: its boxes glide open (once).
-    final slideEdit = _slideEdit;
+    final slideEdit = _slideEdit, shutTerm = _shutEditTerm;
+    _shutEditTerm = null;
     _slideEdit = false;
     for (final (index, term) in terms.indexed) {
       // Its head in the middle - Match / Training, the day and time, the
@@ -895,6 +900,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
           _shutEdit(editBox);
           return;
         }
+        _shutEditTerm = _editingTerm;
         _editingTerm = term.key;
         _slideEdit = true;
         draw();
@@ -913,7 +919,12 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
           cls: 'plan-term${term.match ? ' match' : ' agreed'}${term.start.isBefore(now) ? ' now' : ''}',
           attrs: {'data-i': '$index', 'data-at': term.key},
           children: [head, editBox]);
-      if (editing) _openEdit(editBox, editor(term), glide: slideEdit);
+      if (editing) {
+        _openEdit(editBox, editor(term), glide: slideEdit);
+      } else if (term.key == shutTerm) {
+        _openEdit(editBox, editor(term), glide: false);
+        web.window.requestAnimationFrame(((num _) => _shutEdit(editBox)).toJS);
+      }
       // A training here is agreed (the voting is in When training?): just
       // its card, a little bigger, no answers. A match is still answered.
       if (!term.match) {

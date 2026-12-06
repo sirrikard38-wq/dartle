@@ -124,6 +124,9 @@ class GameController {
   final ScoringService _scoring;
   final StatisticsService _statistics;
   final HistoryRepository _historyRepo;
+
+  /// The most attempts kept; the oldest go first.
+  static const int historyKept = 2000;
   final StorageService _storage;
   final AttemptTimer Function() _timerFactory;
   final DateTime Function() _now;
@@ -614,7 +617,11 @@ class GameController {
         playerRoute: validation.playerRoute.notation,
         optimalRoute: challenge.optimalRoute.notation,
       );
+      // The newest [historyKept] only: the list is written whole after each
+      // attempt, so it must not grow for ever (slower, and the phone's
+      // storage full in the end).
       _history = [..._history, record];
+      if (_history.length > historyKept) _history = _history.sublist(_history.length - historyKept);
     }
     _phase = GamePhase.result;
     _notify();

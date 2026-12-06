@@ -186,7 +186,9 @@ void main() {
     expect(css, contains('grid-template-columns: auto minmax(0, max-content); justify-content: end;'));
     expect(css, contains('.plan-came > .plan-names-word { text-align: right; white-space: nowrap; }'));
     // The edit box grows (the card's border with it), never lies over what is under it.
-    expect(screen, contains('if (editing) _openEdit(editBox, editor(term), glide: slideEdit);'));
+    expect(screen, contains('        _openEdit(editBox, editor(term), glide: slideEdit);'));
+    // Another card's head pressed: the open one glides shut, not gone at once.
+    expect(screen, contains('web.window.requestAnimationFrame(((num _) => _shutEdit(editBox)).toJS);'));
     expect(css, contains('.plan-edit-box.open { grid-template-rows: 1fr; opacity: 1; }'));
     expect(css, contains('.plan-edit-clip { min-height: 0; overflow: hidden; }'));
   });

@@ -1862,12 +1862,11 @@ body.money-pad-open { padding-bottom: 240px; }
 /* The menu: a Plan with a training or match this week that this phone has
    not answered glows softly, with a small white dot - until it is answered. */
 .plan-btn { position: relative; }
-.plan-btn.needs-vote { border-color: var(--white); box-shadow: 0 0 10px 2px rgba(255, 255, 255, 0.35); animation: plan-glow 2.4s ease-in-out infinite; }
+.plan-btn.needs-vote { border-color: var(--white); box-shadow: 0 0 10px 2px rgba(255, 255, 255, 0.35); animation: plan-ring-glow 2.4s ease-in-out infinite; }
 .plan-btn.needs-vote::after {
   content: ''; position: absolute; top: 8px; right: 10px; width: 8px; height: 8px; border-radius: 50%;
   background: var(--white); box-shadow: 0 0 6px 1px rgba(255, 255, 255, 0.8);
 }
-@keyframes plan-glow { 0%, 100% { box-shadow: 0 0 6px 1px rgba(255, 255, 255, 0.2); } 50% { box-shadow: 0 0 14px 3px rgba(255, 255, 255, 0.45); } }
 @media (prefers-reduced-motion: reduce) { .plan-btn.needs-vote { animation: none; } }
 /* Its page: the name on top, "settings +" on the right under it. */
 .plan-top { width: calc(100% - 10mm); display: flex; flex-direction: column; align-items: flex-end; margin-top: 8px; }
@@ -2476,8 +2475,10 @@ body.money-pad-open { padding-bottom: 240px; }
 .plan-confirm-dart.missed.shooting .dart-go { transform: translate(0.5cm, 0.5cm); }
 .plan-confirm-missed { min-height: 1.4em; margin: 0; text-align: center; color: var(--fg); font-size: 0.95rem; letter-spacing: 0.04em; }
 /* Missed for "No training": the box's edges glow for 1.5 s, softly. */
-.plan-no-training.glow input { animation: plan-glow 1.5s ease-in-out; border-radius: 3px; }
-@keyframes plan-glow {
+.plan-no-training.glow input { animation: plan-ring-glow 1.5s ease-in-out; border-radius: 3px; }
+/* A white ring that glows up and fades (the menu's Plan waiting for an
+   answer, and "No training" shown). */
+@keyframes plan-ring-glow {
   0%, 100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); }
   50% { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9), 0 0 12px 3px rgba(255, 255, 255, 0.45); }
 }
