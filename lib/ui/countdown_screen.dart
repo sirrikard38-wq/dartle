@@ -7,17 +7,19 @@ import 'package:web/web.dart' as web;
 
 import '../dartle.dart';
 import 'dom.dart';
+import 'modal.dart';
 import 'sound.dart';
 import 'view_context.dart';
 import 'wheel.dart';
 
 /// Countdown: a segment to aim at, a clock counting down the time set, and
-/// "Hit" pressed for each dart in it (a blip each). At 10 seconds left a
-/// signal, then a rhythm through the last 5, faster and higher; at 0 a happy
-/// "the end", the round goes in the player's archive and its numbers show
-/// for 5 seconds (counted down under them); then, with a happy start, the
-/// same time again with another segment, of the kinds picked (S, D, T). At
-/// the foot: "New time", "New segment" and "Restart".
+/// "Hit" pressed for each dart in it (a blip each). Signals at half the
+/// time, at a minute left and at 10 seconds, then a rhythm through the last
+/// 5, faster and higher; at 0 a happy "the end", the round goes in the
+/// player's archive and its numbers show for 5 seconds (counted down under
+/// them, with all played today); then, with a happy start, the same time
+/// again with another segment, of the kinds picked (S, D, T). The clock can
+/// be paused. At the foot: "Time", "Segment" and "Restart".
 ///
 /// The state is kept here, out of the screen, so a redraw (the language
 /// changed, say) shows the same round; leaving the page ends the round, and
@@ -133,8 +135,10 @@ web.HTMLElement buildCountdownScreen(ViewContext ctx) {
           _Step.running => [_running()],
           _Step.rest => [_rest()],
         };
-  return el('main', cls: 'screen countdown', children: [
+  final waiting = _editing == null && _startInUntil != null;
+  return el('main', cls: 'screen countdown${waiting ? ' waiting' : ''}', children: [
     el('div', cls: 'play-area', children: body),
+    if (waiting) _startInView(_startInLeft()),
   ]);
 }
 
@@ -150,10 +154,10 @@ String _draftTyped = '';
 /// that one; the rounds after it come at random).
 CountdownTarget? _chosen;
 
-/// "New time" or "New segment" pressed in a round (or its break): which of
-/// them is open over it. The round goes on behind it all the while - its
-/// clock running, its signals heard, its end kept - and Back (on the page,
-/// the Back dart, or the phone's own back) shows it again as it is now.
+/// "Time" or "Segment" pressed in a round (or its break): which of them is
+/// open over it. The clock stands meanwhile; Back (on the page, the Back
+/// dart, or the phone's own back) shows the round again, "Start in" 5 to 1
+/// over it, then the clock runs on.
 enum _Edit { time, segment }
 
 _Edit? _editing;
@@ -168,6 +172,8 @@ void _fillDrafts() {
 }
 
 void _edit({required bool time}) {
+  if (_startInUntil != null) return;
+  _freeze();
   _fillDrafts();
   _editing = time ? _Edit.time : _Edit.segment;
   _askTime = time;
@@ -175,10 +181,11 @@ void _edit({required bool time}) {
   _ctx?.rerender();
 }
 
-/// Back to the round (or its break) as it is now.
+/// Back to the round (or its break) as it was: "Start in", then it runs on.
 void countdownBack() {
   if (_editing == null) return;
   _editing = null;
+  _beginStartIn();
   _ctx?.rerender();
 }
 
@@ -189,6 +196,11 @@ void _redraw() {
 
 /// Start: what was picked becomes the round's. A segment typed that is no
 /// segment starts nothing: its line says so.
+///
+/// A new time over a round counts from the next round for sure; asked
+/// whether to drop the round now and start one with it: Yes, a new round
+/// (the same segment); No, the round goes on where it stood. A new segment
+/// starts a round on it. Either way "Start in" 5 to 1 first.
 void _confirm(void Function()? bad) {
   if (_askKinds) {
     final text = _draftTyped.trim();
@@ -196,12 +208,35 @@ void _confirm(void Function()? bad) {
     if (text.isNotEmpty && target == null) return bad?.call();
     _chosen = target;
   }
-  _secondsSet = _draftSeconds;
   _kindsSet = {..._draftKinds};
-  // "New time" keeps the segment; anything else gives a new one.
-  final newTarget = _editing != _Edit.time;
-  _editing = null;
-  _start(newTarget: newTarget);
+  final editing = _editing;
+  if (editing == null) {
+    _secondsSet = _draftSeconds;
+    return _start(newTarget: true);
+  }
+  if (editing == _Edit.segment) {
+    _editing = null;
+    return _start(newTarget: true, startIn: true);
+  }
+  final changed = _draftSeconds != _secondsSet;
+  _secondsSet = _draftSeconds;
+  _saveSettings();
+  if (!changed) return countdownBack();
+  showModal(title: tr('Time'), showTitle: false, body: [
+    modalLine(tr('The new time counts from the next round. Start a new round with it now? '
+        'The round now will not be kept.')),
+    el('div', cls: 'felga-ask', children: [
+      button(tr('Yes'), cls: 'cta', onPressed: (_) {
+        closeModal();
+        _editing = null;
+        _start(newTarget: _step == _Step.rest, startIn: true);
+      }),
+      button(tr('No'), cls: 'cta secondary', onPressed: (_) {
+        closeModal();
+        countdownBack();
+      }),
+    ]),
+  ]);
 }
 
 /// The time, the segments and "Input" in the very middle of the page, with
@@ -341,11 +376,44 @@ String _bestLine(String label) {
 
 // ----------------------------------------------------------------- a round
 
+/// The round's own time: a new time set in it counts from the next round.
+int _roundSeconds = 600;
+
+/// The seconds left while the clock stands - paused, while a new time or
+/// segment is picked, and through "Start in" - else null (it runs).
+double? _frozen;
+
+/// Paused with the button under the time.
+bool _userPaused = false;
+
+/// "Start in" 5, 4, 3, 2, 1 over the round, until then.
+DateTime? _startInUntil;
+
+double _leftNow() => _frozen ?? _endsAt.difference(DateTime.now()).inMilliseconds / 1000;
+
+void _freeze() => _frozen ??= max(0.0, _endsAt.difference(DateTime.now()).inMilliseconds / 1000);
+
+void _thaw() {
+  final left = _frozen;
+  if (left == null) return;
+  _endsAt = DateTime.now().add(Duration(milliseconds: (left * 1000).round()));
+  _frozen = null;
+}
+
+/// Back over the round from a new time or segment: "Start in" 5 to 1, the
+/// clock standing; then it runs on (unless it was paused before).
+void _beginStartIn() {
+  if (_userPaused || _step == _Step.setup) return;
+  _freeze();
+  _startInUntil = DateTime.now().add(const Duration(seconds: CountdownClock.startInSeconds));
+}
+
 /// A round from the start, with its happy start sound: the segment typed
-/// under "Input" first (only
-/// that once - the rounds after it at random), else a new one at random
-/// when [newTarget], else the same one again (New time, Restart, Redo).
-void _start({required bool newTarget}) {
+/// under "Input" first (only that once - the rounds after it at random),
+/// else a new one at random when [newTarget], else the same one again (a
+/// new time, Restart). With [startIn], "Start in" 5 to 1 first (the start
+/// sound at its end).
+void _start({required bool newTarget, bool startIn = false}) {
   _saveSettings();
   if (_chosen case final chosen?) {
     _target = chosen;
@@ -354,32 +422,49 @@ void _start({required bool newTarget}) {
     _target = CountdownTarget.random(_random, not: _target, kinds: _kindsSet!);
   }
   _hits = 0;
-  prepareCountdownSounds();
-  playCountdownSignal(CountdownSignal.start);
-  _endsAt = DateTime.now().add(Duration(seconds: _secondsSet!));
-  _left = _secondsSet!.toDouble();
+  _userPaused = false;
+  _roundSeconds = _secondsSet!;
+  _endsAt = DateTime.now().add(Duration(seconds: _roundSeconds));
+  _left = _roundSeconds.toDouble();
+  _frozen = null;
+  _startInUntil = null;
   _step = _Step.running;
   _askTime = _askKinds = false;
+  prepareCountdownSounds();
+  if (startIn) {
+    _beginStartIn();
+  } else {
+    playCountdownSignal(CountdownSignal.start);
+  }
   _ticker ??= Timer.periodic(const Duration(milliseconds: 100), (_) => _tick());
   _redraw();
 }
 
 const double _ringRadius = 66;
 
-/// The time is a dart round the segment: its flight at the top, its shaft
+/// The time is a dart round the middle: its flight at the top, its shaft
 /// the time left (clockwise), its tip at the end of the shaft. With all the
-/// time the tip is at [_tipMost] degrees, short of the flight; at 0 at
-/// [_tipLeast], just past it. The shaft starts at the flight's front point
-/// ([_shaftFrom] degrees): nothing runs between its two Vs.
-const double _tipLeast = 20, _tipMost = 338, _shaftFrom = 9;
+/// time the dart is whole round - the tip at [_tipMost] degrees, touching
+/// the flight; the shaft (from the flight's front point, [_shaftFrom]
+/// degrees: nothing between its two Vs) then shortens with the time left,
+/// to nothing, and the dart fades away at the very end.
+const double _shaftFrom = 9, _tipMost = 356;
 
-double _tipAngle(double left) => _tipLeast + (_tipMost - _tipLeast) * (left / _secondsSet!).clamp(0.0, 1.0);
+double _part(double left) => (left / _roundSeconds).clamp(0.0, 1.0);
+
+double _tipAngle(double left) => _shaftFrom + (_tipMost - _shaftFrom) * _part(left);
 
 /// The shaft: the arc from the flight's front point to the tip (its circle
 /// turned to start there).
 String _shaftDash(double angle) => '${((angle - _shaftFrom) * pi / 180 * _ringRadius).toStringAsFixed(2)} 999';
 
 String _tipTurn(double angle) => 'rotate(${angle.toStringAsFixed(2)}deg)';
+
+/// The whole dart, fading out in the last 2.5 % of the time.
+String _dartFade(double left) => (_part(left) * 40).clamp(0.0, 1.0).toStringAsFixed(2);
+
+/// The clock's look: big "06:42", bigger seconds alone under a minute.
+String _clockClass(double left) => left > 59 ? 'cd-clock' : 'cd-clock short';
 
 web.HTMLElement _running() {
   final target = _target!;
@@ -391,36 +476,36 @@ web.HTMLElement _running() {
 
   return el('div', cls: 'cd-page', children: [
     el('div', cls: 'cd-centre', children: [
-      el('div', cls: 'cd-stage', children: [
-        svg('svg', cls: 'cd-ring', attrs: {
-          'viewBox': '-75 -75 150 150',
-          'role': 'img',
-          'aria-label': tr('Aim at {segment}', {'segment': target.label}),
-        }, children: [
+      // The segment, as big as the time, above the ring.
+      el('p', cls: 'cd-target', text: target.label, attrs: {'aria-label': tr('Aim at {segment}', {'segment': target.label})}),
+      el('div', cls: 'cd-dial', children: [
+        svg('svg', cls: 'cd-ring', attrs: {'viewBox': '-75 -75 150 150', 'aria-hidden': 'true'}, children: [
           svg('circle', cls: 'cd-ring-back', attrs: {'r': '$_ringRadius'}),
-          // The shaft, from the top round to the tip.
-          svg('circle', cls: 'cd-ring-time', attrs: {
-            'r': '$_ringRadius',
-            'transform': 'rotate(${-90 + _shaftFrom})',
-            'stroke-dasharray': _shaftDash(_tipAngle(_left)),
-          }),
-          // The flight, at the top: two thin Vs behind, as on an arrow (the
-          // shaft not between them) - a plain feather, narrower than the tip.
-          svg('path', cls: 'cd-dart-flight', attrs: {
-            'd': 'M -6.5 -4.5 L -2.5 0 L -6.5 4.5 M -0.5 -4.5 L 3.5 0 L -0.5 4.5',
-            'transform': 'rotate(6) translate(0 -$_ringRadius)',
-          }),
-          // The tip: a plain point - an A with no bar - at the end of the shaft.
-          svg('g', cls: 'cd-dart-tip', attrs: {
-            'style': 'transform: ${_tipTurn(_tipAngle(_left))}'
-          }, children: [
-            svg('path', attrs: {'d': 'M -5 -6.5 L 4 0 L -5 6.5', 'transform': 'translate(0 -$_ringRadius)'}),
+          svg('g', cls: 'cd-dart', attrs: {'style': 'opacity: ${_dartFade(_left)}'}, children: [
+            // The shaft, from the flight's front round to the tip.
+            svg('circle', cls: 'cd-ring-time', attrs: {
+              'r': '$_ringRadius',
+              'transform': 'rotate(${-90 + _shaftFrom})',
+              'stroke-dasharray': _shaftDash(_tipAngle(_left)),
+            }),
+            // The flight, at the top: two thin Vs behind, as on an arrow (the
+            // shaft not between them) - a plain feather, narrower than the tip.
+            svg('path', cls: 'cd-dart-flight', attrs: {
+              'd': 'M -6.5 -4.5 L -2.5 0 L -6.5 4.5 M -0.5 -4.5 L 3.5 0 L -0.5 4.5',
+              'transform': 'rotate(6) translate(0 -$_ringRadius)',
+            }),
+            // The tip: a plain point - an A with no bar - at the end of the shaft.
+            svg('g', cls: 'cd-dart-tip', attrs: {
+              'style': 'transform: ${_tipTurn(_tipAngle(_left))}'
+            }, children: [
+              svg('path', attrs: {'d': 'M -5 -6.5 L 4 0 L -5 6.5', 'transform': 'translate(0 -$_ringRadius)'}),
+            ]),
           ]),
-          svg('text', cls: 'cd-ring-target', text: target.label, attrs: {'x': '0', 'y': '8', 'text-anchor': 'middle'}),
-          svg('text',
-              cls: 'cd-ring-clock',
-              text: CountdownClock.face(_left),
-              attrs: {'x': '0', 'y': '34', 'text-anchor': 'middle'}),
+        ]),
+        // In the middle: the time, big, and under it play / pause.
+        el('div', cls: 'cd-dial-centre', children: [
+          el('span', cls: _clockClass(_left), text: CountdownClock.face(_left)),
+          _pauseButton(),
         ]),
       ]),
       el('div', cls: 'cd-middle', children: [
@@ -429,9 +514,8 @@ web.HTMLElement _running() {
             playCountdownSignal(CountdownSignal.hit);
             setHits(_hits + 1);
           })
-            ..append(el('span', text: tr('Hit')))
-            ..append(el('span', cls: 'cd-dot', text: '·', attrs: {'aria-hidden': 'true'}))
-            ..append(count),
+            ..append(count)
+            ..append(el('span', cls: 'cd-hit-word', text: tr('Hit'))),
           button('', cls: 'cd-undo', focusKey: 'cd-undo', ariaLabel: tr('Undo a hit'), onPressed: (_) {
             if (_hits == 0) return;
             playCountdownSignal(CountdownSignal.undo);
@@ -446,18 +530,61 @@ web.HTMLElement _running() {
         ]),
       ]),
       el('p', cls: 'cd-best', text: _bestLine(target.label)),
-      // The round played last (any segment, any time): its hits and its
-      // segment, "7 D8", big; the line kept (empty) before the first one,
-      // so nothing moves.
-      el('p', cls: 'cd-last', text: _lastPlayed()),
+      _lastPart(),
     ]),
     _links(),
+  ]);
+}
+
+/// Under the time: a small "play" while the clock runs; pressed, it stops
+/// and shows "II" (paused) - pressed again, the clock runs on. Only the
+/// sign changes, in its place.
+web.HTMLElement _pauseButton() {
+  const play = 'M 8 5 L 19 12 L 8 19 Z', pause = 'M 7 5 V 19 M 17 5 V 19';
+  final path = svg('path', attrs: {'d': _userPaused ? pause : play});
+  late final web.HTMLButtonElement pressed;
+  pressed = button('',
+      cls: 'cd-pause${_userPaused ? ' paused' : ''}',
+      focusKey: 'cd-pause',
+      ariaLabel: _userPaused ? tr('Go on') : tr('Pause'), onPressed: (_) {
+    if (_startInUntil != null || _step != _Step.running) return;
+    _userPaused = !_userPaused;
+    if (_userPaused) {
+      _freeze();
+    } else {
+      _thaw();
+    }
+    path.setAttribute('d', _userPaused ? pause : play);
+    pressed.classList.toggle('paused', _userPaused);
+    pressed.setAttribute('aria-label', _userPaused ? tr('Go on') : tr('Pause'));
+  })
+    ..append(svg('svg', attrs: {'viewBox': '0 0 24 24', 'aria-hidden': 'true'}, children: [path]));
+  return pressed;
+}
+
+/// The round played last (any segment, any time): "LAST DART", under it
+/// the hits and the segment side by side, each named under it. Kept, empty,
+/// before the first one, so nothing moves.
+web.HTMLElement _lastPart() {
+  final rounds = _archive().roundsOf(_player);
+  final last = rounds.isEmpty ? null : rounds.first;
+  web.HTMLElement part(String value, String name) => el('div', cls: 'cd-last-part', children: [
+        el('span', cls: 'cd-last-value', text: value),
+        el('span', cls: 'cd-last-name', text: name),
+      ]);
+  return el('div', cls: 'cd-last${last == null ? ' none' : ''}', children: [
+    el('p', cls: 'label cd-last-title', text: tr('Last dart')),
+    el('div', cls: 'cd-last-row', children: [
+      part('${last?.hits ?? 0}', tr('Hit')),
+      part(last?.label ?? '-', tr('Segment')),
+    ]),
   ]);
 }
 
 web.HTMLElement _rest() {
   final round = _played!;
   final rate = round.perMinute.toStringAsFixed(1);
+  final today = _archive().secondsOn(_player, DateTime.now());
   return el('div', cls: 'cd-page', children: [
     el('div', cls: 'cd-centre', children: [
       el('div', cls: 'cd-stage cd-results', children: [
@@ -470,6 +597,8 @@ web.HTMLElement _rest() {
         el('p',
             cls: 'cd-rest-rate',
             text: tr('{rate} a minute', {'rate': I18n.current == Language.hr ? rate.replaceAll('.', ',') : rate})),
+        // All played today (a new day starts at 0).
+        el('p', cls: 'cd-today', text: tr('Played today: {time}', {'time': CountdownClock.span(today)})),
       ]),
       el('div', cls: 'cd-middle cd-next', children: [
         el('p', cls: 'label', text: tr('Next segment in')),
@@ -481,15 +610,29 @@ web.HTMLElement _rest() {
   ]);
 }
 
-/// At the foot of a round and of its break: a new time and a new segment
-/// (the round goes on behind those two; Back shows it again), then
-/// "Restart" - the same segment from the full time, the hits at 0 (in the
-/// break, the round just played stays kept).
+/// At the foot of a round and of its break, three small buttons: a new
+/// time and a new segment (the clock stands while they are open; back,
+/// "Start in" 5 to 1, then it runs on) and "Restart" - the same segment
+/// from the full time, the hits at 0 (in the break, the round just played
+/// stays kept).
 web.HTMLElement _links() => el('div', cls: 'cd-links', children: [
-      button(tr('New time'), cls: 'cd-link', focusKey: 'cd-new-time', onPressed: (_) => _edit(time: true)),
-      button(tr('New segment'), cls: 'cd-link', focusKey: 'cd-new-segment', onPressed: (_) => _edit(time: false)),
-      button(tr('Restart'), cls: 'cd-link', focusKey: 'cd-again', onPressed: (_) => _start(newTarget: false)),
+      button(tr('Time'), cls: 'cd-small', focusKey: 'cd-new-time', onPressed: (_) => _edit(time: true)),
+      button(tr('Segment'), cls: 'cd-small', focusKey: 'cd-new-segment', onPressed: (_) => _edit(time: false)),
+      button(tr('Restart'), cls: 'cd-small', focusKey: 'cd-again', onPressed: (_) => _start(newTarget: false)),
     ]);
+
+/// "Start in" over the round: the word and the number, big, in the middle
+/// of the screen - the round grey behind it, as at the start of a race.
+web.HTMLElement _startInView(int count) => el('div', cls: 'cd-startin', attrs: {
+      'aria-live': 'assertive'
+    }, children: [
+      el('p', cls: 'cd-startin-label', text: tr('Start in')),
+      _startInCount(count),
+    ]);
+
+web.HTMLElement _startInCount(int count) => el('p', cls: 'cd-startin-count', text: '$count');
+
+int _startInLeft() => max(1, (_startInUntil!.difference(DateTime.now()).inMilliseconds / 1000).ceil());
 
 void _tick() {
   if (web.document.querySelector('.screen.countdown') == null) {
@@ -498,9 +641,25 @@ void _tick() {
     return;
   }
   _keepAwake();
-  final left = _endsAt.difference(DateTime.now()).inMilliseconds / 1000;
+  if (_startInUntil case final until?) {
+    if (_editing != null) return;
+    if (DateTime.now().isBefore(until)) {
+      // Each number pops up anew.
+      final shown = web.document.querySelector('.cd-startin-count');
+      final count = '${_startInLeft()}';
+      if (shown != null && shown.textContent != count) shown.replaceWith(_startInCount(_startInLeft()));
+      return;
+    }
+    _startInUntil = null;
+    _thaw();
+    if (_step == _Step.running) playCountdownSignal(CountdownSignal.start);
+    _redraw();
+    return;
+  }
+  if (_frozen != null) return;
+  final left = _leftNow();
   if (_step == _Step.running) {
-    for (final signal in CountdownClock.crossed(_left, left)) {
+    for (final signal in CountdownClock.crossed(_left, left, total: _roundSeconds)) {
       playCountdownSignal(signal);
     }
     _left = left;
@@ -508,9 +667,13 @@ void _tick() {
     final angle = _tipAngle(left);
     web.document.querySelector('.cd-ring-time')?.setAttribute('stroke-dasharray', _shaftDash(angle));
     (web.document.querySelector('.cd-dart-tip') as web.SVGElement?)?.style.transform = _tipTurn(angle);
-    final clock = web.document.querySelector('.cd-ring-clock');
+    (web.document.querySelector('.cd-dart') as web.SVGElement?)?.style.opacity = _dartFade(left);
+    final clock = web.document.querySelector('.cd-dial-centre > span');
     final face = CountdownClock.face(left);
-    if (clock != null && clock.textContent != face) clock.textContent = face;
+    if (clock != null && clock.textContent != face) {
+      clock.textContent = face;
+      clock.className = _clockClass(left);
+    }
   } else if (_step == _Step.rest) {
     _left = left;
     if (left <= 0) return _start(newTarget: true);
@@ -522,7 +685,7 @@ void _tick() {
 
 /// Time is up: the round in the archive, and its numbers for 5 seconds.
 void _finish() {
-  final round = CountdownRound(label: _target!.label, hits: _hits, seconds: _secondsSet!, at: DateTime.now());
+  final round = CountdownRound(label: _target!.label, hits: _hits, seconds: _roundSeconds, at: DateTime.now());
   final archive = _archive()..add(_player, round);
   _write(countdownArchiveKey, archive.toJson());
   _newBest = identical(archive.bestOf(_player, round.label), round);
@@ -536,6 +699,9 @@ void _finish() {
 void _stop() {
   _ticker?.cancel();
   _ticker = null;
+  _frozen = null;
+  _userPaused = false;
+  _startInUntil = null;
   try {
     _awake?.release();
   } on Object {
@@ -565,10 +731,4 @@ void _keepAwake() {
   } on Object {
     _asking = false;
   }
-}
-
-/// The player's round played last, as "7 D8" (hits, segment); '' when none.
-String _lastPlayed() {
-  final rounds = _archive().roundsOf(_player);
-  return rounds.isEmpty ? '' : '${rounds.first.hits} ${rounds.first.label}';
 }

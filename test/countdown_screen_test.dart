@@ -23,15 +23,16 @@ void main() {
     expect(css, contains('.cd-rest-target { font-size: 3rem;'));
   });
 
-  test('"Hit" under the middle of the ring; the undo beside it, outside its width', () {
-    expect(css, contains('.cd-hit-row .cd-undo { position: absolute; left: calc(100% + 8px); top: 0; }'));
+  test('"Hit" a square of 2.3 cm under the middle of the ring; the undo beside it, outside its width', () {
+    expect(css, contains('width: 2.3cm; height: 2.3cm;'));
+    expect(css, contains('.cd-hit-row .cd-undo { position: absolute; left: calc(100% + 10px);'));
     expect(screen, contains("tr('Undo a hit')"));
     expect(screen, contains('if (_hits == 0) return;'));
   });
 
-  test('"New time" and "New segment" each ask only their own part', () {
-    expect(screen, contains("button(tr('New time')"));
-    expect(screen, contains("button(tr('New segment')"));
+  test('"Time" and "Segment" each ask only their own part', () {
+    expect(screen, contains("button(tr('Time'), cls: 'cd-small'"));
+    expect(screen, contains("button(tr('Segment'), cls: 'cd-small'"));
     // The kinds: never none.
     expect(screen, contains('if (on && _draftKinds.length == 1) return; // never none'));
   });
@@ -57,19 +58,36 @@ void main() {
     expect(screen, contains('if (text.isNotEmpty && target == null) return bad?.call();'));
   });
 
-  test('"New time" and "New segment": the round goes on behind them; every way back shows it', () {
+  test('"Time" and "Segment": the clock stands behind them; back, "Start in" 5 to 1, then it runs on', () {
     final edit = screen.substring(screen.indexOf('void _edit('));
-    expect(edit.substring(0, edit.indexOf('\n}')), isNot(contains('_endsAt')));
-    expect(screen, isNot(contains('_paused')));
-    // Its end and the next round do not redraw over the open page.
+    expect(edit.substring(0, edit.indexOf('\n}')), contains('_freeze();'));
+    final back = screen.substring(screen.indexOf('void countdownBack('));
+    expect(back.substring(0, back.indexOf('\n}')), contains('_beginStartIn();'));
+    expect(CountdownClock.startInSeconds, 5);
+    expect(screen, contains("el('p', cls: 'cd-startin-label', text: tr('Start in')),"));
+    expect(css, contains('.screen.countdown.waiting .play-area { filter: grayscale(1)'));
+    // Nothing redraws over the open page.
     expect(screen, contains('if (_editing == null) _ctx?.rerender();'));
     expect(screen, contains("if (_editing != null) button(tr('Back')"));
-    final links = screen.substring(screen.indexOf('web.HTMLElement _links('));
-    expect(links.substring(0, links.indexOf(']);')), isNot(contains('_stop()')));
     // The phone's back (and the Back dart) goes to the round, one step.
     final app = File('lib/ui/app.dart').readAsStringSync();
     expect(app, contains('MenuPage.countdown when countdownEditing => 2,'));
     expect(RegExp(r'if \(_overRound\) return countdownBack\(\);').allMatches(app).length, 2);
+  });
+
+  test('a new time over a round: asked whether to start with it now; No goes on where it stood', () {
+    final confirm = screen.substring(screen.indexOf('void _confirm('));
+    final body = confirm.substring(0, confirm.indexOf('\n}'));
+    expect(body, contains("tr('The new time counts from the next round."));
+    expect(body, contains('_start(newTarget: _step == _Step.rest, startIn: true);'));
+    expect(body, contains("button(tr('No'), cls: 'cta secondary', onPressed: (_) {\n        closeModal();\n        countdownBack();"));
+    // The round keeps its own time.
+    expect(screen, contains('seconds: _roundSeconds, at: DateTime.now()'));
+  });
+
+  test('play / pause under the time: the clock stands, the sign turns to II', () {
+    expect(screen, contains("const play = 'M 8 5 L 19 12 L 8 19 Z', pause = 'M 7 5 V 19 M 17 5 V 19';"));
+    expect(screen, contains('_userPaused = !_userPaused;'));
   });
 
   test('the sounds: a happy start for every round, a blip for every hit, a lower one undone', () {
@@ -101,11 +119,11 @@ void main() {
     expect(RegExp("cls: 'cd-centre'").allMatches(screen).length, 3);
   });
 
-  test('at the foot: New time, New segment, then "Restart" (in the break too): the same segment again', () {
+  test('at the foot: Time, Segment, then "Restart" (in the break too): the same segment again', () {
     final links = screen.substring(screen.indexOf('web.HTMLElement _links('));
-    final time = links.indexOf("tr('New time')"), segment = links.indexOf("tr('New segment')");
+    final time = links.indexOf("tr('Time')"), segment = links.indexOf("tr('Segment')");
     final restart = links.indexOf(
-        "button(tr('Restart'), cls: 'cd-link', focusKey: 'cd-again', onPressed: (_) => _start(newTarget: false)),");
+        "button(tr('Restart'), cls: 'cd-small', focusKey: 'cd-again', onPressed: (_) => _start(newTarget: false)),");
     expect([time, segment, restart].every((i) => i > 0), isTrue);
     expect(time < segment && segment < restart, isTrue);
     expect(screen, isNot(contains("tr('Redo')")));
@@ -114,13 +132,17 @@ void main() {
     expect(start.substring(0, start.indexOf('\n}')), isNot(contains('_kindsSet!.contains(_target!.kind)')));
   });
 
-  test('the time is a dart round the segment: flight at the top, tip at the end of the shaft', () {
+  test('the time is a dart round the middle: whole at the start, shortening to nothing', () {
     expect(screen, contains("svg('path', cls: 'cd-dart-flight'"));
     expect(screen, contains("svg('g', cls: 'cd-dart-tip'"));
-    expect(screen, contains('const double _tipLeast = 20, _tipMost = 338, _shaftFrom = 9;'));
+    expect(screen, contains('const double _shaftFrom = 9, _tipMost = 356;'));
+    expect(screen, contains('double _tipAngle(double left) => _shaftFrom + (_tipMost - _shaftFrom) * _part(left);'));
     final tick = screen.substring(screen.indexOf('void _tick()'));
     expect(tick, contains("?.style.transform = _tipTurn(angle);"));
     expect(css, contains('.cd-dart-tip { transition: transform 100ms linear; }'));
+    // The time in the middle of the ring; the segment above it, as big.
+    expect(css, contains('.cd-clock {'));
+    expect(css, contains('font-size: calc(var(--dial) * 0.22); font-weight: 800; line-height: 1;\n  font-variant-numeric'));
   });
 
   test('the setup: the three parts in the very middle, Start at the foot, no rounds list', () {
@@ -136,9 +158,14 @@ void main() {
     expect(band.substring(0, band.indexOf('}')), isNot(contains('border')));
   });
 
-  test('in a round, under the best: the round played last, "7 D8", big, no words', () {
-    expect(screen, contains("el('p', cls: 'cd-last', text: _lastPlayed()),"));
-    expect(screen, contains("rounds.isEmpty ? '' : '\${rounds.first.hits} \${rounds.first.label}'"));
-    expect(css, contains('.cd-last { margin: 8px 0 0; min-height: 1.3em;'));
+  test('in a round, under the best: LAST DART, the hits and the segment, each named', () {
+    expect(screen, contains("el('p', cls: 'label cd-last-title', text: tr('Last dart')),"));
+    expect(screen, contains("part('\${last?.hits ?? 0}', tr('Hit')),"));
+    expect(screen, contains("part(last?.label ?? '-', tr('Segment')),"));
+    expect(css, contains('.cd-last.none { visibility: hidden; }'));
+  });
+
+  test('in the break: all played today', () {
+    expect(screen, contains("tr('Played today: {time}', {'time': CountdownClock.span(today)})"));
   });
 }

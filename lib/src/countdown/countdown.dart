@@ -141,6 +141,13 @@ class CountdownArchive {
     return best;
   }
 
+  /// How long [player] played on the day of [day]: the time of every round
+  /// that ended that day, added up. A new day starts at 0.
+  int secondsOn(String player, DateTime day) => [
+        for (final round in players[_key(player)] ?? const <CountdownRound>[])
+          if (round.at.year == day.year && round.at.month == day.month && round.at.day == day.day) round.seconds
+      ].fold(0, (a, b) => a + b);
+
   String toJson() => jsonEncode({
         'players': {
           for (final entry in players.entries) entry.key: [for (final r in entry.value) r.toJson()],
@@ -165,6 +172,12 @@ class CountdownArchive {
 
 /// A sound of the countdown.
 enum CountdownSignal {
+  /// Half the time gone.
+  half,
+
+  /// A minute left.
+  minute,
+
   /// 10 seconds left.
   warn,
 
@@ -195,30 +208,45 @@ abstract final class CountdownClock {
   /// The break with the round's numbers, counting 5 to 0, before the next one.
   static const int breakSeconds = 5;
 
+  /// "Start in" 5, 4, 3, 2, 1: back from a new time or segment, before the
+  /// clock runs again.
+  static const int startInSeconds = 5;
+
   /// The shortest round that can be set, and the longest.
   static const int shortest = 15;
   static const int longest = 99 * 60 + 55;
 
   /// The signals heard while the time left went from [before] to [after]
-  /// seconds (it only goes down): the warning when 10 is reached, the
-  /// rhythm of each of 5, 4, 3, 2 and 1, and the end at 0.
-  static List<CountdownSignal> crossed(double before, double after) => [
-        if (before > 10 && after <= 10) CountdownSignal.warn,
-        for (var second = 5; second >= 1; second--)
-          if (before > second && after <= second) CountdownSignal.last(second),
-        if (before > 0 && after <= 0) CountdownSignal.end,
-      ];
+  /// seconds (it only goes down) in a round of [total] seconds: half the
+  /// time gone (when that is over 10 seconds and not the minute), a minute
+  /// left (in a round longer than that), 10 seconds left, the rhythm of
+  /// each of 5, 4, 3, 2 and 1, and the end at 0.
+  static List<CountdownSignal> crossed(double before, double after, {int? total}) {
+    bool reached(num mark) => before > mark && after <= mark;
+    final half = total == null ? null : total / 2;
+    return [
+      if (half != null && half > 10 && half != 60 && reached(half)) CountdownSignal.half,
+      if (total != null && total > 60 && reached(60)) CountdownSignal.minute,
+      if (reached(10)) CountdownSignal.warn,
+      for (var second = 5; second >= 1; second--)
+        if (reached(second)) CountdownSignal.last(second),
+      if (reached(0)) CountdownSignal.end,
+    ];
+  }
 
-  /// What the clock shows for [left] seconds: whole seconds rounded up, so
-  /// it shows 0 only when the time is up. "06:42".
+  /// What the clock shows for [left] seconds, whole seconds rounded up (so
+  /// 0 only when the time is up): "06:42" from a minute up, then only the
+  /// seconds - "42", and under 10 one figure, "7".
   static String face(double left) {
     final whole = left <= 0 ? 0 : left.ceil();
+    if (whole < 60) return '$whole';
     return '${(whole ~/ 60).toString().padLeft(2, '0')}:${(whole % 60).toString().padLeft(2, '0')}';
   }
 
-  /// A length of time in words: "2 min", "1 min 30 s", "45 s".
+  /// A length of time in words: "1 h 5 min", "2 min", "1 min 30 s", "45 s".
   static String span(int seconds) {
-    final minutes = seconds ~/ 60, rest = seconds % 60;
+    final hours = seconds ~/ 3600, minutes = seconds % 3600 ~/ 60, rest = seconds % 60;
+    if (hours > 0) return minutes == 0 ? '$hours h' : '$hours h $minutes min';
     if (minutes == 0) return '$rest s';
     return rest == 0 ? '$minutes min' : '$minutes min $rest s';
   }

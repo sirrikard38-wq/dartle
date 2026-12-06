@@ -478,8 +478,6 @@ const Map<String, String> croatian = {
   '{rate} a minute': '{rate} u minuti',
   'Next segment in': 'Idući segment za',
   'New best!': 'Novo najbolje!',
-  'New time': 'Novo vrijeme',
-  'New segment': 'Novi segment',
   'Turn on notifications': 'Uključi obavijesti',
   'Notifications are on.': 'Obavijesti su uključene.',
   'Notifications are blocked on this phone: allow them for Dartle in its settings.':
@@ -492,4 +490,12 @@ const Map<String, String> croatian = {
   'Now': 'U tijeku',
   'Restart': 'Ispočetka',
   'Checkouts': 'Checkouts',
+  'Segment': 'Segment',
+  'Last dart': 'Zadnja strelica',
+  'Pause': 'Pauza',
+  'Go on': 'Nastavi',
+  'Start in': 'Kreće za',
+  'Played today: {time}': 'Danas odigrano: {time}',
+  'The new time counts from the next round. Start a new round with it now? The round now will not be kept.':
+      'Novo vrijeme vrijedi od iduće runde. Krenuti odmah novu rundu s njim? Ova runda se neće spremiti.',
 };

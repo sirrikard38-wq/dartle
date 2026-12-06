@@ -325,6 +325,10 @@ List<(double, double, double, double)> _tonesOf(CountdownSignal signal) {
   List<(double, double, double, double)> run(double hz, int count, double every, double length) =>
       [for (var i = 0; i < count; i++) (hz, i * every, length, 0.3)];
   return switch (signal) {
+    // Half the time gone: "ding-dong", down.
+    CountdownSignal.half => [(988, 0, 0.18, 0.3), (740, 0.22, 0.26, 0.3)],
+    // A minute left: two short and one longer, up.
+    CountdownSignal.minute => [(784, 0, 0.1, 0.3), (784, 0.15, 0.1, 0.3), (1047, 0.3, 0.22, 0.3)],
     CountdownSignal.warn => [(660, 0, 0.14, 0.3), (990, 0.18, 0.2, 0.3)],
     // The last 5 seconds: each second a little faster and higher.
     CountdownSignal.five => run(784, 2, 0.16, 0.08),

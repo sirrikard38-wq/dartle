@@ -123,6 +123,15 @@ void main() {
     });
   });
 
+  test('played on a day: the rounds that ended that day added up; a new day starts at 0', () {
+    final archive = CountdownArchive()
+      ..add('Marko', CountdownRound(label: 'S1', hits: 1, seconds: 600, at: DateTime(2026, 12, 6, 9)))
+      ..add('Marko', CountdownRound(label: 'S2', hits: 1, seconds: 300, at: DateTime(2026, 12, 6, 23, 59)))
+      ..add('Marko', CountdownRound(label: 'S3', hits: 1, seconds: 120, at: DateTime(2026, 12, 5, 22)));
+    expect(archive.secondsOn('marko', DateTime(2026, 12, 6, 12)), 900);
+    expect(archive.secondsOn('Marko', DateTime(2026, 12, 7)), 0);
+  });
+
   group('the clock', () {
     test('a signal at 10 seconds, the rhythm of each of the last 5, and the end at 0', () {
       final heard = <CountdownSignal>[];
@@ -144,13 +153,31 @@ void main() {
       ]);
     });
 
-    test('the face rounds up, and words for a length', () {
+    test('the face rounds up: 00:00 from a minute, then seconds alone, one figure under 10', () {
       expect(CountdownClock.face(402), '06:42');
-      expect(CountdownClock.face(0.2), '00:01');
-      expect(CountdownClock.face(-3), '00:00');
+      expect(CountdownClock.face(60), '01:00');
+      expect(CountdownClock.face(59.2), '01:00');
+      expect(CountdownClock.face(58.5), '59');
+      expect(CountdownClock.face(42), '42');
+      expect(CountdownClock.face(9), '9');
+      expect(CountdownClock.face(0.2), '1');
+      expect(CountdownClock.face(-3), '0');
       expect(CountdownClock.span(120), '2 min');
       expect(CountdownClock.span(90), '1 min 30 s');
       expect(CountdownClock.span(45), '45 s');
+      expect(CountdownClock.span(3900), '1 h 5 min');
+    });
+
+    test('half the time and a minute left are heard too', () {
+      final heard = <CountdownSignal>[];
+      for (var left = 300.0; left > -0.2; left -= 0.1) {
+        heard.addAll(CountdownClock.crossed(left, left - 0.1, total: 300));
+      }
+      expect(heard.take(3), [CountdownSignal.half, CountdownSignal.minute, CountdownSignal.warn]);
+      // Half of 2 minutes is the minute: heard once.
+      expect(CountdownClock.crossed(61, 59, total: 120), [CountdownSignal.minute]);
+      // A round of 15 s: no half (under 10 s).
+      expect(CountdownClock.crossed(8, 7, total: 15), isEmpty);
     });
   });
 
