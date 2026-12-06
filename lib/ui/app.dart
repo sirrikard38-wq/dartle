@@ -345,6 +345,13 @@ class DartleApp {
         return;
       }
       if (_historyDepth == 0) return; // a step from before: nothing to leave
+      // A popup open: the way back closes only it (as its X would) and the
+      // page stays as it was - its step of the history is put back.
+      if (isModalOpen) {
+        closeModal();
+        web.window.history.pushState({'d': _historyDepth}.jsify(), '');
+        return;
+      }
       _historyDepth--;
       if (_overRound) return countdownBack();
       _showPage(ViewContext.backTarget(_game.phase, _page));

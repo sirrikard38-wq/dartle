@@ -477,7 +477,6 @@ const Map<String, String> croatian = {
   'Notifications could not be turned on: try again.': 'Obavijesti se nisu uključile: pokušaj ponovo.',
   'Seconds': 'Sekunde',
   'For example S17, D1, T20 or Bull': 'Npr. S17, D1, T20 ili Bull',
-  'Now': 'U tijeku',
   'Restart': 'Ispočetka',
   'Checkouts': 'Checkouts',
   'Segment': 'Segment',

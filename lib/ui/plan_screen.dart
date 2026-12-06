@@ -395,6 +395,16 @@ String _two(int n) => n.toString().padLeft(2, '0');
 String _when(DateTime start) => '${_dayName(start.weekday)} ${_two(start.day)}.${_two(start.month)}. · '
     '${_two(start.hour)}:${_two(start.minute)}';
 
+/// A line of a list of who (Answers, the History): "[word]:" - its colon
+/// under the colons of the lines above - and the [names] after it; a long
+/// row goes on under its names. [grey]: those who did not answer or come.
+void _addWho(web.HTMLElement list, String word, List<String> names, {bool grey = false}) {
+  final none = grey ? ' plan-none' : '';
+  list
+    ..append(el('span', cls: 'plan-names-word$none', text: '$word:'))
+    ..append(el('span', cls: 'plan-who$none', text: names.join(', ')));
+}
+
 /// A card's boxes (to change it) come in under its head: the box grows from
 /// nothing to its height, what is under it - the card's own border too -
 /// gliding down with it; what is not yet uncovered is cut off, so nothing of
@@ -871,8 +881,8 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
     // This week: the + (Training / Match), then each
     // training and match of the next 7 days and every match after them
     // ([PlanBook.upcoming]), soonest first, the matches always above the
-    // trainings. One that has begun stays here all its day, "Now" by its
-    // title; it is in the History at the bottom as well, to confirm who came.
+    // trainings. One that has begun stays here all its day, "Today" in its
+    // corner; it is in the History at the bottom as well, to confirm who came.
     final terms = planMatchesFirst(book.upcoming(now));
     // No title: room, then the +, then the cards.
     body.append(addPart(book, now));
@@ -907,7 +917,6 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
       })
         ..append(el('span', cls: 'plan-term-title', children: [
           el('span', text: term.match ? tr('Match') : tr('Training')),
-          if (term.start.isBefore(now)) el('span', cls: 'plan-now', text: tr('Now')),
         ]))
         ..append(_roundCorner(book.matchOf(term)?.round))
         ..append(_daysLeft(term.start, now))
@@ -958,7 +967,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
       // Answers, at the foot in the middle of the right half: pressed, who
       // answered what, and who has not answered yet.
       final open = _openTerms.contains(term.key);
-      final names = el('div', cls: 'plan-names');
+      final names = el('div', cls: 'plan-names plan-name-grid');
       if (open) {
         final byVote = {for (final v in answers) v: <String>[]};
         final none = <String>[];
@@ -971,30 +980,16 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
           }
         }
         for (final v in answers) {
-          if (byVote[v]!.isNotEmpty) {
-            names.append(el('p', children: [
-              el('span', cls: 'plan-names-word', text: '${_voteWord(v)}: '),
-              el('span', text: byVote[v]!.join(', ')),
-            ]));
-          }
+          if (byVote[v]!.isNotEmpty) _addWho(names, _voteWord(v), byVote[v]!);
         }
         // Who picked which food (a home match).
         if (match != null && planAtHome(match.place) == true) {
           for (final f in book.foodOf(match.id)) {
             final who = [for (final m in book.pickers(PlanBook.foodKey(f.id))) m.name]..sort(nameOrder);
-            if (who.isEmpty) continue;
-            names.append(el('p', children: [
-              el('span', cls: 'plan-names-word', text: '${f.name}: '),
-              el('span', text: who.join(', ')),
-            ]));
+            if (who.isNotEmpty) _addWho(names, f.name, who);
           }
         }
-        if (none.isNotEmpty) {
-          names.append(el('p', cls: 'plan-none', children: [
-            el('span', cls: 'plan-names-word', text: '${tr('No answer')}: '),
-            el('span', text: none.join(', ')),
-          ]));
-        }
+        if (none.isNotEmpty) _addWho(names, tr('No answer'), none, grey: true);
       }
       card.append(el('div', cls: 'plan-corner', children: [
         button(tr('Answers'), cls: 'plan-answers${open ? ' open' : ''}', attrs: {'aria-expanded': '$open'},
@@ -1231,7 +1226,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
     // Answers: who picked which day, which time and which place, and who
     // picked nothing.
     if (_openPoll) {
-      final pollNames = el('div', cls: 'plan-names');
+      final pollNames = el('div', cls: 'plan-names plan-name-grid');
       final lines = <(String, List<String>)>[
         for (final day in days)
           if (!day.isBefore(today))
@@ -1247,17 +1242,9 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
       for (final (word, who) in lines) {
         if (who.isEmpty) continue;
         who.sort(nameOrder);
-        pollNames.append(el('p', children: [
-          el('span', cls: 'plan-names-word', text: '$word: '),
-          el('span', text: who.join(', ')),
-        ]));
+        _addWho(pollNames, word, who);
       }
-      if (none.isNotEmpty) {
-        pollNames.append(el('p', cls: 'plan-none', children: [
-          el('span', cls: 'plan-names-word', text: '${tr('No answer')}: '),
-          el('span', text: none.join(', ')),
-        ]));
-      }
+      if (none.isNotEmpty) _addWho(pollNames, tr('No answer'), none, grey: true);
       poll.append(pollNames);
     }
     poll.insertBefore(
@@ -1536,14 +1523,10 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
           // On the right: "Came:" over "Did not come:", their colons one
           // under the other, the names after them (a long row goes on
           // under its names).
-          inner.append(el('div', cls: 'plan-names plan-came', children: [
-            el('span', cls: 'plan-names-word', text: '${tr('Came')}:'),
-            el('span', cls: 'plan-came-names', text: came.isEmpty ? '–' : came.join(', ')),
-            if (not.isNotEmpty) ...[
-              el('span', cls: 'plan-names-word plan-none', text: '${tr('Did not come')}:'),
-              el('span', cls: 'plan-came-names plan-none', text: not.join(', ')),
-            ],
-          ]));
+          final list = el('div', cls: 'plan-names plan-name-grid');
+          _addWho(list, tr('Came'), came.isEmpty ? const ['–'] : came);
+          if (not.isNotEmpty) _addWho(list, tr('Did not come'), not, grey: true);
+          inner.append(list);
           inner.append(el('div', cls: 'plan-corner', children: [
             button(tr('Change'), cls: 'plan-answers', onPressed: (_) {
               _fixingHistory.add(term.key);

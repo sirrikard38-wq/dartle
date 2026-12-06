@@ -179,12 +179,16 @@ void main() {
     expect(screen, contains('..append(_daysLeft(term.start, now))'));
   });
 
-  test('History: Came over Did not come, colons in a column, on the right; a card\'s boxes glide clipped', () {
+  test("Answers and History: each word over the next, colons in a column, on the right; a card's boxes glide clipped", () {
     final screen = File('lib/ui/plan_screen.dart').readAsStringSync();
     final css = File('web/styles.css').readAsStringSync();
-    expect(screen, contains("el('div', cls: 'plan-names plan-came', children: ["));
-    expect(css, contains('grid-template-columns: auto minmax(0, max-content); justify-content: end;'));
-    expect(css, contains('.plan-came > .plan-names-word { text-align: right; white-space: nowrap; }'));
+    // Every list of who - a match's Answers, When training?'s, the History.
+    expect(RegExp(r"cls: 'plan-names plan-name-grid'").allMatches(screen).length, 3);
+    expect(screen, contains("_addWho(names, tr('No answer'), none, grey: true);"));
+    expect(screen, contains("_addWho(pollNames, tr('No answer'), none, grey: true);"));
+    expect(screen, contains("_addWho(list, tr('Did not come'), not, grey: true);"));
+    expect(css, contains('grid-template-columns: fit-content(55%) minmax(0, max-content); justify-content: end;'));
+    expect(css, contains('.plan-name-grid > .plan-names-word { text-align: right; overflow-wrap: anywhere; }'));
     // The edit box grows (the card's border with it), never lies over what is under it.
     expect(screen, contains('        _openEdit(editBox, editor(term), glide: slideEdit);'));
     // Another card's head pressed: the open one glides shut, not gone at once.
@@ -450,8 +454,9 @@ void main() {
     expect(p.slots, hasLength(1)); // the weekly training itself stays
     final screen = File('lib/ui/plan_screen.dart').readAsStringSync();
     expect(screen, contains('planMatchesFirst(book.upcoming(now))'));
-    expect(screen, contains("if (term.start.isBefore(now)) el('span', cls: 'plan-now', text: tr('Now')),"));
-    expect(croatian['Now'], 'U tijeku');
+    // Begun today: "Today" in its corner is enough (no "Now" by its title).
+    expect(screen, isNot(contains('plan-now')));
+    expect(croatian['Now'], isNull);
   });
 
   test('a match added for later than this week shows in This week at once', () {
