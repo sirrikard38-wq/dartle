@@ -203,4 +203,18 @@ void main() {
       expect(CountdownTarget.typed(no), isNull, reason: no);
     }
   });
+
+  test('a hit added once the time was up: the round kept is mended, the others as they were', () {
+    final last = round('D2', 0, 60, 2);
+    final archive = CountdownArchive()
+      ..add('Marko', round('D2', 0, 60, 1))
+      ..add('Marko', last);
+    final back = CountdownArchive.fromJson(archive.toJson());
+    final mended = last.withHits(1);
+    expect(back.replace('marko', last, mended), isTrue);
+    expect(back.roundsOf('Marko').map((r) => r.hits), [1, 0]);
+    expect(identical(back.bestOf('Marko', 'D2'), mended), isTrue);
+    expect(back.replace('Marko', last, mended), isFalse); // no longer there as it was
+    expect(back.replace('Ivo', last, mended), isFalse);
+  });
 }

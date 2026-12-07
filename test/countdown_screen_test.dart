@@ -17,8 +17,8 @@ void main() {
     expect(File('lib/ui/app.dart').readAsStringSync(), contains('MenuPage.countdown => buildCountdownScreen(_ctx),'));
   });
 
-  test('the break with the numbers is 5 seconds, the segment big on it', () {
-    expect(CountdownClock.breakSeconds, 5);
+  test('the break with the numbers is 10 seconds, the segment big on it', () {
+    expect(CountdownClock.breakSeconds, 10);
     expect(screen, contains("el('p', cls: 'cd-rest-target', text: round.label),"));
     expect(css, contains('.cd-rest-target { font-size: 3rem;'));
   });
@@ -328,5 +328,18 @@ void main() {
     expect(body.indexOf('shown,'), lessThan(body.indexOf('stage,')));
     expect(body.indexOf('stage,'), lessThan(body.indexOf("tr('Reroll')")));
     expect(css, contains('.cd-setup .cd-label-input { margin-bottom: 0; }'));
+  });
+
+  test('time is up: "Add a hit", the undo beside it, mends the round kept, its numbers and its best', () {
+    final rest = screen.substring(screen.indexOf('web.HTMLElement _rest()'));
+    final body = rest.substring(0, rest.indexOf('\n}'));
+    expect(body, contains("el('div', cls: 'cd-hit-row cd-rest-add', children: ["));
+    expect(body, contains("button(tr('Add a hit'), cls: 'cd-small cd-add-hit'"));
+    expect(body, contains('setHits(_played!.hits + 1);'));
+    expect(body, contains('if (_played!.hits == 0) return;'));
+    expect(body, contains('if (!archive.replace(_player, old, now)) return;'));
+    expect(body, contains('_write(countdownArchiveKey, archive.toJson());'));
+    expect(body, contains('_newBest = identical(archive.bestOf(_player, now.label), now);'));
+    expect(css, contains('.cd-small.cd-add-hit { height: 46px;'));
   });
 }

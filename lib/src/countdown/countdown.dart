@@ -94,6 +94,9 @@ class CountdownRound {
   /// Hits a minute: 5 in 2 minutes is 2.5, better than 5 in 10 (0.5).
   double get perMinute => seconds <= 0 ? 0 : hits * 60 / seconds;
 
+  /// The same round with [to] hits.
+  CountdownRound withHits(int to) => CountdownRound(label: label, hits: to, seconds: seconds, at: at);
+
   Map<String, Object?> toJson() => {'s': label, 'h': hits, 't': seconds, 'at': at.millisecondsSinceEpoch};
 
   static CountdownRound fromJson(Map<String, Object?> json) => CountdownRound(
@@ -127,6 +130,22 @@ class CountdownArchive {
   void add(String player, CountdownRound round) {
     final list = players.putIfAbsent(_key(player), () => [])..add(round);
     if (list.length > kept) list.removeRange(0, list.length - kept);
+  }
+
+  /// [player]'s round [old] (the same segment, time, hits and end) put back
+  /// as [now]: a hit added or taken away once the time was up. False when
+  /// it is not there.
+  bool replace(String player, CountdownRound old, CountdownRound now) {
+    final list = players[_key(player)];
+    if (list == null) return false;
+    for (var i = list.length - 1; i >= 0; i--) {
+      final r = list[i];
+      if (r.at == old.at && r.label == old.label && r.seconds == old.seconds && r.hits == old.hits) {
+        list[i] = now;
+        return true;
+      }
+    }
+    return false;
   }
 
   /// [from]'s rounds become [to]'s: the player of this phone renamed (or
@@ -232,8 +251,9 @@ enum CountdownSignal {
 
 /// The rules of the clock of a round.
 abstract final class CountdownClock {
-  /// The break with the round's numbers, counting 5 to 0, before the next one.
-  static const int breakSeconds = 5;
+  /// The break with the round's numbers, counting 10 to 0, before the next
+  /// one (time to add a hit thrown in the last seconds).
+  static const int breakSeconds = 10;
 
   /// "Start in" 5, 4, 3, 2, 1: back from a new time or segment, before the
   /// clock runs again.

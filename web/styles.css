@@ -2433,6 +2433,9 @@ body.money-pad-open { padding-bottom: 240px; }
 .cd-rest-hits { font-size: 3.2rem; font-weight: 800; line-height: 1.05; }
 .cd-rest-label { margin-top: 2px !important; }
 .cd-rest-rate { color: var(--muted); font-size: 0.85rem; }
+/* Time is up: "Add a hit" under the numbers, the undo beside it. */
+.cd-rest-add { margin: 10px 0 2px; }
+.cd-small.cd-add-hit { height: 46px; padding: 0 18px; border-width: 2px; font-size: 0.95rem; }
 .cd-rest-count { font-size: 2.2rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
 
 /* Plan: "Turn on notifications" under the top, until this phone is told

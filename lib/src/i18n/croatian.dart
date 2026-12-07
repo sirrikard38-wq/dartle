@@ -550,4 +550,5 @@ const Map<String, String> croatian = {
   'Restart the round': 'Runda ispočetka',
   'Reroll': 'Nasumični segment',
   'Confirm the segment': 'Potvrdi segment',
+  'Add a hit': 'Dodaj pogodak',
 };

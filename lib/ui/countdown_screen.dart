@@ -623,6 +623,14 @@ String _tipTurn(double angle) => 'rotate(${angle.toStringAsFixed(2)}deg)';
 /// The whole dart, fading out in the last 2.5 % of the time.
 String _dartFade(double left) => (_part(left) * 40).clamp(0.0, 1.0).toStringAsFixed(2);
 
+/// The undo of a hit: an arrow turning back.
+web.Element _undoIcon() => svg('svg', attrs: {
+      'viewBox': '0 0 24 24',
+      'aria-hidden': 'true'
+    }, children: [
+      svg('path', attrs: {'d': 'M9 14 L4 9 L9 4 M4 9 H15 A5 5 0 0 1 15 19 H11'}),
+    ]);
+
 /// The clock's look: big "06:42", bigger seconds alone under a minute.
 String _clockClass(double left) => left > 59 ? 'cd-clock' : 'cd-clock short';
 
@@ -685,12 +693,7 @@ web.HTMLElement _running() {
             _streak.reset();
             setHits(_hits - 1);
           })
-            ..append(svg('svg', attrs: {
-              'viewBox': '0 0 24 24',
-              'aria-hidden': 'true'
-            }, children: [
-              svg('path', attrs: {'d': 'M9 14 L4 9 L9 4 M4 9 H15 A5 5 0 0 1 15 19 H11'}),
-            ])),
+            ..append(_undoIcon()),
         ]),
       ]),
       el('p', cls: 'cd-best', text: _bestLine(target.label)),
@@ -764,8 +767,32 @@ web.HTMLElement _lastPart() {
 
 web.HTMLElement _rest() {
   final round = _played!;
-  final rate = round.perMinute.toStringAsFixed(1);
   final today = _archive().secondsOn(_player, DateTime.now());
+  String rateLine(CountdownRound r) {
+    final rate = r.perMinute.toStringAsFixed(1);
+    return tr('{rate} a minute', {'rate': I18n.current == Language.hr ? rate.replaceAll('.', ',') : rate});
+  }
+
+  final hitsShown = el('p', cls: 'cd-rest-hits', text: '${round.hits}');
+  final rateShown = el('p', cls: 'cd-rest-rate', text: rateLine(round));
+  final bestShown = el('p', cls: 'cd-best${_newBest ? ' new' : ''}', text: _newBest ? tr('New best!') : _bestLine(round.label));
+  // A hit thrown in the last seconds and not pressed in time: added (or
+  // taken away again) to the round kept, its numbers and its best with it.
+  void setHits(int to) {
+    final old = _played!;
+    final now = old.withHits(to);
+    final archive = _archive();
+    if (!archive.replace(_player, old, now)) return;
+    _write(countdownArchiveKey, archive.toJson());
+    _played = now;
+    _newBest = identical(archive.bestOf(_player, now.label), now);
+    hitsShown.textContent = '$to';
+    rateShown.textContent = rateLine(now);
+    bestShown
+      ..className = 'cd-best${_newBest ? ' new' : ''}'
+      ..textContent = _newBest ? tr('New best!') : _bestLine(now.label);
+  }
+
   return el('div', cls: 'cd-page', children: [
     el('div', cls: 'cd-centre', children: [
       el('div', cls: 'cd-stage cd-results', children: [
@@ -773,11 +800,22 @@ web.HTMLElement _rest() {
         // The segment big, as on the ring; under it the time, then the hits.
         el('p', cls: 'cd-rest-target', text: round.label),
         el('p', cls: 'cd-rest-time', text: CountdownClock.span(round.seconds)),
-        el('p', cls: 'cd-rest-hits', text: '${round.hits}'),
+        hitsShown,
         el('p', cls: 'label cd-rest-label', text: tr('Hits')),
-        el('p',
-            cls: 'cd-rest-rate',
-            text: tr('{rate} a minute', {'rate': I18n.current == Language.hr ? rate.replaceAll('.', ',') : rate})),
+        rateShown,
+        // "Add a hit", the undo beside it (as in a round).
+        el('div', cls: 'cd-hit-row cd-rest-add', children: [
+          button(tr('Add a hit'), cls: 'cd-small cd-add-hit', focusKey: 'cd-add-hit', onPressed: (_) {
+            playCountdownSignal(CountdownSignal.hit);
+            setHits(_played!.hits + 1);
+          }),
+          button('', cls: 'cd-undo', focusKey: 'cd-rest-undo', ariaLabel: tr('Undo a hit'), onPressed: (_) {
+            if (_played!.hits == 0) return;
+            playCountdownSignal(CountdownSignal.undo);
+            setHits(_played!.hits - 1);
+          })
+            ..append(_undoIcon()),
+        ]),
         // All played today (a new day starts at 0).
         el('p', cls: 'cd-today', text: tr('Played today: {time}', {'time': CountdownClock.span(today)})),
       ]),
@@ -785,7 +823,7 @@ web.HTMLElement _rest() {
         el('p', cls: 'label', text: tr('Next segment in')),
         el('p', cls: 'cd-rest-count', text: '${max(0, _left.ceil())}'),
       ]),
-      el('p', cls: 'cd-best${_newBest ? ' new' : ''}', text: _newBest ? tr('New best!') : _bestLine(round.label)),
+      bestShown,
     ]),
     _links(),
   ]);
@@ -878,7 +916,7 @@ void _tick() {
   }
 }
 
-/// Time is up: the round in the archive, and its numbers for 5 seconds.
+/// Time is up: the round in the archive, and its numbers for 10 seconds.
 void _finish() {
   final round = CountdownRound(label: _target!.label, hits: _hits, seconds: _roundSeconds, at: DateTime.now());
   final archive = _archive()..add(_player, round);
