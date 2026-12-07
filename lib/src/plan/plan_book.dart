@@ -459,6 +459,33 @@ class PlanBook {
   PlanMember? member(String id) => members.where((m) => m.id == id).firstOrNull;
   List<PlanMember> get unsynced => [for (final m in members) if (m.uid == null) m];
 
+  /// The member [memberId] is [uid]'s from now on: its person came back on a
+  /// new phone (the old one's account is lost with it, and is told nothing
+  /// more). A member [uid] had here meanwhile (it joined as a new one) goes
+  /// into it - its answers where [memberId] has none, its notifications - and
+  /// goes. False when there is no [memberId].
+  bool moveTo(String memberId, String uid) {
+    final target = members.where((m) => m.id == memberId).firstOrNull;
+    if (target == null) return false;
+    final now = memberOf(uid);
+    if (now != null && !identical(now, target)) {
+      for (final marks in [votes, came]) {
+        for (final byMember in marks.values) {
+          final mark = byMember.remove(now.id);
+          if (mark != null) byMember.putIfAbsent(target.id, () => mark);
+        }
+      }
+      target
+        ..quiet = now.quiet
+        ..push = now.push;
+      members.remove(now);
+    } else if (now == null) {
+      target.push = null; // the old phone's address: told nothing more
+    }
+    target.uid = uid;
+    return true;
+  }
+
   PlanMember add(String name, {String? uid}) {
     final member = PlanMember(id: newId(), name: name.trim(), uid: uid);
     members.add(member);

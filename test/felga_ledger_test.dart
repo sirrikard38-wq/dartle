@@ -298,4 +298,43 @@ void main() {
     // A book from before the log reads as one without lines.
     expect(FelgaLedger.fromJson('{"members": []}').log, isEmpty);
   });
+
+  test('back on a new phone: the old name is the new account, the name joined meanwhile goes into it', () {
+    final day = DateTime(2026, 12, 1);
+    final book = FelgaLedger()
+      ..add('Ivan', uid: 'old')
+      ..add('Ivan 2', uid: 'new');
+    final ivan = book.members.first, again = book.members.last;
+    book.step(ivan, 1, day);
+    book.step(again, 1, day);
+    again.paidCents = 50;
+    expect(book.moveTo('Ivan', 'new'), isTrue);
+    expect(book.members.map((m) => m.name), ['Ivan']);
+    expect(ivan.uid, 'new');
+    expect(ivan.points, 2);
+    expect(ivan.paidCents, 50);
+    expect(book.history.map((d) => (d.name, d.count)), [('Ivan', 2)]);
+    expect(book.moveTo('Nobody', 'new'), isFalse);
+    // Nothing joined meanwhile: only the account changes.
+    final plain = FelgaLedger()..add('Tin', uid: 'a');
+    expect(plain.moveTo('Tin', 'b'), isTrue);
+    expect(plain.members.single.uid, 'b');
+  });
+
+  test('a name taken back on a new phone, while another phone gave it a felga: both kept', () {
+    final day = DateTime(2026, 12, 1);
+    FelgaLedger start() => FelgaLedger()
+      ..add('Ivan', uid: 'old')
+      ..add('Ivan 2', uid: 'new')
+      ..add('Tin', uid: 't');
+    final base = start();
+    final mine = start()..moveTo('Ivan', 'new');
+    final theirs = start();
+    theirs.step(theirs.members.first, 1, day);
+    final out = FelgaLedger.merged(base, mine, theirs);
+    expect(out.members.map((m) => m.name), unorderedEquals(['Ivan', 'Tin']));
+    final ivan = out.members.firstWhere((m) => m.name == 'Ivan');
+    expect(ivan.uid, 'new');
+    expect(ivan.points, 1);
+  });
 }

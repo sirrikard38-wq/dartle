@@ -595,4 +595,56 @@ void main() {
     expect(screen, contains("_addWho(names, tr('Coming'), come);"));
     expect(screen, contains('      ..append(addPart(book, now))\n      ..append(felgaArrow())'));
   });
+
+  test('back on a new phone: the old member is the new account, answers given meanwhile go to it', () {
+    final p = plan();
+    final riko = p.members.first;
+    riko.push = 'old-phone';
+    final again = p.add('Riko 2', uid: 'b')..push = 'new-phone';
+    p.vote('t1', again.id, PlanVote.yes);
+    p.vote('t2', riko.id, PlanVote.no);
+    p.vote('t2', again.id, PlanVote.yes);
+    expect(p.moveTo(riko.id, 'b'), isTrue);
+    expect(p.members.map((m) => m.name), ['Riko', 'Tin']);
+    expect(riko.uid, 'b');
+    expect(riko.push, 'new-phone');
+    expect(p.voteOf('t1', riko.id), PlanVote.yes);
+    expect(p.voteOf('t2', riko.id), PlanVote.no, reason: 'their own answer stays');
+    // Nothing joined meanwhile: the old phone is told nothing more.
+    final q = plan();
+    q.members.first.push = 'old-phone';
+    expect(q.moveTo(q.members.first.id, 'c'), isTrue);
+    expect(q.members.first.push, isNull);
+    expect(q.moveTo('nobody', 'c'), isFalse);
+  });
+
+  test('joining: names of other phones offered too, asked first; never picked on their own', () {
+    final club = File('lib/ui/club_screen.dart').readAsStringSync();
+    expect(club, contains('for (final n in [...part.names, ...part.taken])'));
+    expect(club, contains("tr('Are you {name}?', {'name': name})"));
+    expect(club, contains("if (!parts.any((p) => p.\$1.taken.contains(name))) return go();"));
+    // The Felgalizacija that follows the Plan picks only from names nobody has.
+    expect(club, contains('felga.names.where((n) => mine.contains(n.trim().toLowerCase())).firstOrNull'));
+    // Already in as someone new: the club's box takes the old name back.
+    expect(club, contains("tr('Were you in the club on another phone?')"));
+    expect(club, contains('if (p != null) await planMoveHere(p.id, name, player);'));
+    expect(club, contains('if (f != null) await felgaMoveHere(f.id, name, player);'));
+    final felga = File('lib/ui/felga_screen.dart').readAsStringSync();
+    expect(felga, contains("book.note(who, 'moved', {'member': name});"));
+    expect(felga, contains("what = 'moved'; // back on a new phone"));
+  });
+
+  test('a member taken back on a new phone, while another phone voted: both kept', () {
+    final base = plan();
+    final again = base.add('Riko 2', uid: 'b');
+    final mine = PlanBook.fromJson(base.toJson());
+    mine.moveTo(mine.members.first.id, 'b');
+    final theirs = PlanBook.fromJson(base.toJson());
+    theirs.vote('t1', theirs.members[1].id, PlanVote.yes);
+    final out = PlanBook.merged(base, mine, theirs);
+    expect(out.members.map((m) => m.name), ['Riko', 'Tin']);
+    expect(out.members.first.uid, 'b');
+    expect(out.members.any((m) => m.id == again.id), isFalse);
+    expect(out.voteOf('t1', out.members[1].id), PlanVote.yes);
+  });
 }

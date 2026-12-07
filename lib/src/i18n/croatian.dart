@@ -504,4 +504,10 @@ const Map<String, String> croatian = {
   'Change the name of the club {name}': 'Promijeni ime kluba {name}',
   'New name of the club': 'Novo ime kluba',
   'Password and notifications': 'Šifra i obavijesti',
+  'Are you {name}?': 'Jesi li ti {name}?',
+  '{name} moves to this phone, and the log shows it.': '{name} prelazi na ovaj mobitel, a to će pisati u zapisu promjena.',
+  '{who}: is {member} again, on a new phone': '{who}: opet je {member}, na novom mobitelu',
+  'Were you in the club on another phone?': 'Bio si u klubu na drugom mobitelu?',
+  'Which name was yours?': 'Koje je ime bilo tvoje?',
+  'You are {name} again': 'Opet si {name}',
 };

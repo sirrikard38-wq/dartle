@@ -277,13 +277,17 @@ Future<ClubPart?> planFind(ViewContext ctx, String password) async {
   final mine = book.memberOf(me) != null;
   return (
     names: mine ? <String>[] : [for (final m in book.unsynced) m.name],
+    taken: mine ? <String>[] : [for (final m in book.members) if (m.uid != null && m.uid != me) m.name],
     barred: const <String>{},
     mine: mine,
     join: (String? name) {
       if (!mine) {
         final member = name == null ? null : book.unsynced.where((m) => m.name == name).firstOrNull;
+        final back = name == null ? null : book.members.where((m) => m.uid != null && m.name == name).firstOrNull;
         if (member != null) {
           member.uid = me;
+        } else if (back != null) {
+          book.moveTo(back.id, me); // back on a new phone
         } else {
           book.add(book.freeName(ctx.game.playerName), uid: me);
         }
@@ -1698,6 +1702,31 @@ void planRename(String id, String name) {
   if (entry == null) return;
   _saveList([for (final e in planList()) e.id == id ? PlanEntry(e.id, name, e.password) : e]);
   unawaited(_sync(PlanEntry(entry.id, name, entry.password), _player.isEmpty ? (_ctx?.game.playerName ?? '') : _player));
+}
+
+/// The names in the Plan [id] that are not this phone's (the club's box in
+/// the menu: "Were you in the club on another phone?").
+List<String> planOthers(String id) {
+  final entry = planList().where((e) => e.id == id).firstOrNull;
+  if (entry == null) return const [];
+  final me = _read(_meKey);
+  return [for (final m in PlanBook.fromJson(_read(entry.storageKey)).members) if (m.uid == null || m.uid != me) m.name];
+}
+
+/// [name] in the Plan [id] is this phone's from now on: its person is back
+/// on a new phone; the name this phone had there goes into it.
+Future<void> planMoveHere(String id, String name, String player) async {
+  final entry = planList().where((e) => e.id == id).firstOrNull;
+  if (entry == null) return;
+  final me = _read(_meKey) ?? await felgaRemote()?.me();
+  if (me == null) return;
+  _write(_meKey, me);
+  final book = PlanBook.fromJson(_read(entry.storageKey));
+  final target = book.members.where((m) => m.name == name && m.uid != me).firstOrNull;
+  if (target == null || !book.moveTo(target.id, me)) return;
+  _write(entry.storageKey, book.toJson());
+  if (_bookId == entry.id) _book = book;
+  unawaited(_sync(entry, player));
 }
 
 /// "notifications" with a box ticked while this phone's member of the Plan

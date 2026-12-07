@@ -315,6 +315,7 @@ Future<ClubPart?> felgaFind(ViewContext ctx, String password) async {
   final mine = book.memberOf(me) != null;
   return (
     names: mine ? <String>[] : [for (final m in book.unsynced) m.name],
+    taken: mine ? <String>[] : [for (final m in book.members) if (m.uid != null && m.uid != me) m.name],
     // Someone else's name, or one thrown out or gone: not taken in on its own.
     barred: {
       for (final m in book.members)
@@ -331,6 +332,8 @@ Future<ClubPart?> felgaFind(ViewContext ctx, String password) async {
       } else if (member != null) {
         member.uid = me;
         what = 'joinAs';
+      } else if (name != null && book.moveTo(name, me)) {
+        what = 'moved'; // back on a new phone
       } else {
         book.add(book.freeName(ctx.game.playerName), uid: me);
         what = 'joinNew';
@@ -1006,6 +1009,7 @@ String _logText(FelgaLogEntry entry) {
     'joinNew' => tr('{who}: joined as a new member', {'who': who}),
     'back' => tr('{who}: joined again', {'who': who}),
     'claim' => tr('{who}: linked to {member}', {'who': who, 'member': member}),
+    'moved' => tr('{who}: is {member} again, on a new phone', {'who': who, 'member': member}),
     'leave' => tr('{who}: left', {'who': who}),
     _ => '$who: ${entry.what}',
   };
@@ -1561,6 +1565,35 @@ void felgaRename(String id, String name) {
   unawaited(_sync(FelgaEntry(entry.id, name, entry.password)));
 }
 
+/// The names in the Felgalizacija [id] that are not this phone's (the
+/// club's box in the menu: "Were you in the club on another phone?").
+List<String> felgaOthers(String id) {
+  final entry = felgaList().where((e) => e.id == id).firstOrNull;
+  if (entry == null) return const [];
+  return [
+    for (final m in FelgaLedger.fromJson(_read(entry.storageKey)).members)
+      if (m.uid == null || m.uid != (_myUid ?? _read('dartle.plan-me'))) m.name
+  ];
+}
+
+/// [name] in the Felgalizacija [id] is this phone's from now on: its person
+/// is back on a new phone; the name this phone had there goes into it (its
+/// felgas, what it paid), and the log says so.
+Future<void> felgaMoveHere(String id, String name, String player) async {
+  final entry = felgaList().where((e) => e.id == id).firstOrNull;
+  if (entry == null) return;
+  final remote = felgaRemote();
+  if (remote == null) return;
+  _myUid ??= await remote.me();
+  final book = FelgaLedger.fromJson(_read(entry.storageKey));
+  final who = book.memberOf(_myUid!)?.name ?? player;
+  if (book.memberOf(_myUid!)?.name == name || !book.moveTo(name, _myUid!)) return;
+  book.note(who, 'moved', {'member': name});
+  _write(entry.storageKey, book.toJson());
+  if (_ledgerId == entry.id) _ledger = null;
+  unawaited(_sync(entry));
+}
+
 /// The password of the Felgalizacija with [password] copied (from the
 /// club's box in the menu): its log says who copied it, as before.
 void felgaNoteCopied(String password) {
@@ -2107,8 +2140,9 @@ web.HTMLButtonElement felgaTurningPlus({
 void felgaSlideOpen(web.HTMLElement box) => _slideOpen(box);
 void felgaSlideShut(web.HTMLElement box) => _slideShut(box);
 void felgaAsk(String question, void Function() yes, {String? note}) => _ask(question, yes, note: note);
-void felgaChoose(String question, List<(String, void Function())> answers, {bool secondLast = false, bool stacked = false}) =>
-    _choose(question, answers, secondLast: secondLast, stacked: stacked);
+void felgaChoose(String question, List<(String, void Function())> answers,
+        {bool secondLast = false, bool stacked = false, String? note}) =>
+    _choose(question, answers, secondLast: secondLast, stacked: stacked, note: note);
 void felgaCopyText(String text) => _copy(text);
 String felgaNewPassword() => _newPassword();
 void felgaUndoBar(String message, void Function() undo, {Duration lasts = const Duration(seconds: 10)}) =>

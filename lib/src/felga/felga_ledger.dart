@@ -333,6 +333,34 @@ class FelgaLedger {
     return true;
   }
 
+  /// [name] is [uid]'s from now on: its person came back on a new phone (the
+  /// old one's account is lost with it). A name [uid] had here meanwhile (it
+  /// joined as a new member) goes into it - its felgas, what it paid, its
+  /// history - and goes. False when there is no [name].
+  bool moveTo(String name, String uid) {
+    final target = members.where((m) => m.name == name).firstOrNull;
+    if (target == null) return false;
+    final now = memberOf(uid);
+    if (now != null && !identical(now, target)) {
+      target
+        ..points += now.points
+        ..paidCents += now.paidCents
+        ..adjustCents += now.adjustCents;
+      for (final d in [...history.where((d) => d.name == now.name)]) {
+        final same = history.where((x) => x.name == target.name && x.date == d.date).firstOrNull;
+        if (same == null) {
+          d.name = target.name;
+        } else {
+          same.count += d.count;
+          history.remove(d);
+        }
+      }
+      members.remove(now);
+    }
+    target.uid = uid;
+    return true;
+  }
+
   /// Everything [other] has, taken over: a name in both stays the same
   /// [FelgaMember] here (so what is open on the screen for it still works).
   void takeFrom(FelgaLedger other) {

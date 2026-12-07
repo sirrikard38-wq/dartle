@@ -19,8 +19,10 @@ import 'view_context.dart';
 /// nobody has said "that is me" of, whether this phone's account is one of
 /// its members already, the names (lower case) it would not take this phone
 /// in as on its own - someone else's, thrown out, left ([clubFollowFelga]) -
-/// and its join (the name pressed, or null: the player as a new name).
-typedef ClubPart = ({List<String> names, bool mine, Set<String> barred, void Function(String? name) join});
+/// and its join (the name pressed, or null: the player as a new name). [taken]:
+/// the names of other phones - one pressed is someone back on a new phone,
+/// asked first; never picked on its own.
+typedef ClubPart = ({List<String> names, List<String> taken, bool mine, Set<String> barred, void Function(String? name) join});
 
 /// Whether [password] is a club's on this phone: a Plan and a Felgalizacija
 /// both have it.
@@ -304,6 +306,18 @@ Future<void> joinClub(ViewContext ctx, String password, {Future<void> Function(b
     ctx.toast(tr('You joined the club'));
   }
 
+  // A name of another phone pressed: someone back on a new phone - asked
+  // first (No: the names again, [again]).
+  void sure(String name, void Function() go, void Function() again) {
+    if (!parts.any((p) => p.$1.taken.contains(name))) return go();
+    felgaChoose(
+      tr('Are you {name}?', {'name': name}),
+      [(tr('Yes'), go), (tr('No'), again)],
+      secondLast: true,
+      note: tr('{name} moves to this phone, and the log shows it.', {'name': name}),
+    );
+  }
+
   // The parts still to ask, one after the other, each with its own names.
   void askEach(List<(ClubPart, String)> left) {
     if (left.isEmpty) return done();
@@ -312,13 +326,13 @@ Future<void> joinClub(ViewContext ctx, String password, {Future<void> Function(b
     felgaChoose(
       question,
       [
-        for (final n in part.names)
+        for (final n in [...part.names, ...part.taken])
           (
             n,
-            () {
-              part.join(n);
-              askEach(rest);
-            }
+            () => sure(n, () {
+                  part.join(n);
+                  askEach(rest);
+                }, () => askEach(left)),
           ),
         (
           tr('No'),
@@ -335,6 +349,7 @@ Future<void> joinClub(ViewContext ctx, String password, {Future<void> Function(b
 
   final names = <String>{
     for (final (p, _) in parts) ...p.names,
+    for (final (p, _) in parts) ...p.taken,
   }.toList();
   if (names.isEmpty) {
     for (final (p, _) in parts) {
@@ -348,8 +363,9 @@ Future<void> joinClub(ViewContext ctx, String password, {Future<void> Function(b
   void picked(String? name) {
     final left = <(ClubPart, String)>[];
     for (final (p, q) in parts) {
-      if (p.mine || p.names.isEmpty || name == null || p.names.contains(name)) {
-        p.join(name != null && p.names.contains(name) ? name : null);
+      final has = name != null && (p.names.contains(name) || p.taken.contains(name));
+      if (p.mine || (p.names.isEmpty && p.taken.isEmpty) || name == null || has) {
+        p.join(has ? name : null);
       } else {
         left.add((p, q));
       }
@@ -357,15 +373,16 @@ Future<void> joinClub(ViewContext ctx, String password, {Future<void> Function(b
     askEach(left);
   }
 
-  felgaChoose(
-    tr('Are you one of the members of the club?'),
-    [
-      for (final n in names) (n, () => picked(n)),
-      (tr('No'), () => picked(null)),
-    ],
-    secondLast: true,
-    stacked: true,
-  );
+  void askAll() => felgaChoose(
+        tr('Are you one of the members of the club?'),
+        [
+          for (final n in names) (n, () => sure(n, () => picked(n), askAll)),
+          (tr('No'), () => picked(null)),
+        ],
+        secondLast: true,
+        stacked: true,
+      );
+  askAll();
 }
 
 /// [name] (with [uid], their account, when they have one) thrown out of the
@@ -461,7 +478,39 @@ web.HTMLElement clubHead(ViewContext ctx, {required String password, required St
       ctx.toast(tr('Password changed'));
     });
     final p = plan();
+    final f = felga();
     final notes = p == null ? null : planNotifications(p, ctx.game.playerName);
+    // Back on a new phone, joined as someone new: their old name is theirs
+    // again (asked first; the log of the Felgalizacija says so).
+    final others = <String>{if (p != null) ...planOthers(p.id), if (f != null) ...felgaOthers(f.id)}.toList();
+    void moveHere(String name) => felgaChoose(
+          tr('Are you {name}?', {'name': name}),
+          [
+            (
+              tr('Yes'),
+              () async {
+                final player = ctx.game.playerName;
+                if (p != null) await planMoveHere(p.id, name, player);
+                if (f != null) await felgaMoveHere(f.id, name, player);
+                ctx.rerender();
+                ctx.toast(tr('You are {name} again', {'name': name}));
+              }
+            ),
+            (tr('No'), () {}),
+          ],
+          secondLast: true,
+          note: tr('{name} moves to this phone, and the log shows it.', {'name': name}),
+        );
+    final back = others.isEmpty
+        ? null
+        : button(tr('Were you in the club on another phone?'), cls: 'felga-pass-word menu-club-back', onPressed: (_) {
+            felgaChoose(
+              tr('Which name was yours?'),
+              [for (final n in others) (n, () => moveHere(n)), (tr('Close'), () {})],
+              secondLast: true,
+              stacked: true,
+            );
+          });
     final inner = el('div', cls: 'menu-club-settings', children: [
       el('p', cls: 'label menu-club-pass-word', text: clubHas(password) ? tr('club password') : tr('password')),
       shown,
@@ -471,6 +520,7 @@ web.HTMLElement clubHead(ViewContext ctx, {required String password, required St
       // either: pressed, the Plan takes its password - one club.
       if (p != null && clubLinkable(password))
         button(tr('link with Felgalizacija'), cls: 'felga-pass-word plan-link-word', onPressed: (_) => clubLink(ctx, p.id)),
+      if (back != null) back,
     ]);
     box
       ..textContent = ''
