@@ -773,7 +773,7 @@ web.HTMLElement _rest() {
     return tr('{rate} a minute', {'rate': I18n.current == Language.hr ? rate.replaceAll('.', ',') : rate});
   }
 
-  final hitsShown = el('p', cls: 'cd-rest-hits', text: '${round.hits}');
+  final hitsShown = el('span', cls: 'cd-hits', text: '${round.hits}');
   final rateShown = el('p', cls: 'cd-rest-rate', text: rateLine(round));
   final bestShown = el('p', cls: 'cd-best${_newBest ? ' new' : ''}', text: _newBest ? tr('New best!') : _bestLine(round.label));
   // A hit thrown in the last seconds and not pressed in time: added (or
@@ -797,18 +797,18 @@ web.HTMLElement _rest() {
     el('div', cls: 'cd-centre', children: [
       el('div', cls: 'cd-stage cd-results', children: [
         el('p', cls: 'label', text: tr('Time is up')),
-        // The segment big, as on the ring; under it the time, then the hits.
+        // The segment big, as on the ring; under it the time, then the hits:
+        // the Hit square of a round, smaller, the undo beside it - a hit
+        // thrown in the last seconds is still added.
         el('p', cls: 'cd-rest-target', text: round.label),
         el('p', cls: 'cd-rest-time', text: CountdownClock.span(round.seconds)),
-        hitsShown,
-        el('p', cls: 'label cd-rest-label', text: tr('Hits')),
-        rateShown,
-        // "Add a hit", the undo beside it (as in a round).
         el('div', cls: 'cd-hit-row cd-rest-add', children: [
-          button(tr('Add a hit'), cls: 'cd-small cd-add-hit', focusKey: 'cd-add-hit', onPressed: (_) {
+          button('', cls: 'cd-hit cd-hit-small', focusKey: 'cd-add-hit', ariaLabel: tr('Add a hit'), onPressed: (_) {
             playCountdownSignal(CountdownSignal.hit);
             setHits(_played!.hits + 1);
-          }),
+          })
+            ..append(hitsShown)
+            ..append(el('span', cls: 'cd-hit-word', text: tr('Hit'))),
           button('', cls: 'cd-undo', focusKey: 'cd-rest-undo', ariaLabel: tr('Undo a hit'), onPressed: (_) {
             if (_played!.hits == 0) return;
             playCountdownSignal(CountdownSignal.undo);
@@ -816,6 +816,7 @@ web.HTMLElement _rest() {
           })
             ..append(_undoIcon()),
         ]),
+        rateShown,
         // All played today (a new day starts at 0).
         el('p', cls: 'cd-today', text: tr('Played today: {time}', {'time': CountdownClock.span(today)})),
       ]),

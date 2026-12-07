@@ -2430,12 +2430,15 @@ body.money-pad-open { padding-bottom: 240px; }
 .cd-results .label, .cd-next .label { margin: 0 0 2px; }
 .cd-rest-target { font-size: 3rem; font-weight: 800; line-height: 1.05; }
 .cd-rest-time { color: var(--muted); font-size: 0.9rem; margin-bottom: 4px !important; }
-.cd-rest-hits { font-size: 3.2rem; font-weight: 800; line-height: 1.05; }
-.cd-rest-label { margin-top: 2px !important; }
 .cd-rest-rate { color: var(--muted); font-size: 0.85rem; }
-/* Time is up: "Add a hit" under the numbers, the undo beside it. */
-.cd-rest-add { margin: 10px 0 2px; }
-.cd-small.cd-add-hit { height: 46px; padding: 0 18px; border-width: 2px; font-size: 0.95rem; }
+/* Time is up: the hits in the Hit square of a round, smaller (a press adds
+   one), the undo beside it, smaller too. */
+.cd-rest-add { margin: 6px 0 4px; }
+.cd-hit.cd-hit-small { width: 2.2cm; height: 2.2cm; border-radius: 12px; }
+.cd-hit-small .cd-hits { font-size: 2rem; }
+.cd-hit-small .cd-hit-word { font-size: 0.7rem; letter-spacing: 0.04em; }
+.cd-rest-add .cd-undo { width: 38px; height: 38px; left: calc(100% + 8px); top: calc(50% - 19px); }
+.cd-rest-add .cd-undo svg { width: 18px; height: 18px; }
 .cd-rest-count { font-size: 2.2rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
 
 /* Plan: "Turn on notifications" under the top, until this phone is told

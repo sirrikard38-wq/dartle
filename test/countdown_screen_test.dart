@@ -330,16 +330,18 @@ void main() {
     expect(css, contains('.cd-setup .cd-label-input { margin-bottom: 0; }'));
   });
 
-  test('time is up: "Add a hit", the undo beside it, mends the round kept, its numbers and its best', () {
+  test('time is up: the Hit square, smaller, adds a hit, the undo beside it; both mend the round kept, its numbers and its best', () {
     final rest = screen.substring(screen.indexOf('web.HTMLElement _rest()'));
     final body = rest.substring(0, rest.indexOf('\n}'));
     expect(body, contains("el('div', cls: 'cd-hit-row cd-rest-add', children: ["));
-    expect(body, contains("button(tr('Add a hit'), cls: 'cd-small cd-add-hit'"));
+    expect(body, contains("button('', cls: 'cd-hit cd-hit-small', focusKey: 'cd-add-hit', ariaLabel: tr('Add a hit')"));
+    expect(body, contains("..append(el('span', cls: 'cd-hit-word', text: tr('Hit'))),"));
     expect(body, contains('setHits(_played!.hits + 1);'));
     expect(body, contains('if (_played!.hits == 0) return;'));
     expect(body, contains('if (!archive.replace(_player, old, now)) return;'));
     expect(body, contains('_write(countdownArchiveKey, archive.toJson());'));
     expect(body, contains('_newBest = identical(archive.bestOf(_player, now.label), now);'));
-    expect(css, contains('.cd-small.cd-add-hit { height: 46px;'));
+    expect(css, contains('.cd-hit.cd-hit-small { width: 2.2cm; height: 2.2cm;'));
+    expect(css, contains('.cd-rest-add .cd-undo { width: 38px; height: 38px;'));
   });
 }
