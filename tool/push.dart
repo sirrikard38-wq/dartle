@@ -6,7 +6,9 @@
 //  * between 08:00 and 22:00: a training agreed since is told to everyone
 //    ([planAnnouncements]), and so is a week whose training was called off
 //    ([planCancellations]); on Thursdays from noon, a match with fewer than
-//    4 yes ([planShortHanded]) - each marked as told in its Plan, online.
+//    4 yes ([planShortHanded]) - each marked as told in its Plan, online;
+//  * at any hour: "I'm late" to a training, to everyone else coming to it
+//    ([planLate]), marked as told the same way.
 //
 // It reads every Plan online with the project's service account (the
 // GitHub secret FIREBASE_SERVICE_ACCOUNT, which never leaves GitHub) and
@@ -127,6 +129,19 @@ Future<void> _run(http.Client client, String database, String testTo) async {
       }
       stdout.writeln('Plan ${plan.key.substring(0, 6)}…: ${told.length} told, $sent sent.');
     }
+  }
+
+  // "I'm late": at any hour, to everyone else coming to that training -
+  // marked as told in the Plan online first.
+  for (final plan in plans) {
+    final late = planLate(plan.book, plan.name, now);
+    if (late.told.isEmpty) continue;
+    if (!await _markTold(client, database, plan.key, late.told)) continue; // changed meanwhile: next time
+    var sent = 0;
+    for (final notice in late.notices) {
+      if (await _send(client, plan.key, notice)) sent++;
+    }
+    stdout.writeln('Plan ${plan.key.substring(0, 6)}…: ${late.told.length} late, $sent sent.');
   }
 }
 

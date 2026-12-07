@@ -600,6 +600,31 @@ class PlanBook {
     return own != null && own != PlanVote.yes;
   }
 
+  /// "I'm late" to the training [term] is kept under this key, by member
+  /// (with when it was pressed).
+  static String lateKey(String term) => 'l:$term';
+
+  /// Whether [memberId] said they are late to [term].
+  bool isLate(String term, String memberId) => votes[lateKey(term)]?[memberId]?.value == 'y';
+
+  /// [memberId] late to [term] ([on]), or not after all: the push job tells
+  /// everyone else coming to it once ([lateId]).
+  void setLate(String term, String memberId, bool on) =>
+      (votes[lateKey(term)] ??= {})[memberId] = PlanMark(on ? 'y' : 'n', DateTime.now().millisecondsSinceEpoch);
+
+  /// "I'm late" pressed by [memberId] at [at] (ms) told: in [announced].
+  static String lateId(String term, String memberId, int at) => 'late:$term:$memberId:$at';
+
+  /// The "I'm late" of the trainings from a day ago on that nobody was told
+  /// of yet: the training, who is late, when it was pressed.
+  List<({PlanTerm term, PlanMember member, int at})> toTellLate(DateTime now) => [
+        for (final t in terms(now.subtract(const Duration(days: 1)), now.add(const Duration(days: 7))))
+          if (!t.match)
+            for (final MapEntry(key: id, value: mark) in (votes[lateKey(t.key)] ?? const <String, PlanMark>{}).entries)
+              if (mark.value == 'y' && !announced.contains(lateId(t.key, id, mark.at)))
+                if (members.where((m) => m.id == id).firstOrNull case final member?) (term: t, member: member, at: mark.at),
+      ];
+
   /// Confirmed who came to [term] ([who]: member ids that came).
   bool confirmed(String term) => came[term]?.isNotEmpty ?? false;
 

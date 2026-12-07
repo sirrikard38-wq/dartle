@@ -176,3 +176,33 @@ const List<String> _on = ['ponedjeljak', 'utorak', 'srijedu', 'četvrtak', 'peta
     told: [id],
   );
 }
+
+/// "I'm late" pressed and nobody told yet ([PlanBook.toTellLate]): everyone
+/// else coming to that training whose phone can be told hears it, a tap
+/// opening the training. Pressed more than 3 hours ago (a job that ran very
+/// late): only marked, nobody woken. [told] goes in [PlanBook.announced].
+({List<PlanNotice> notices, List<String> told}) planLate(PlanBook book, String planName, DateTime now) {
+  final notices = <PlanNotice>[];
+  final told = <String>[];
+  for (final (:term, :member, :at) in book.toTellLate(now)) {
+    told.add(PlanBook.lateId(term.key, member.id, at));
+    final when = zagrebTime(DateTime.fromMillisecondsSinceEpoch(at, isUtc: true));
+    if (now.difference(when) > const Duration(hours: 3)) continue;
+    final day = term.start;
+    final time = '${day.hour.toString().padLeft(2, '0')}:${day.minute.toString().padLeft(2, '0')}';
+    final today = planDate(day) == planDate(now);
+    for (final other in book.listeners) {
+      if (other.id == member.id || !book.comesTo(term, other.id)) continue;
+      if (other.push case final token?) {
+        notices.add(PlanNotice(
+          token: token,
+          title: 'Plan · $planName',
+          body: '${member.name} kasni na trening ${today ? 'danas' : 'u ${_on[day.weekday - 1]}'} u $time. ⏰',
+          tag: PlanBook.lateId(term.key, member.id, at),
+          at: term.key,
+        ));
+      }
+    }
+  }
+  return (notices: notices, told: told);
+}

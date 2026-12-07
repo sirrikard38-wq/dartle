@@ -170,4 +170,43 @@ void main() {
     expect(push, contains('...password.told,'));
     expect(push, contains('...short.notices, ...password.notices]'));
   });
+
+  test('"I\'m late": everyone else coming to that training is told, once; older than 3 hours, nobody', () {
+    final p = PlanBook();
+    final riko = p.add('Riko', uid: 'a')..push = 't-riko';
+    final tin = p.add('Tin', uid: 'b')..push = 't-tin';
+    final ana = p.add('Ana', uid: 'c')..push = 't-ana';
+    p.add('Ivo', uid: 'd').push = 't-ivo'; // not coming: not told
+    p.addOnce(DateTime(2026, 12, 8), '19:00', '');
+    final term = p.terms(DateTime(2026, 12, 8), DateTime(2026, 12, 8, 23)).single;
+    for (final m in [riko, tin, ana]) {
+      p.vote(term.key, m.id, PlanVote.yes);
+    }
+    // Riko late at 18:40 in Croatia (17:40 UTC).
+    final at = DateTime.utc(2026, 12, 8, 17, 40).millisecondsSinceEpoch;
+    (p.votes[PlanBook.lateKey(term.key)] ??= {})[riko.id] = PlanMark('y', at);
+    expect(p.isLate(term.key, riko.id), isTrue);
+    final now = DateTime(2026, 12, 8, 18, 50);
+    final told = planLate(p, 'Ekipa', now);
+    expect([for (final n in told.notices) n.token], ['t-tin', 't-ana']);
+    expect(told.notices.first.body, 'Riko kasni na trening danas u 19:00. ⏰');
+    expect(told.notices.first.at, term.key);
+    expect(told.told, [PlanBook.lateId(term.key, riko.id, at)]);
+    p.announced.addAll(told.told);
+    expect(planLate(p, 'Ekipa', now).told, isEmpty);
+    // Kept through the phone's book and a merge; pressed long ago: only marked.
+    final again = PlanBook.fromJson(p.toJson())..announced.clear();
+    expect(again.isLate(term.key, riko.id), isTrue);
+    final old = planLate(again, 'Ekipa', DateTime(2026, 12, 8, 22, 50));
+    expect(old.notices, isEmpty);
+    expect(old.told, hasLength(1));
+    final base = PlanBook();
+    expect(PlanBook.merged(base, again, base).isLate(term.key, riko.id), isTrue);
+    // Taken back: nobody told.
+    again.setLate(term.key, riko.id, false);
+    expect(planLate(again, 'Ekipa', now).told, isEmpty);
+    final push = File('tool/push.dart').readAsStringSync();
+    expect(push, contains('final late = planLate(plan.book, plan.name, now);'));
+    expect(push, contains('if (!await _markTold(client, database, plan.key, late.told)) continue;'));
+  });
 }

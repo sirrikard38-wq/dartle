@@ -551,4 +551,9 @@ const Map<String, String> croatian = {
   'Reroll': 'Nasumični segment',
   'Confirm the segment': 'Potvrdi segment',
   'Add a hit': 'Dodaj pogodak',
+  "I'm late": 'Kasnim',
+  'Everyone coming will be told you are late.': 'Svi koji dolaze dobit će obavijest da kasniš.',
+  '{who}: late to the training {when}': '{who}: kasni na trening {when}',
+  '{who}: not late to the training {when} after all': '{who}: ipak ne kasni na trening {when}',
+  '{name} (late)': '{name} (kasni)',
 };

@@ -2140,8 +2140,9 @@ body.money-pad-open { padding-bottom: 240px; }
    each place (picked: white), the number of who picked it by its word; a +
    for a new place under them (an X by every place while it is open). */
 .plan-votes.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-/* A training: one answer, "Coming", the width of the card. */
-.plan-votes.one { grid-template-columns: minmax(0, 1fr); }
+/* A training: "I'm coming", and under it "I'm late", both 11.5rem wide
+   (not the width of the card), in its middle. */
+.plan-votes.one { grid-template-columns: min(100%, 11.5rem); justify-content: center; }
 .plan-poll .plan-poll-label { margin: 12px 0 6px; text-align: center; }
 .plan-poll-hint { margin: 2px 0 4px; text-align: center; }
 /* First in When training?: the day, time and place picked most so far. */

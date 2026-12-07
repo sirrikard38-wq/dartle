@@ -506,6 +506,8 @@ String _planLogText(FelgaLogEntry entry) {
         {'who': who, 'when': when, 'answer': answer == null ? '?' : _voteWord(answer)}),
     'vote' => tr('{who}: training {when} - {answer}',
         {'who': who, 'when': when, 'answer': answer == null ? '?' : _voteWord(answer)}),
+    'late' when a['answer'] == 'y' => tr('{who}: late to the training {when}', {'who': who, 'when': when}),
+    'late' => tr('{who}: not late to the training {when} after all', {'who': who, 'when': when}),
     'pick' when a['food'] == '1' => tr('{who}: food {what} ✓', {'who': who, 'what': a['what'] ?? ''}),
     'unpick' when a['food'] == '1' => tr('{who}: food {what} ✗', {'who': who, 'what': a['what'] ?? ''}),
     'pick' => tr('{who}: When training? (week of {date}) {what} ✓',
@@ -1072,12 +1074,28 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
                 cls: 'plan-vote plan-vote-counted${coming ? ' on' : ''}',
                 attrs: {'aria-pressed': '$coming'}, onPressed: (_) {
               book.vote(term.key, mine.id, coming ? PlanVote.no : PlanVote.yes);
+              if (coming && book.isLate(term.key, mine.id)) book.setLate(term.key, mine.id, false); // not coming: not late
               note('vote', {'at': term.start.toIso8601String(), 'answer': (coming ? PlanVote.no : PlanVote.yes).code});
               changed();
               draw();
             })
               ..append(el('span', text: tr("I'm coming")))
               ..append(el('span', cls: 'plan-pick-count', text: '$count')),
+            // Under it "I'm late": everyone else coming is told by a
+            // notification (once); pressed again, taken back. Late, you come.
+            () {
+              final late = book.isLate(term.key, mine.id);
+              return button(tr("I'm late"),
+                  cls: 'plan-vote plan-late${late ? ' on' : ''}',
+                  attrs: {'aria-pressed': '$late'}, onPressed: (_) {
+                book.setLate(term.key, mine.id, !late);
+                if (!late && !coming) book.vote(term.key, mine.id, PlanVote.yes);
+                note('late', {'at': term.start.toIso8601String(), 'answer': late ? 'n' : 'y'});
+                changed();
+                draw();
+                if (!late) ctx.toast(tr('Everyone coming will be told you are late.'));
+              });
+            }(),
           ]));
         } else {
           card.append(el('p', cls: 'hint', text: tr('Only members can answer.')));
@@ -1088,7 +1106,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
           final come = <String>[], not = <String>[], none = <String>[];
           for (final m in byName) {
             if (book.comesTo(term, m.id)) {
-              come.add(m.name);
+              come.add(book.isLate(term.key, m.id) ? tr('{name} (late)', {'name': m.name}) : m.name);
             } else if (book.notComing(term, m.id)) {
               not.add(m.name);
             } else {
