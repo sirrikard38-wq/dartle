@@ -382,6 +382,9 @@ List<web.Node> _setup(ViewContext ctx) {
       ]),
       el('div', cls: 'cd-foot', children: [
         button(tr('Start'), cls: 'cta', focusKey: 'cd-start', onPressed: (_) => _confirm(input?.bad)),
+        // In "Time" over a round: the round again from its full time.
+        if (_editing == _Edit.time)
+          button(tr('Restart the round'), cls: 'cta secondary cd-restart', focusKey: 'cd-again', onPressed: (_) => _askRestart()),
         if (_editing != null) button(tr('Back'), cls: 'cd-link', focusKey: 'cd-back', onPressed: (_) => countdownBack()),
       ]),
     ]),
@@ -753,15 +756,13 @@ web.HTMLElement _rest() {
   ]);
 }
 
-/// At the foot of a round and of its break, four small buttons: a new
-/// time and a new segment (the clock stands while they are open; back,
-/// "Start in" 5 to 1, then it runs on) and "Restart" - asked first, then the same segment
-/// from the full time, the hits at 0 (in the break, the round just played
-/// stays kept) - and "End": the training over, today's summary.
+/// At the foot of a round and of its break, three small buttons: a new
+/// time (with "Restart the round" at its foot) and a new segment (the clock
+/// stands while they are open; back, "Start in" 5 to 1, then it runs on) -
+/// and "End", asked first: the training over, today's summary.
 web.HTMLElement _links() => el('div', cls: 'cd-links', children: [
       button(tr('Time'), cls: 'cd-small', focusKey: 'cd-new-time', onPressed: (_) => _edit(time: true)),
       button(tr('Segment'), cls: 'cd-small', focusKey: 'cd-new-segment', onPressed: (_) => _edit(time: false)),
-      button(tr('Restart'), cls: 'cd-small', focusKey: 'cd-again', onPressed: (_) => _askRestart()),
       button(tr('End'), cls: 'cd-small cd-end', focusKey: 'cd-end', onPressed: (_) => _askEnd()),
     ]);
 
@@ -953,21 +954,21 @@ web.HTMLElement _done() {
   ]);
 }
 
-/// "Restart": asked first, the clock standing meanwhile. Yes: the same
-/// segment from the full time (the hits of a round being played not kept);
-/// No (or the popup closed): it goes on where it stood. Either way "Start
-/// in" 5 to 1 first, as back from a new time or segment.
+/// "Restart the round", at the foot of "Time" over a round: asked first.
+/// Yes: the same segment from the full time of the round ("Time" closed;
+/// what was played of it still counts for today), "Start in" 5 to 1 first;
+/// No: "Time" stays open.
 void _askRestart() {
-  if (_startInUntil != null) return;
   _ask(
       'restart',
       tr('Restart'),
       _step == _Step.rest
           ? tr('Play this segment again from the full time?')
           : tr('Restart this segment from the full time? The time played so far still counts for today.'), () {
+    _editing = null;
     _keepPlayed();
     _start(newTarget: false, startIn: true);
-  });
+  }, goOn: () {});
 }
 
 /// "End" pressed: asked first (a press by mistake ends nothing), then the
@@ -991,8 +992,9 @@ Set<String> _noAsk() {
 /// A question of Countdown ([what]: Restart, End) with Yes and No and no X,
 /// the clock standing meanwhile; under the answers a box "Don't ask again":
 /// ticked when Yes is pressed, [yes] is done at once from then on. No (or a
-/// press around it) and the round goes on, "Start in" 5 to 1 first.
-void _ask(String what, String title, String question, void Function() yes) {
+/// press around it) and the round goes on, "Start in" 5 to 1 first - or
+/// [goOn], when given.
+void _ask(String what, String title, String question, void Function() yes, {void Function()? goOn}) {
   if (_noAsk().contains(what)) return yes();
   _freeze();
   var answered = false;
@@ -1003,6 +1005,7 @@ void _ask(String what, String title, String question, void Function() yes) {
       closable: false,
       onClose: () {
         if (answered) return;
+        if (goOn != null) return goOn();
         _beginStartIn();
         _redraw();
       },

@@ -547,4 +547,5 @@ const Map<String, String> croatian = {
   "Can't that week": 'Ne mogu taj tjedan',
   'End the training?': 'Završiti trening?',
   "Don't ask again": 'Ne pitaj više',
+  'Restart the round': 'Runda ispočetka',
 };

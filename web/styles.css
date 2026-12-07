@@ -2286,6 +2286,8 @@ body.money-pad-open { padding-bottom: 240px; }
 .cd-setup .cd-label-input { margin-bottom: -4px; }
 .cd-foot { align-self: end; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0.5cm 0 6px; }
 .cd-foot .cta { margin: 0; }
+/* In "Time" over a round, under Start: the round again from its full time. */
+.cd-foot .cd-restart { margin-top: 10px; }
 .cd-wheels { gap: 4px; margin: 0; }
 .cd-wheel { display: flex; flex-direction: column; align-items: center; }
 .cd-wheel-unit { min-height: 1.2em; color: var(--muted); font-size: 0.75rem; letter-spacing: 0.08em; }

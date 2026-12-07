@@ -149,13 +149,22 @@ void main() {
     expect(RegExp("cls: 'cd-centre'").allMatches(screen).length, 4); // setup, round, break, End
   });
 
-  test('at the foot: Time, Segment, then "Restart" (in the break too): the same segment again', () {
+  test('at the foot: Time, Segment, End; "Restart the round" in Time, under Start', () {
     final links = screen.substring(screen.indexOf('web.HTMLElement _links('));
-    final time = links.indexOf("tr('Time')"), segment = links.indexOf("tr('Segment')");
-    final restart = links.indexOf(
-        "button(tr('Restart'), cls: 'cd-small', focusKey: 'cd-again', onPressed: (_) => _askRestart()),");
-    expect([time, segment, restart].every((i) => i > 0), isTrue);
-    expect(time < segment && segment < restart, isTrue);
+    final row = links.substring(0, links.indexOf('\n    ]);'));
+    final time = row.indexOf("tr('Time')"), segment = row.indexOf("tr('Segment')"), end = row.indexOf("tr('End')");
+    expect([time, segment, end].every((i) => i > 0), isTrue);
+    expect(time < segment && segment < end, isTrue);
+    expect(row, isNot(contains('_askRestart')));
+    final setup = screen.substring(screen.indexOf('List<web.Node> _setup('));
+    final foot = setup.substring(setup.indexOf("cls: 'cd-foot'"), setup.indexOf("tr('Back')"));
+    expect(foot.indexOf("tr('Start')"), lessThan(foot.indexOf("tr('Restart the round')")));
+    expect(foot, contains('if (_editing == _Edit.time)'));
+    // Yes closes Time and restarts; No leaves Time open.
+    final ask = screen.substring(screen.indexOf('void _askRestart('));
+    final body = ask.substring(0, ask.indexOf('\n}'));
+    expect(body, contains('_editing = null;\n    _keepPlayed();\n    _start(newTarget: false, startIn: true);'));
+    expect(body, contains('goOn: () {}'));
     expect(screen, isNot(contains("tr('Redo')")));
     // The same segment kept, whatever the kinds picked.
     final start = screen.substring(screen.indexOf('void _start('));
@@ -220,7 +229,7 @@ void main() {
     final body = ask.substring(0, ask.indexOf('\n}'));
     expect(body, contains('_freeze();'));
     // However it closes but Yes (No, the dark area, back): it goes on after "Start in".
-    expect(body, contains('if (answered) return;\n        _beginStartIn();'));
+    expect(body, contains('if (answered) return;\n        if (goOn != null) return goOn();\n        _beginStartIn();'));
     expect(screen, contains('_keepPlayed();\n    _start(newTarget: false, startIn: true);'));
     final modal = File('lib/ui/modal.dart').readAsStringSync();
     expect(modal, contains('final then = _onClose;\n  _onClose = null;\n  then?.call();'));
