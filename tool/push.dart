@@ -27,7 +27,7 @@ const String appLink = 'https://sirrikard38-wq.github.io/dartle/';
 Future<void> main() async {
   final account = Platform.environment['FIREBASE_SERVICE_ACCOUNT'] ?? '';
   if (account.trim().isEmpty) {
-    stdout.writeln('No FIREBASE_SERVICE_ACCOUNT: nothing sent.');
+    _say('warning', 'No FIREBASE_SERVICE_ACCOUNT secret: nothing sent.');
     return;
   }
   final database = (jsonDecode(File('web/online.json').readAsStringSync()) as Map)['databaseUrl'] as String;
@@ -38,9 +38,28 @@ Future<void> main() async {
   ]);
   try {
     await _run(client, database, (Platform.environment['PUSH_TEST_TO'] ?? '').trim());
+  } on Object catch (e) {
+    _say('error', 'Stopped: ${e.runtimeType}: ${'$e'.split('\n').first}');
+    rethrow;
   } finally {
     client.close();
+    _say('notice', _summary());
   }
+}
+
+// What the run did, in numbers only (the repository is public: never a
+// name, a password or an address), shown on the run's page and readable
+// through the API without signing in.
+final List<String> _done = [];
+var _sent = 0;
+final Map<String, int> _failed = {};
+
+void _say(String level, String text) => stdout.writeln('::$level title=Plan notifications::$text');
+
+String _summary() {
+  final notSent = _failed.values.fold(0, (a, b) => a + b);
+  final why = [for (final MapEntry(:key, :value) in _failed.entries) '$key x$value'].join(', ');
+  return [..._done, 'Sent: $_sent.', if (notSent > 0) 'Not sent: $notSent ($why).'].join(' ');
 }
 
 Future<void> _run(http.Client client, String database, String testTo) async {
@@ -49,6 +68,7 @@ Future<void> _run(http.Client client, String database, String testTo) async {
   final places = await _get(client, '$database/felga.json');
   if (places is! Map) {
     stdout.writeln('Nothing online.');
+    _done.add('Nothing online.');
     return;
   }
   // Every Plan online: its address, name, book and how many times it was written.
@@ -69,6 +89,11 @@ Future<void> _run(http.Client client, String database, String testTo) async {
     }
   }
   stdout.writeln('${plans.length} Plans online.');
+  final members = [for (final p in plans) ...p.book.members];
+  String two(int n) => n.toString().padLeft(2, '0');
+  _done.add('Croatian time ${two(now.hour)}:${two(now.minute)}. Plans online: ${plans.length}. '
+      'Members: ${members.length}, with notifications on: ${members.where((m) => m.push != null).length} '
+      '(turned off in the app: ${members.where((m) => m.push != null && m.quiet).length}).');
 
   if (testTo.isNotEmpty) {
     var sent = 0;
@@ -83,6 +108,9 @@ Future<void> _run(http.Client client, String database, String testTo) async {
       }
     }
     stdout.writeln('Test: $sent sent to "$testTo".');
+    final named = members.where((m) => m.name.trim().toLowerCase() == testTo.toLowerCase());
+    _done.add('Test: members with the name given: ${named.length}, '
+        'with notifications on: ${named.where((m) => m.push != null).length}.');
     return;
   }
 
@@ -99,9 +127,13 @@ Future<void> _run(http.Client client, String database, String testTo) async {
       }
       await client.put(Uri.parse(log), body: jsonEncode({'at': DateTime.now().toUtc().toIso8601String(), 'sent': sent}));
       stdout.writeln('Reminders: $sent sent.');
+      _done.add('Noon reminder: $sent.');
     } else {
       stdout.writeln('Reminders: already sent today.');
+      _done.add('Noon reminder: sent earlier today.');
     }
+  } else {
+    _done.add('Noon reminder: only from 12 to 21.');
   }
 
   // Between 08:00 and 22:00: trainings agreed since, weeks called off and
@@ -128,6 +160,7 @@ Future<void> _run(http.Client client, String database, String testTo) async {
         if (await _send(client, plan.key, notice)) sent++;
       }
       stdout.writeln('Plan ${plan.key.substring(0, 6)}…: ${told.length} told, $sent sent.');
+      _done.add('Told once: ${told.length}.');
     }
   }
 
@@ -142,6 +175,7 @@ Future<void> _run(http.Client client, String database, String testTo) async {
       if (await _send(client, plan.key, notice)) sent++;
     }
     stdout.writeln('Plan ${plan.key.substring(0, 6)}…: ${late.told.length} late, $sent sent.');
+    _done.add("I'm late: ${late.told.length}.");
   }
 }
 
@@ -191,8 +225,23 @@ Future<bool> _send(http.Client client, String address, PlanNotice notice) async 
     }),
   );
   if (reply.statusCode != 200) {
-    stdout.writeln('Not sent (${reply.statusCode}).');
+    // Why, as Firebase says it ("404 UNREGISTERED": the phone no longer
+    // has that address) - never the address itself.
+    var why = '${reply.statusCode}';
+    try {
+      final error = (jsonDecode(reply.body) as Map)['error'] as Map;
+      final details = error['details'];
+      final code = details is List
+          ? details.whereType<Map<String, Object?>>().map((d) => d['errorCode']).whereType<String>().firstOrNull
+          : null;
+      why = '$why ${code ?? error['status'] ?? ''}'.trim();
+    } on Object {
+      // Not Firebase's own answer: the status alone.
+    }
+    stdout.writeln('Not sent ($why).');
+    _failed[why] = (_failed[why] ?? 0) + 1;
     return false;
   }
+  _sent++;
   return true;
 }

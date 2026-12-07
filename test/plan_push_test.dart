@@ -209,4 +209,18 @@ void main() {
     expect(push, contains('final late = planLate(plan.book, plan.name, now);'));
     expect(push, contains('if (!await _markTold(client, database, plan.key, late.told)) continue;'));
   });
+
+  test("each run leaves a short public summary - numbers only, never a name or an address", () {
+    final push = File('tool/push.dart').readAsStringSync();
+    expect(push, contains("_say('notice', _summary());"));
+    expect(push, contains("void _say(String level, String text) => stdout.writeln('::\$level title=Plan notifications::\$text');"));
+    // What goes in it: counts and Firebase's reasons, nothing else.
+    for (final line in push.split('\n').where((l) => l.contains('_done.add(') || l.contains("_say('"))) {
+      expect(line, isNot(contains('.name')));
+      expect(line, isNot(contains('testTo}')));
+      expect(line, isNot(contains('token')));
+      expect(line, isNot(contains('plan.key')));
+    }
+    expect(push, contains("_failed[why] = (_failed[why] ?? 0) + 1;"));
+  });
 }
