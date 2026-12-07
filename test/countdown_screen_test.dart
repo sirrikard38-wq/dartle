@@ -278,4 +278,9 @@ void main() {
     expect(css, isNot(contains('cd-pop 950ms')));
     expect(screen, contains("number.style.animationDelay = '-\${into}ms';"));
   });
+
+  test('"End" stands out: white, black bold letters, as tall as the others', () {
+    expect(css, contains('.cd-small.cd-end { background: var(--fg); border-color: var(--fg); color: #000; font-weight: 700; }'));
+    expect(RegExp(r'\.cd-small\.cd-end \{[^}]*height').hasMatch(css), isFalse);
+  });
 }

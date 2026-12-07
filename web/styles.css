@@ -2390,6 +2390,9 @@ body.money-pad-open { padding-bottom: 240px; }
   background: transparent; color: var(--fg); font: inherit; font-size: 0.8rem; letter-spacing: min(0.06em, 0.15vw); cursor: pointer;
 }
 .cd-small:active { background: #1a1a1a; }
+/* "End" stands out from the other three: white, its letters black. */
+.cd-small.cd-end { background: var(--fg); border-color: var(--fg); color: #000; font-weight: 700; }
+.cd-small.cd-end:active { background: #cfcfcf; border-color: #cfcfcf; }
 .cd-link {
   padding: 6px 4px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 0.8rem;
   letter-spacing: 0.06em; text-decoration: underline; text-underline-offset: 4px; cursor: pointer;
