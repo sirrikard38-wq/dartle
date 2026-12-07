@@ -85,6 +85,7 @@ void main() {
     expect(plan.freeName('Ivan'), 'Ivan 2');
     final screens = File('lib/ui/felga_screen.dart').readAsStringSync() + File('lib/ui/plan_screen.dart').readAsStringSync();
     expect("tr('{name} is already in it.'".allMatches(screens), hasLength(4)); // added and renamed, in each
-    expect('book.add(book.freeName(ctx.game.playerName), uid: me);'.allMatches(screens), hasLength(2));
+    expect('book.add(book.freeName(ctx.game.playerName), uid: me);'.allMatches(screens), hasLength(1)); // the Felgalizacija
+    expect(screens, contains('book.add(book.freeName(who), uid: me);')); // the Plan (who: the player's name)
   });
 }

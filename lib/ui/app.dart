@@ -151,6 +151,12 @@ class DartleApp {
 
   String? _lastScreen;
 
+  static const String _menuKey = 'menu-home';
+
+  /// How far the menu was scrolled when a page under it was opened: going
+  /// back, it is there again.
+  double _menuScroll = 0;
+
   void render() {
     if (!_started) return; // nothing to draw until saved data has loaded
     // Screen readers read the page in the language that is on.
@@ -184,8 +190,13 @@ class DartleApp {
     // Fade a screen in only when it changes, not on every dart tapped. A popup
     // belongs to the screen it was opened on.
     final screenChanged = screenKey != _lastScreen;
+    // Back on the menu from a page under it: there at once, as it was left
+    // (scrolled where it was) - no fade from nothing, which looks like a
+    // blink after the phone's own back already showed its picture.
+    final backHome = screenChanged && screenKey == _menuKey && _lastScreen != null && _lastScreen != 'menu-welcome';
+    if (screenChanged && _lastScreen == _menuKey) _menuScroll = web.window.scrollY;
     if (screenChanged) {
-      screen.classList.add('enter');
+      if (!backHome) screen.classList.add('enter');
       closeModal();
     }
     _lastScreen = screenKey;
@@ -211,7 +222,7 @@ class DartleApp {
     // A new screen (Next checkout, Replay checkout, a menu page ...) always
     // starts at the top, not wherever the last, longer screen was scrolled to.
     // After the focus above, which can scroll a button into view.
-    if (screenChanged) web.window.scrollTo(0.toJS, 0);
+    if (screenChanged) web.window.scrollTo(0.toJS, backHome ? _menuScroll : 0);
     // At the end of Favorites a little dart
     // shoots you back to the top.
     _toTop.element.setAttribute('aria-label', tr('Back to the top'));

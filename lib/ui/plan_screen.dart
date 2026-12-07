@@ -284,12 +284,16 @@ Future<ClubPart?> planFind(ViewContext ctx, String password) async {
       if (!mine) {
         final member = name == null ? null : book.unsynced.where((m) => m.name == name).firstOrNull;
         final back = name == null ? null : book.members.where((m) => m.uid != null && m.name == name).firstOrNull;
+        final who = ctx.game.playerName;
         if (member != null) {
           member.uid = me;
+          book.note(who, 'clubAs', {'member': member.name});
         } else if (back != null) {
           book.moveTo(back.id, me); // back on a new phone
+          book.note(who, 'moved', {'member': back.name});
         } else {
-          book.add(book.freeName(ctx.game.playerName), uid: me);
+          book.add(book.freeName(who), uid: me);
+          book.note(who, 'clubNew');
         }
       }
       final entry = PlanEntry(PlanBook.newId(), online.name, password);
@@ -458,6 +462,92 @@ web.HTMLElement _daysLeft(DateTime start, DateTime now) {
 /// "Tuesday 24.11.".
 String _day(DateTime start) => '${_dayName(start.weekday)} ${_two(start.day)}.${_two(start.month)}.';
 
+/// A match as the log keeps it: when (and where) it is.
+Map<String, String> _matchArgs(PlanMatch match) =>
+    {'at': _iso(match.date, match.time), 'match': '1', if (match.place.isNotEmpty) 'place': match.place};
+
+/// "2026-12-08" and "19:00" as one time the log keeps (as written, when it
+/// is not one).
+String _iso(String date, String time) => DateTime.tryParse('$date $time')?.toIso8601String() ?? '$date $time';
+
+/// Whether each day of the Plan's log is open (by its date).
+final Map<String, bool> _planLogOpen = {};
+
+/// One line of the Plan's log in words: "Riko: training Tuesday 08.12. ·
+/// 19:00 - Yes". The days and answers in the language on now.
+String _planLogText(FelgaLogEntry entry) {
+  final a = entry.args;
+  final who = entry.who;
+  final at = DateTime.tryParse(a['at'] ?? '');
+  final when = at == null ? (a['at'] ?? '') : _when(at);
+  String weekOf(String? monday) {
+    final day = DateTime.tryParse(monday ?? '');
+    return day == null ? (monday ?? '') : '${_two(day.day)}.${_two(day.month)}.';
+  }
+
+  final weekday = int.tryParse(a['weekday'] ?? '');
+  final day = weekday == null || weekday < 1 || weekday > 7 ? '' : _dayName(weekday);
+  final match = a['match'] == '1';
+  final answer = PlanVote.values.where((v) => v.code == a['answer']).firstOrNull;
+  // What was picked in When training?: a day with its date, "Can't that
+  // week", or a time or place as it was written.
+  String picked() {
+    final monday = DateTime.tryParse(a['week'] ?? '');
+    if (a['cant'] == '1') return tr("Can't that week");
+    if (monday != null && weekday != null && weekday >= 1 && weekday <= 7) {
+      final date = DateTime(monday.year, monday.month, monday.day + weekday - 1);
+      return '${_dayShort(weekday)} ${_two(date.day)}.${_two(date.month)}.';
+    }
+    return a['what'] ?? '';
+  }
+
+  return switch (entry.what) {
+    'vote' when match => tr('{who}: match {when} - {answer}',
+        {'who': who, 'when': when, 'answer': answer == null ? '?' : _voteWord(answer)}),
+    'vote' => tr('{who}: training {when} - {answer}',
+        {'who': who, 'when': when, 'answer': answer == null ? '?' : _voteWord(answer)}),
+    'pick' when a['food'] == '1' => tr('{who}: food {what} ✓', {'who': who, 'what': a['what'] ?? ''}),
+    'unpick' when a['food'] == '1' => tr('{who}: food {what} ✗', {'who': who, 'what': a['what'] ?? ''}),
+    'pick' => tr('{who}: When training? (week of {date}) {what} ✓',
+        {'who': who, 'date': weekOf(a['week']), 'what': picked()}),
+    'unpick' => tr('{who}: When training? (week of {date}) {what} ✗',
+        {'who': who, 'date': weekOf(a['week']), 'what': picked()}),
+    'deletePick' => tr('{who}: deleted {what}', {'who': who, 'what': a['what'] ?? ''}),
+    'addWeekly' => tr('{who}: added a weekly training ({day}, {time})', {'who': who, 'day': day, 'time': a['time'] ?? ''}),
+    'editWeekly' =>
+      tr('{who}: changed the weekly training to {day}, {time}', {'who': who, 'day': day, 'time': a['time'] ?? ''}),
+    'deleteWeekly' =>
+      tr('{who}: deleted the weekly training ({day}, {time})', {'who': who, 'day': day, 'time': a['time'] ?? ''}),
+    'addTraining' => tr('{who}: set up the training of {when}', {'who': who, 'when': when}),
+    'editTraining' => tr('{who}: moved the training to {when}', {'who': who, 'when': when}),
+    'deleteTraining' => tr('{who}: deleted the training of {when}', {'who': who, 'when': when}),
+    'addMatch' => tr('{who}: added the match of {when}', {'who': who, 'when': when}),
+    'editMatch' => tr('{who}: moved the match to {when}', {'who': who, 'when': when}),
+    'deleteMatch' => tr('{who}: deleted the match of {when}', {'who': who, 'when': when}),
+    'food' => tr('{who}: added the food {name} for the match of {when}', {'who': who, 'name': a['name'] ?? '', 'when': when}),
+    'addPlace' => tr('{who}: added the place {name}', {'who': who, 'name': a['name'] ?? ''}),
+    'addTime' => tr('{who}: added the time {time}', {'who': who, 'time': a['time'] ?? ''}),
+    'noTraining' => tr('{who}: no training in the week of {date}', {'who': who, 'date': weekOf(a['week'])}),
+    'training' => tr('{who}: training after all in the week of {date}', {'who': who, 'date': weekOf(a['week'])}),
+    'came' when match => tr('{who}: confirmed who came to the match of {when}: {names}',
+        {'who': who, 'when': when, 'names': (a['names'] ?? '').isEmpty ? '-' : a['names']!}),
+    'came' => tr('{who}: confirmed who came to the training of {when}: {names}',
+        {'who': who, 'when': when, 'names': (a['names'] ?? '').isEmpty ? '-' : a['names']!}),
+    'historyDelete' when match => tr('{who}: took the match of {when} out of the history', {'who': who, 'when': when}),
+    'historyDelete' => tr('{who}: took the training of {when} out of the history', {'who': who, 'when': when}),
+    'count' => tr('{who}: changed the count of {member}', {'who': who, 'member': a['member'] ?? ''}),
+    'add' => tr('{who}: added {member}', {'who': who, 'member': a['member'] ?? ''}),
+    'remove' => tr('{who}: threw {member} out', {'who': who, 'member': a['member'] ?? ''}),
+    'rename' => tr('{who}: renamed {from} to {to}', {'who': who, 'from': a['from'] ?? '', 'to': a['to'] ?? ''}),
+    'clubAs' => tr('{who}: joined the club as {member}', {'who': who, 'member': a['member'] ?? ''}),
+    'clubNew' => tr('{who}: joined the club as a new member', {'who': who}),
+    'moved' => tr('{who}: is {member} again, on a new phone', {'who': who, 'member': a['member'] ?? ''}),
+    'password' => tr('{who}: changed the password', {'who': who}),
+    'leave' => tr('{who}: left', {'who': who}),
+    _ => '$who: ${entry.what}',
+  };
+}
+
 String _voteWord(PlanVote vote) => switch (vote) {
       PlanVote.yes => tr('Yes'),
       PlanVote.no => tr('No'),
@@ -536,6 +626,12 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
     _syncSoon();
   }
 
+  // A line in the log of changes (at the foot), by this phone's name in it.
+  void note(String what, [Map<String, String> args = const {}]) {
+    final book = _bookOf(entry);
+    book.note(_mine(book, _player)?.name ?? _player, what, args);
+  }
+
   late final void Function() draw;
 
   // The places of When training?, once held long: they jiggle and can be
@@ -568,6 +664,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
           if (f.time.value.isEmpty) return;
           book.slots
               .add(PlanSlot(id: PlanBook.newId(), weekday: f.day(), time: f.time.value, place: f.place.value.trim()));
+          note('addWeekly', {'weekday': '${f.day()}', 'time': f.time.value});
           _planAdd = _PlanAdd.none;
           changed();
           draw();
@@ -589,6 +686,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
           final match =
               PlanMatch(id: PlanBook.newId(), date: f.date.value, time: f.time.value, place: f.place.value.trim(), round: _roundOf(round));
           book.matches.add(match);
+          note('addMatch', _matchArgs(match));
           _planAdd = _PlanAdd.none;
           changed();
           draw();
@@ -679,6 +777,17 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
           attrs: {'aria-pressed': '$on', if (past || mine == null) 'disabled': ''}, onPressed: (_) {
         if (mine == null || past) return;
         book.pick(key, mine.id, !on);
+        // A day or "Can't this week" kept as what it is, so the log words it
+        // in the language on when it is read.
+        final parts = key.split(':');
+        final weekday = parts.length == 3 && parts[2].startsWith('d') ? int.tryParse(parts[2].substring(1)) : null;
+        note(on ? 'unpick' : 'pick', {
+          'what': word,
+          if (key.startsWith('f:')) 'food': '1',
+          if (key.startsWith('w:')) 'week': parts[1],
+          if (weekday != null) 'weekday': '$weekday',
+          if (parts.length == 3 && parts[2] == 'x') 'cant': '1',
+        });
         changed();
         draw();
       })
@@ -700,6 +809,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
           _cross(deleteLabel, () {
             felgaAsk(deleteQuestion, () {
               delete();
+              note('deletePick', {'what': word});
               changed();
               draw();
             });
@@ -778,6 +888,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
                 room: () => web.window.innerWidth - 190.0,
                 onConfirm: (typed) {
                   book.foods.add(PlanFood(id: PlanBook.newId(), match: match.id, name: typed.trim()));
+                  note('food', {..._matchArgs(match), 'name': typed.trim()});
                   changed();
                   draw();
                 },
@@ -821,14 +932,18 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
               ..time = f.time.value
               ..place = f.place.value.trim()
               ..round = _roundOf(round);
+            note('editMatch', _matchArgs(match));
             _editingTerm = null;
             changed();
             draw();
           }),
           deleteLink(tr('Delete match'), tr('Delete the match of {day}?', {'day': _day(term.start)}),
-              () => book
-                ..matches.removeWhere((m) => m.id == match.id)
-                ..foods.removeWhere((f) => f.match == match.id)),
+              () {
+            note('deleteMatch', _matchArgs(match));
+            book
+              ..matches.removeWhere((m) => m.id == match.id)
+              ..foods.removeWhere((f) => f.match == match.id);
+          }),
         ]);
       }
       final once = slot?.only;
@@ -847,12 +962,15 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
               ..weekday = day.weekday
               ..time = f.time.value
               ..place = f.place.value.trim();
+            note('editTraining', {'at': _iso(f.date.value, f.time.value)});
             _editingTerm = null;
             changed();
             draw();
           }),
-          deleteLink(tr('Delete training'), tr('Delete the training of {day}?', {'day': _day(term.start)}),
-              () => book.slots.removeWhere((s) => s.id == slot.id)),
+          deleteLink(tr('Delete training'), tr('Delete the training of {day}?', {'day': _day(term.start)}), () {
+            note('deleteTraining', {'at': term.start.toIso8601String()});
+            book.slots.removeWhere((s) => s.id == slot.id);
+          }),
         ]);
       }
       if (slot != null) {
@@ -868,6 +986,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
               ..weekday = f.day()
               ..time = f.time.value
               ..place = f.place.value.trim();
+            note('editWeekly', {'weekday': '${f.day()}', 'time': f.time.value});
             _editingTerm = null;
             changed();
             draw();
@@ -875,8 +994,10 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
           deleteLink(
               tr('Delete training'),
               tr('Delete the training on {day} at {time}? It is gone from every week.',
-                  {'day': _dayName(slot.weekday), 'time': slot.time}),
-              () => book.slots.removeWhere((s) => s.id == slot.id)),
+                  {'day': _dayName(slot.weekday), 'time': slot.time}), () {
+            note('deleteWeekly', {'weekday': '${slot.weekday}', 'time': slot.time});
+            book.slots.removeWhere((s) => s.id == slot.id);
+          }),
         ]);
       }
       return el('div');
@@ -951,6 +1072,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
                 cls: 'plan-vote plan-vote-counted${coming ? ' on' : ''}',
                 attrs: {'aria-pressed': '$coming'}, onPressed: (_) {
               book.vote(term.key, mine.id, coming ? PlanVote.no : PlanVote.yes);
+              note('vote', {'at': term.start.toIso8601String(), 'answer': (coming ? PlanVote.no : PlanVote.yes).code});
               changed();
               draw();
             })
@@ -1000,6 +1122,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
                 cls: 'plan-vote plan-vote-counted${my == vote ? ' on' : ''}',
                 attrs: {'aria-pressed': '${my == vote}'}, onPressed: (_) {
               book.vote(term.key, mine.id, vote);
+              note('vote', {'at': term.start.toIso8601String(), 'answer': vote.code, if (term.match) 'match': '1'});
               changed();
               draw();
             })
@@ -1182,6 +1305,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
               room: () => web.window.innerWidth - 170.0,
               onConfirm: (typed) {
                 book.places.add(PlanPlace(id: PlanBook.newId(), name: typed.trim()));
+                note('addPlace', {'name': typed.trim()});
                 changed();
                 draw();
               },
@@ -1196,6 +1320,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
                     book.times
                       ..add(time.value)
                       ..sort();
+                    note('addTime', {'time': time.value});
                     changed();
                   }
                   draw();
@@ -1215,6 +1340,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
         monday == thisMonday ? tr('No training this week') : tr('No training next week'), book.noTrainingIn(monday),
         (on) {
       book.setNoTraining(monday, on);
+      note(on ? 'noTraining' : 'training', {'week': planDate(monday)});
       changed();
       draw();
     });
@@ -1257,6 +1383,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
                 : tr('Create a training on {day} at {time}, {place}?',
                     {'day': _day(best.day), 'time': best.time, 'place': place}), () {
           book.addOnce(best.day, best.time, place);
+          note('addTraining', {'at': _iso(planDate(best.day), best.time)});
           changed();
           draw();
         }, note: tr('All the details can be changed later.'));
@@ -1342,6 +1469,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
         if (keep && book.hasName(typed, except: m)) {
           ctx.toast(tr('{name} is already in it.', {'name': typed}));
         } else if (keep && typed.isNotEmpty && typed != m.name) {
+          note('rename', {'from': m.name, 'to': typed});
           m.name = typed;
           changed();
         }
@@ -1424,6 +1552,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
           final typed = int.tryParse(box.value.replaceAll(RegExp(r'[^0-9]'), ''));
           if (typed != null) {
             book.setCount(m, part, typed);
+            note('count', {'member': m.name});
             changed();
           }
           show();
@@ -1463,6 +1592,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
                   club
                       ? tr('Do you want to throw {name} out of the club?', {'name': m.name})
                       : tr('Do you want to throw {name} out of the Plan?', {'name': m.name}), () {
+                note('remove', {'member': m.name});
                 book.members.removeWhere((x) => x.id == m.id);
                 changed();
                 draw();
@@ -1499,6 +1629,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
             return;
           }
           book.add(typed);
+          note('add', {'member': typed.trim()});
           changed();
           draw();
         },
@@ -1607,6 +1738,11 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
           ..append(el('div', cls: 'plan-corner', children: [
             button(tr('Confirm'), cls: 'cta plan-add-btn', onPressed: (_) {
               book.confirm(term.key, came);
+              note('came', {
+                'at': term.start.toIso8601String(),
+                if (term.match) 'match': '1',
+                'names': [for (final m in byName) if (came.contains(m.id)) m.name].join(', '),
+              });
               _fixingHistory.remove(term.key);
               changed();
               draw();
@@ -1648,6 +1784,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
                     ? tr('Delete the match of {day} from the history?', {'day': day})
                     : tr('Delete the training of {day} from the history?', {'day': day}), () {
               book.removed.add(term.key);
+              note('historyDelete', {'at': term.start.toIso8601String(), if (term.match) 'match': '1'});
               changed();
               draw();
             });
@@ -1656,6 +1793,13 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
         ..append(box);
       if (open) box.append(details());
     }
+
+    // At the very foot: the log of changes - who did what (each vote, each
+    // training or match added, changed or deleted, who came ...) and when,
+    // by day.
+    final logPart = el('div', cls: 'felga-part felga-log-part plan-log-part');
+    drawChangeLog(logPart, book.log, _planLogText, _planLogOpen, title: tr('Log change'));
+    body.append(logPart);
   };
 
   // What another phone changed comes in - checked at once and every 5 s -
@@ -1731,7 +1875,9 @@ Future<void> planMoveHere(String id, String name, String player) async {
   _write(_meKey, me);
   final book = PlanBook.fromJson(_read(entry.storageKey));
   final target = book.members.where((m) => m.name == name && m.uid != me).firstOrNull;
+  final who = book.memberOf(me)?.name ?? player;
   if (target == null || !book.moveTo(target.id, me)) return;
+  book.note(who, 'moved', {'member': name});
   _write(entry.storageKey, book.toJson());
   if (_bookId == entry.id) _book = book;
   unawaited(_sync(entry, player));
@@ -1796,6 +1942,7 @@ void planToldPasswordChanged(String id, String player) {
   final mine = _mine(book, player);
   if (mine == null) return;
   book.passwordBy = PlanMark(mine.id, DateTime.now().millisecondsSinceEpoch);
+  book.note(mine.name, 'password');
   _write(entry.storageKey, book.toJson());
   if (_bookId == entry.id) _book = book;
   _syncSoon();
@@ -1836,6 +1983,7 @@ void _leave(ViewContext ctx, PlanEntry entry) {
       if (at == null) return;
       final book = PlanBook.fromJson(online.book);
       final me = await remote.me();
+      if (book.memberOf(me) case final gone?) book.note(gone.name, 'leave');
       book.members.removeWhere((m) => m.uid == me);
       await syncFelga(remote, at, online.withNow(book: book.toJson()), kind: planKind);
     } on Object {

@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
-import '../felga/felga_ledger.dart' show nameOrder;
+import '../felga/felga_ledger.dart' show FelgaLogEntry, nameOrder;
 import '../felga/felga_online.dart';
 import '../storage/read_each.dart';
 
@@ -157,7 +157,9 @@ class PlanBook {
     Map<String, PlanMark>? noTraining,
     this.pollWeek,
     this.passwordBy,
+    List<FelgaLogEntry>? log,
   })  : places = places ?? [],
+        log = log ?? [],
         noTraining = noTraining ?? {},
         foods = foods ?? [],
         times = times ?? [],
@@ -220,6 +222,21 @@ class PlanBook {
   /// Who changed the club's password last (their member id) and when: the
   /// push job tells everyone else once ([PlanBook.announced] `pw:<at>`).
   PlanMark? passwordBy;
+
+  /// What was done in it, by whom and when ("History of changes"): each
+  /// vote, each training or match added, changed or deleted, who came, a
+  /// name added or thrown out... The newest [logKept] are kept.
+  final List<FelgaLogEntry> log;
+
+  static const int logKept = 1000;
+
+  /// [who] did [what] (with [args]) now: a line in the log.
+  void note(String who, String what, [Map<String, String> args = const {}]) {
+    final at = DateTime.now();
+    log.add(FelgaLogEntry(
+        id: '${at.microsecondsSinceEpoch}-${math.Random().nextInt(1 << 30)}', at: at, who: who, what: what, args: args));
+    if (log.length > logKept) log.removeRange(0, log.length - logKept);
+  }
 
   /// The week the training is agreed for: next week, if that is what was
   /// picked; otherwise this one (an old pick of a week gone by too).
@@ -736,6 +753,11 @@ class PlanBook {
         if (passwordBy != null) 'passwordBy': [passwordBy!.value, passwordBy!.at],
         if (noTraining.isNotEmpty)
           'noTraining': {for (final MapEntry(key: week, value: mark) in noTraining.entries) week: [mark.value, mark.at]},
+        if (log.isNotEmpty)
+          'log': [
+            for (final e in log)
+              {'id': e.id, 'at': e.at.millisecondsSinceEpoch, 'who': e.who, 'what': e.what, if (e.args.isNotEmpty) 'args': e.args},
+          ],
       });
 
   static Map<String, Object?> _marksJson(Map<String, Map<String, PlanMark>> marks) => {
@@ -812,6 +834,15 @@ class PlanBook {
           for (final MapEntry(key: week, value: mark) in (readAs<Map<String, Object?>>(data['noTraining']) ?? const {}).entries)
             if (mark case [final value, final num at]) week: PlanMark('$value', at.toInt()),
         },
+        log: readEach(
+            data['log'],
+            (e) => FelgaLogEntry(
+                  id: e['id'] as String,
+                  at: DateTime.fromMillisecondsSinceEpoch((e['at'] as num).toInt()),
+                  who: readAs<String>(e['who']) ?? '',
+                  what: readAs<String>(e['what']) ?? '',
+                  args: readAs<Map<String, Object?>>(e['args'])?.map((k, v) => MapEntry(k, '$v')),
+                )),
       );
     } on Object {
       return PlanBook();
@@ -873,6 +904,12 @@ class PlanBook {
     final by = mine.passwordBy;
     if (by != null && (out.passwordBy == null || by.at > out.passwordBy!.at)) out.passwordBy = by;
     if (mine.password != base.password) out.password = mine.password;
+    // The log: every line of both, each once, by the time it was made.
+    final known = {for (final e in base.log) e.id, for (final e in out.log) e.id};
+    out.log
+      ..addAll([for (final e in mine.log) if (!known.contains(e.id)) e])
+      ..sort((a, b) => a.at.compareTo(b.at));
+    if (out.log.length > logKept) out.log.removeRange(0, out.log.length - logKept);
     out.oneEach();
     return out;
   }

@@ -940,11 +940,20 @@ final Map<String, bool> _logOpen = {};
 /// "Log change": under its arrow and title, a line for each day (the latest
 /// first, today's open) that opens what was done on it - the time, who and
 /// what - the latest first.
-void _drawLog(web.HTMLElement into, FelgaLedger ledger) {
+void _drawLog(web.HTMLElement into, FelgaLedger ledger) =>
+    drawChangeLog(into, ledger.log, _logText, _logOpen, title: tr('Log change'));
+
+/// A log of changes ([log]) drawn into [into]: under its arrow and [title],
+/// a line for each day (the latest first, today's open unless [open] says
+/// otherwise) that opens what was done on it - the time and [text] of each
+/// line, the latest first. The Felgalizacija's and the Plan's.
+void drawChangeLog(web.HTMLElement into, List<FelgaLogEntry> log, String Function(FelgaLogEntry entry) text,
+    Map<String, bool> open,
+    {required String title}) {
   into.textContent = '';
-  if (ledger.log.isEmpty) return;
+  if (log.isEmpty) return;
   final byDay = <String, List<FelgaLogEntry>>{};
-  for (final entry in ledger.log.reversed) {
+  for (final entry in log.reversed) {
     (byDay[felgaDate(entry.at)] ??= []).add(entry);
   }
   final today = felgaDate(DateTime.now());
@@ -956,33 +965,33 @@ void _drawLog(web.HTMLElement into, FelgaLedger ledger) {
           for (final entry in lines)
             el('p', cls: 'felga-log-line', children: [
               el('span', cls: 'felga-log-time', text: '${two(entry.at.hour)}:${two(entry.at.minute)}'),
-              el('span', cls: 'felga-log-text', text: _logText(entry)),
+              el('span', cls: 'felga-log-text', text: text(entry)),
             ]),
         ]);
-    web.HTMLElement? shown = (_logOpen[date] ?? date == today) ? body() : null;
+    web.HTMLElement? shown = (open[date] ?? date == today) ? body() : null;
     late final web.HTMLButtonElement head;
     head = button(date, cls: 'felga-reset-link', attrs: {'aria-expanded': '${shown != null}'}, onPressed: (_) {
       final was = shown;
       if (was == null) {
-        _logOpen[date] = true;
+        open[date] = true;
         final opened = body();
         shown = opened;
         day.append(opened);
         _slideOpen(opened);
       } else {
-        _logOpen[date] = false;
+        open[date] = false;
         shown = null;
         _slideShut(was);
       }
       head.setAttribute('aria-expanded', '${shown != null}');
     });
     day.append(head);
-    if (shown case final open?) day.append(open);
+    if (shown case final body?) day.append(body);
     list.append(day);
   }
   into
     ..append(_arrow())
-    ..append(el('h3', cls: 'felga-title', text: tr('Log change')))
+    ..append(el('h3', cls: 'felga-title', text: title))
     ..append(list);
 }
 
