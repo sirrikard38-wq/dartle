@@ -2292,7 +2292,7 @@ body.money-pad-open { padding-bottom: 240px; }
    on it, and "Reroll" under it. */
 .cd-rolled { padding: 0; }
 .cd-roll-dart { --dart-w: 72px; margin: 6px 0 10px; }
-.cd-setup .cd-reroll { margin: 0; min-width: 160px; height: 46px; }
+.cd-setup .cd-reroll { margin: 0; min-width: 160px; height: 46px; padding: 0 20px; }
 .cd-wheels { gap: 4px; margin: 0; }
 .cd-wheel { display: flex; flex-direction: column; align-items: center; }
 .cd-wheel-unit { min-height: 1.2em; color: var(--muted); font-size: 0.75rem; letter-spacing: 0.08em; }

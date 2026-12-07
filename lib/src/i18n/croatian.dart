@@ -548,6 +548,6 @@ const Map<String, String> croatian = {
   'End the training?': 'Završiti trening?',
   "Don't ask again": 'Ne pitaj više',
   'Restart the round': 'Runda ispočetka',
-  'Reroll': 'Izvuci drugi',
+  'Reroll': 'Nasumični segment',
   'Confirm the segment': 'Potvrdi segment',
 };
