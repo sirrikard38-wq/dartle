@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:web/web.dart' as web;
 
+import 'view_context.dart';
+
 /// Tiny DOM builder so view code reads declaratively.
 web.HTMLElement el(
   String tag, {
@@ -111,9 +113,12 @@ void pressThen(web.HTMLElement pressed, void Function() go) {
     return;
   }
   pressed.classList.add('pressed');
+  // Another screen came meanwhile (another button, the phone's back): not
+  // this one after all.
+  final at = screenSerial;
   Timer(const Duration(milliseconds: 140), () {
     pressed.classList.remove('pressed');
-    go();
+    if (screenSerial == at) go();
   });
 }
 

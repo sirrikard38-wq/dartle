@@ -22,6 +22,7 @@ import 'swipes.dart';
 import 'to_top.dart';
 import 'tutorial_screen.dart';
 import 'update_reload.dart';
+import 'screen_overlays.dart';
 import 'view_context.dart';
 import 'welcome_screen.dart';
 
@@ -198,6 +199,15 @@ class DartleApp {
     if (screenChanged) {
       if (!backHome) screen.classList.add('enter');
       closeModal();
+      // The messages and Undo bars of the screen left go with it ("No
+      // checkout!" pressed, then straight back to the menu: not there on
+      // the menu).
+      screenSerial++;
+      dropOverlaysOfOtherScreens();
+      // A number half typed on the screen left is not typed on the next one.
+      _digitTimer?.cancel();
+      _digits = '';
+      if (_topToast != null && !_topToast!.isConnected) _topToast = null;
     }
     _lastScreen = screenKey;
 
@@ -440,8 +450,13 @@ class DartleApp {
       _topToast = toast;
     }
     web.document.body!.appendChild(toast);
-    // Next frame, so that it fades in.
-    Timer(const Duration(milliseconds: 16), () => toast.classList.add('show'));
+    // Next frame, so that it fades in. Only then is it the screen's showing
+    // ([bindToScreen]): a message given just before another screen comes
+    // ("You left the Plan", then the menu) is the new screen's.
+    Timer(const Duration(milliseconds: 16), () {
+      bindToScreen(toast);
+      toast.classList.add('show');
+    });
     // Added to / removed from favorites: half as long as other messages; then
     // it fades out (450 ms) and goes.
     Timer(Duration(milliseconds: low ? 900 : 1800), () {

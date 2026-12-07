@@ -1380,7 +1380,9 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
         missed.textContent = '';
         final off = book.noTrainingIn(monday);
         stage.classList.toggle('missed', off);
+        final here = ctx.here();
         await playDartShot(stage);
+        if (!here()) return; // left the Plan while the dart flew: asked nothing
         stage.classList
           ..remove('shooting')
           ..remove('stuck');
@@ -1624,8 +1626,9 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
                 // so the old one lets nobody back in (the others stay in and
                 // see the new one; their phone drops the Plan).
                 if (m.uid != null) {
+                  final here = ctx.here();
                   clubChangePassword(ctx, planId: entry.id).then((next) {
-                    if (next != null) ctx.toast(tr('Password changed'));
+                    if (next != null && here()) ctx.toast(tr('Password changed'));
                   });
                 }
               });
@@ -1927,6 +1930,7 @@ web.HTMLElement? planNotifications(PlanEntry entry, String player) {
 /// A new password for the Plan [id]: online the old one leads nowhere, the
 /// members stay in. Null when it cannot be changed now.
 Future<String?> _changePassword(ViewContext ctx, String id, {String? to}) async {
+  final here = ctx.here();
   final entry = planList().where((e) => e.id == id).firstOrNull;
   if (entry == null) return null;
   final next = to ?? felgaNewPassword();
@@ -1939,7 +1943,7 @@ Future<String?> _changePassword(ViewContext ctx, String id, {String? to}) async 
         throw StateError('not moved');
       }
     } on Object {
-      ctx.toast(tr('The Plan could not be reached: try again.'));
+      if (here()) ctx.toast(tr('The Plan could not be reached: try again.'));
       return null;
     }
   }
@@ -2244,6 +2248,7 @@ web.HTMLElement? _pushLine(PlanEntry entry) {
       turnOn = button(tr('Turn on notifications'), cls: 'cta secondary plan-push-btn', focusKey: 'plan-push',
           onPressed: (_) async {
         turnOn.disabled = true;
+        final here = _ctx?.here();
         final now = await pushTurnOn();
         switch (now) {
           case PushState.on:
@@ -2253,7 +2258,7 @@ web.HTMLElement? _pushLine(PlanEntry entry) {
             say(tr('Notifications are blocked on this phone: allow them for Dartle in its settings.'));
           default:
             turnOn.disabled = false;
-            _ctx?.toast(tr('Notifications could not be turned on: try again.'));
+            if (here?.call() ?? false) _ctx?.toast(tr('Notifications could not be turned on: try again.'));
         }
       });
       line.append(turnOn);

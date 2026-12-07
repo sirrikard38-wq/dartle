@@ -406,7 +406,11 @@ List<web.Node> _rollPart() {
   Future<void> go() async {
     if (flying) return;
     flying = true;
+    final here = _ctx?.here();
     await playDartShot(stage);
+    // Gone back to the round (or left Countdown) while the dart flew: no
+    // new round.
+    if (!(here?.call() ?? false) || _editing != _Edit.segment) return;
     _chosen = _rolled;
     _kindsSet = {..._draftKinds};
     _editing = null;

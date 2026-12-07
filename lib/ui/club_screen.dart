@@ -50,10 +50,11 @@ void clubLink(ViewContext ctx, String planId) {
   void linkTo(FelgaEntry felga) {
     final name = felga.name.isEmpty ? 'Felgalizacija' : felga.name;
     felgaAsk(tr('Make the Plan and the Felgalizacija {name} one club?', {'name': name}), () async {
+      final here = ctx.here();
       final done = await planChangePassword(ctx, planId, to: felga.password);
       if (done == null) return;
       ctx.rerender();
-      ctx.toast(tr('One club now: one password for both'));
+      if (here()) ctx.toast(tr('One club now: one password for both'));
     }, note: tr('The Plan gets the password of the Felgalizacija.'));
   }
 
@@ -232,7 +233,9 @@ Future<void> clubFollowFelga(ViewContext ctx, String planId, {required bool Func
   final pick = felga.mine ? null : felga.names.where((n) => mine.contains(n.trim().toLowerCase())).firstOrNull;
   if (!felga.mine && pick == null && (mine.isEmpty || mine.any(felga.barred.contains))) return;
   felga.join(pick);
-  if (onMenu()) ctx.rerender();
+  // Said on the menu only (not on a page gone to meanwhile).
+  if (!onMenu()) return;
+  ctx.rerender();
   ctx.toast(tr("The club's Felgalizacija added"));
 }
 
@@ -269,10 +272,14 @@ void _bringIntoSight(web.HTMLElement element) {
 /// it is known whether a club has the password, is waited for before
 /// anything is asked (the dart hits, or misses - and then says so itself).
 Future<void> joinClub(ViewContext ctx, String password, {Future<void> Function(bool found)? aim}) async {
+  // Left the menu while the club was looked for (or the dart flew): nothing
+  // asked or said on the screen gone to.
+  final here = ctx.here();
   final hasPlan = planList().any((e) => e.password == password);
   final hasFelga = felgaList().any((e) => e.password == password);
   if (hasPlan && hasFelga) {
     await aim?.call(true);
+    if (!here()) return;
     _alreadyMember(ctx, password);
     return;
   }
@@ -281,13 +288,14 @@ Future<void> joinClub(ViewContext ctx, String password, {Future<void> Function(b
     if (!hasPlan) plan = await planFind(ctx, password);
     if (!hasFelga) felga = await felgaFind(ctx, password);
   } on Object {
-    ctx.toast(tr('The club could not be reached: try again.'));
+    if (here()) ctx.toast(tr('The club could not be reached: try again.'));
     return;
   }
+  if (!here()) return;
   if (plan == null && felga == null) {
     if (hasPlan || hasFelga) {
       await aim?.call(true);
-      _alreadyMember(ctx, password);
+      if (here()) _alreadyMember(ctx, password);
     } else if (aim != null) {
       await aim(false);
     } else {
@@ -296,6 +304,7 @@ Future<void> joinClub(ViewContext ctx, String password, {Future<void> Function(b
     return;
   }
   await aim?.call(true);
+  if (!here()) return;
   final parts = <(ClubPart, String)>[
     if (plan != null) (plan, tr('Are you one of the members of the Plan?')),
     if (felga != null) (felga, tr('Are you one of the members of the Felgalizacija?')),
@@ -395,8 +404,9 @@ Future<void> clubThrowOut(ViewContext ctx, String password,
     {required String name, String? uid, String? planId, String? felgaId}) async {
   felgaThrowOut(password, name: name, uid: uid);
   planThrowOut(password, name: name, uid: uid);
+  final here = ctx.here();
   final next = await clubChangePassword(ctx, planId: planId, felgaId: felgaId);
-  if (next != null) ctx.toast(tr('Password changed'));
+  if (next != null && here()) ctx.toast(tr('Password changed'));
 }
 
 /// The club's box ([clubHead]) open in the menu, and the club being renamed
@@ -488,6 +498,7 @@ web.HTMLElement clubHead(ViewContext ctx, {required String password, required St
       felgaAsk(tr('Change the password of the club?'), () async {
         changing = true;
         final p = plan();
+        final here = ctx.here();
         final next = await clubChangePassword(ctx, planId: p?.id, felgaId: p == null ? felga()?.id : null);
         changing = false;
         if (next == null) return;
@@ -495,7 +506,7 @@ web.HTMLElement clubHead(ViewContext ctx, {required String password, required St
         now = next;
         _boxOpen = next;
         shown.textContent = next;
-        ctx.toast(tr('Password changed'));
+        if (here()) ctx.toast(tr('Password changed'));
       }, note: tr('It changes for every member of the club.'));
     });
     final p = plan();
@@ -511,10 +522,11 @@ web.HTMLElement clubHead(ViewContext ctx, {required String password, required St
               tr('Yes'),
               () async {
                 final player = ctx.game.playerName;
+                final here = ctx.here();
                 if (p != null) await planMoveHere(p.id, name, player);
                 if (f != null) await felgaMoveHere(f.id, name, player);
                 ctx.rerender();
-                ctx.toast(tr('You are {name} again', {'name': name}));
+                if (here()) ctx.toast(tr('You are {name} again', {'name': name}));
                 backupSoon(ctx, const Duration(milliseconds: 300));
               }
             ),

@@ -2,6 +2,10 @@ import 'dart:math' as math;
 
 import '../dartle.dart';
 
+/// Which screen shows: one more every time another one comes - a menu page,
+/// a checkout, its answer (app.dart).
+int screenSerial = 0;
+
 /// The pages shown while the game phase is `menu` (i.e. away from a checkout).
 enum MenuPage { welcome, home, countdown, favorites, tutorial, plan, felga }
 
@@ -14,6 +18,15 @@ class ViewContext {
     required this.keepFocus,
     required this.toast,
   });
+
+  /// Whether the screen showing when this was asked still shows: a dart's
+  /// flight, a wait for the internet... over, what it was for is done only
+  /// on that screen - never later on another one the player went to
+  /// meanwhile.
+  bool Function() here() {
+    final at = screenSerial;
+    return () => screenSerial == at;
+  }
 
   final GameController game;
   final void Function() rerender;

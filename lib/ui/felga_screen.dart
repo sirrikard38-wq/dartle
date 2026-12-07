@@ -15,6 +15,7 @@ import 'online_setup.dart';
 import 'plan_screen.dart';
 import 'sound.dart';
 import 'swipes.dart';
+import 'screen_overlays.dart';
 import 'view_context.dart';
 import 'club_screen.dart';
 
@@ -740,8 +741,9 @@ web.HTMLElement buildFelgaScreen(ViewContext ctx) {
                 }
                 // Someone thrown out: a new password, so the old one lets
                 // nobody back in (the others stay in and see the new one).
+                final here = ctx.here();
                 clubChangePassword(ctx, felgaId: _open.id).then((next) {
-                  if (next != null) ctx.toast(tr('Password changed'));
+                  if (next != null && here()) ctx.toast(tr('Password changed'));
                 });
               });
             })
@@ -1155,6 +1157,7 @@ final Set<String> _leavingPasswords = {};
 /// nowhere, the members stay in); the new one, or null when it cannot be
 /// changed now ("could not be reached").
 Future<String?> _changePassword(ViewContext ctx, String id, {String? to}) async {
+  final here = ctx.here();
   var entry = felgaList().where((e) => e.id == id).firstOrNull;
   if (entry == null) return null;
   final next = to ?? _newPassword();
@@ -1171,7 +1174,7 @@ Future<String?> _changePassword(ViewContext ctx, String id, {String? to}) async 
         throw const OnlineException('password not moved');
       }
     } on Object {
-      ctx.toast(tr('The Felgalizacija could not be reached: try again.'));
+      if (here()) ctx.toast(tr('The Felgalizacija could not be reached: try again.'));
       return null;
     }
   }
@@ -1209,7 +1212,11 @@ void _undoBar(String message, void Function() undo, {Duration lasts = const Dura
       undo();
     }));
   web.document.body!.append(bar);
-  Timer(const Duration(milliseconds: 16), () => bar.classList.add('show'));
+  // The screen's showing: going to another screen, it goes with this one.
+  Timer(const Duration(milliseconds: 16), () {
+    bindToScreen(bar);
+    bar.classList.add('show');
+  });
   timer = Timer(lasts, gone);
 }
 
@@ -1265,6 +1272,7 @@ class _MoneyPad {
     _apply = apply;
     final pad = _pad;
     if (!pad.isConnected) web.document.body!.append(pad);
+    bindToScreen(pad); // another screen: the keys go with this one at once
     // Next frame, so that it slides up.
     Timer.run(() {
       pad.classList.add('open');
@@ -1674,9 +1682,13 @@ _NameLine _nameLine({
       return;
     }
     line.classList.add('shot');
+    // Gone to another screen while the dart flew: nothing done there.
+    final at = screenSerial;
     Timer(const Duration(milliseconds: dartFlightMs), () {
       line.classList.add('stuck');
-      Timer(const Duration(milliseconds: dartWiggleMs), () => onConfirm(typed));
+      Timer(const Duration(milliseconds: dartWiggleMs), () {
+        if (screenSerial == at) onConfirm(typed);
+      });
     });
   }
 
@@ -2059,6 +2071,7 @@ void _goInFireworks(web.HTMLElement line, void Function() gone) {
       for (final x in const [12, 50, 88]) el('span', cls: 'felga-line-burst', attrs: {'style': 'left: $x%'}, children: [_sparks()]),
     ]);
     web.document.body!.append(sky);
+    bindToScreen(sky); // another screen: the sparks go with this one
     Timer(const Duration(milliseconds: 1600), () => sky.remove());
   }
   Timer(Duration(milliseconds: calm ? 0 : 700), () {
