@@ -2404,13 +2404,16 @@ body.money-pad-open { padding-bottom: 240px; }
 .cd-startin-label { margin: 0; font-size: 1.1rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--fg); }
 .cd-startin-count {
   margin: 4px 0 0; font-size: 7.5rem; font-weight: 800; line-height: 1; color: var(--fg); font-variant-numeric: tabular-nums;
-  animation: cd-pop 950ms ease-out both;
+  /* One whole second, set to the clock (a negative delay, see
+     _startInCount): it pops in, then shrinks and fades without a stop, and
+     is gone just as the next comes - never standing still in between. */
+  animation: cd-pop 1000ms linear both;
 }
 @keyframes cd-pop {
-  0% { transform: scale(1.7); opacity: 0; }
-  22% { transform: scale(1); opacity: 1; }
-  80% { opacity: 1; }
-  100% { transform: scale(0.92); opacity: 0.35; }
+  0% { transform: scale(1.7); opacity: 0; animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); }
+  20% { transform: scale(1); opacity: 1; animation-timing-function: linear; }
+  65% { opacity: 1; animation-timing-function: linear; }
+  100% { transform: scale(0.8); opacity: 0; }
 }
 .cd-today { margin-top: 6px !important; color: var(--muted); font-size: 0.85rem; }
 .cd-results p, .cd-next p { margin: 0; }

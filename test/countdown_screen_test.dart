@@ -271,4 +271,11 @@ void main() {
     expect(back, contains('if (_game.phase != phase || _page != page || _overRound != overRound) {'));
     expect(back, contains('if (overRound) return countdownBack();'));
   });
+
+  test('"Start in": each number one smooth second set to the clock, never standing still', () {
+    expect(css, contains('animation: cd-pop 1000ms linear both;'));
+    expect(css, contains('100% { transform: scale(0.8); opacity: 0; }'));
+    expect(css, isNot(contains('cd-pop 950ms')));
+    expect(screen, contains("number.style.animationDelay = '-\${into}ms';"));
+  });
 }

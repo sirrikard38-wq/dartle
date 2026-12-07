@@ -772,7 +772,17 @@ web.HTMLElement _startInView(int count) => el('div', cls: 'cd-startin', attrs: {
       _startInCount(count),
     ]);
 
-web.HTMLElement _startInCount(int count) => el('p', cls: 'cd-startin-count', text: '$count');
+/// The number of "Start in", its pop set to the clock: put up a little late
+/// (the screen looks every 100 ms), it starts as far in as the second is.
+web.HTMLElement _startInCount(int count) {
+  final number = el('p', cls: 'cd-startin-count', text: '$count');
+  final until = _startInUntil;
+  if (until != null) {
+    final into = (1000 - until.difference(DateTime.now()).inMilliseconds % 1000) % 1000;
+    number.style.animationDelay = '-${into}ms';
+  }
+  return number;
+}
 
 int _startInLeft() => max(1, (_startInUntil!.difference(DateTime.now()).inMilliseconds / 1000).ceil());
 
