@@ -335,6 +335,7 @@ void _confirm(void Function()? bad) {
   }
   if (editing == _Edit.segment) {
     _editing = null;
+    _keepPlayed();
     return _start(newTarget: true, startIn: true);
   }
   final changed = _draftSeconds != _secondsSet;
@@ -343,11 +344,12 @@ void _confirm(void Function()? bad) {
   if (!changed) return countdownBack();
   showModal(title: tr('Time'), showTitle: false, body: [
     modalLine(tr('The new time counts from the next round. Start a new round with it now? '
-        'The round now will not be kept.')),
+        'The time played so far still counts for today.')),
     el('div', cls: 'felga-ask', children: [
       button(tr('Yes'), cls: 'cta', onPressed: (_) {
         closeModal();
         _editing = null;
+        _keepPlayed();
         _start(newTarget: _step == _Step.rest, startIn: true);
       }),
       button(tr('No'), cls: 'cta secondary', onPressed: (_) {
@@ -760,7 +762,7 @@ web.HTMLElement _links() => el('div', cls: 'cd-links', children: [
       button(tr('Time'), cls: 'cd-small', focusKey: 'cd-new-time', onPressed: (_) => _edit(time: true)),
       button(tr('Segment'), cls: 'cd-small', focusKey: 'cd-new-segment', onPressed: (_) => _edit(time: false)),
       button(tr('Restart'), cls: 'cd-small', focusKey: 'cd-again', onPressed: (_) => _askRestart()),
-      button(tr('End'), cls: 'cd-small cd-end', focusKey: 'cd-end', onPressed: (_) => _end()),
+      button(tr('End'), cls: 'cd-small cd-end', focusKey: 'cd-end', onPressed: (_) => _askEnd()),
     ]);
 
 /// "Start in" over the round: the word and the number, big, in the middle
@@ -899,14 +901,7 @@ void _keepAwake() {
 /// "End": the training is over. A round being played is kept for the time
 /// it ran (a second at least); the clock stops and today's summary shows.
 void _end() {
-  if (_step == _Step.running && _target != null) {
-    final ran = (_roundSeconds - _leftNow()).floor();
-    if (ran >= 1) {
-      final archive = _archive()
-        ..add(_player, CountdownRound(label: _target!.label, hits: _hits, seconds: ran, at: DateTime.now()));
-      _write(countdownArchiveKey, archive.toJson());
-    }
-  }
+  _keepPlayed();
   _stop();
   _dropLive();
   _step = _Step.done;
@@ -964,24 +959,76 @@ web.HTMLElement _done() {
 /// in" 5 to 1 first, as back from a new time or segment.
 void _askRestart() {
   if (_startInUntil != null) return;
+  _ask(
+      'restart',
+      tr('Restart'),
+      _step == _Step.rest
+          ? tr('Play this segment again from the full time?')
+          : tr('Restart this segment from the full time? The time played so far still counts for today.'), () {
+    _keepPlayed();
+    _start(newTarget: false, startIn: true);
+  });
+}
+
+/// "End" pressed: asked first (a press by mistake ends nothing), then the
+/// training is over and today's summary shows.
+void _askEnd() {
+  if (_startInUntil != null) return;
+  _ask('end', tr('End'), tr('End the training?'), _end);
+}
+
+/// What Restart and End are no longer asked about ([_ask]'s box ticked).
+const String countdownNoAskKey = 'dartle.countdown-no-ask.v1';
+
+Set<String> _noAsk() {
+  try {
+    return {...(jsonDecode(_read(countdownNoAskKey) ?? '[]') as List<Object?>).whereType<String>()};
+  } on Object {
+    return {};
+  }
+}
+
+/// A question of Countdown ([what]: Restart, End) with Yes and No and no X,
+/// the clock standing meanwhile; under the answers a box "Don't ask again":
+/// ticked when Yes is pressed, [yes] is done at once from then on. No (or a
+/// press around it) and the round goes on, "Start in" 5 to 1 first.
+void _ask(String what, String title, String question, void Function() yes) {
+  if (_noAsk().contains(what)) return yes();
   _freeze();
+  var answered = false;
+  final box = el('input', attrs: {'type': 'checkbox'}) as web.HTMLInputElement;
   showModal(
-      title: tr('Restart'),
+      title: title,
       showTitle: false,
+      closable: false,
       onClose: () {
+        if (answered) return;
         _beginStartIn();
         _redraw();
       },
       body: [
-        modalLine(_step == _Step.rest
-            ? tr('Play this segment again from the full time?')
-            : tr('Restart this segment from the full time? The hits so far are not kept.')),
+        modalLine(question)..classList.add('felga-ask-centered'),
         el('div', cls: 'felga-ask', children: [
           button(tr('Yes'), cls: 'cta', onPressed: (_) {
+            answered = true;
+            if (box.checked) _write(countdownNoAskKey, jsonEncode([..._noAsk(), what]));
             closeModal();
-            _start(newTarget: false, startIn: true);
+            yes();
           }),
           button(tr('No'), cls: 'cta secondary', onPressed: (_) => closeModal()),
         ]),
+        el('label', cls: 'plan-check cd-no-ask', children: [box, el('span', text: tr("Don't ask again"))]),
       ]);
+}
+
+/// The round being played left before its time is up (Restart, a new time
+/// or segment, End): what was played of it is kept as a round of its own,
+/// so its time still counts for today.
+void _keepPlayed() {
+  if (_step != _Step.running || _target == null) return;
+  final ran = (_roundSeconds - _leftNow()).floor();
+  if (ran < 1) return;
+  final archive = _archive()
+    ..add(_player, CountdownRound(label: _target!.label, hits: _hits, seconds: ran, at: DateTime.now()));
+  _write(countdownArchiveKey, archive.toJson());
 }

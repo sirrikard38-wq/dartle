@@ -25,9 +25,15 @@ void closeModal() {
 /// corner, a press on the dark area around it, or Escape. It lives on the page
 /// itself, so the screen behind it can redraw without losing it. With
 /// [showTitle] false the title is not drawn (screen readers still hear it).
-/// [onClose] runs once when it closes, however it closes.
+/// [onClose] runs once when it closes, however it closes. With [closable]
+/// false it has no X: a question answered only by its own buttons (a press
+/// around it and Escape still close it, as No).
 void showModal(
-    {required String title, required List<web.Node> body, bool showTitle = true, void Function()? onClose}) {
+    {required String title,
+    required List<web.Node> body,
+    bool showTitle = true,
+    bool closable = true,
+    void Function()? onClose}) {
   closeModal();
   // The X first, floating right: the lines at the top make room for it.
   final close = button('', cls: 'modal-x', ariaLabel: tr('Close'), onPressed: (_) => closeModal())
@@ -40,7 +46,7 @@ void showModal(
     'aria-label': title,
   }, children: [
     el('div', cls: 'modal', children: [
-      close,
+      if (closable) close,
       if (showTitle) el('h3', cls: 'modal-title', text: title),
       el('div', cls: 'modal-body', children: body),
     ]),
@@ -53,7 +59,7 @@ void showModal(
   _onClose = onClose;
   // Focus the X for keyboard users, without scrolling: a popup always opens
   // at its top.
-  close.focus(web.FocusOptions(preventScroll: true));
+  if (closable) close.focus(web.FocusOptions(preventScroll: true));
   backdrop.querySelector('.modal')?.scrollTop = 0;
 }
 

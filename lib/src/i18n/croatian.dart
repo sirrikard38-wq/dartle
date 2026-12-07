@@ -476,8 +476,8 @@ const Map<String, String> croatian = {
   'Go on': 'Nastavi',
   'Start in': 'Kreće za',
   'Played today: {time}': 'Danas odigrano: {time}',
-  'The new time counts from the next round. Start a new round with it now? The round now will not be kept.':
-      'Novo vrijeme vrijedi od iduće runde. Krenuti odmah novu rundu s njim? Ova runda se neće spremiti.',
+  'The new time counts from the next round. Start a new round with it now? The time played so far still counts for today.':
+      'Novo vrijeme vrijedi od iduće runde. Krenuti odmah novu rundu s njim? Dosad odigrano vrijeme i dalje se broji u današnje.',
   'Confirm the training': 'Potvrdi trening',
   'Create a training on {day} at {time}?': 'Stvoriti trening: {day} u {time}?',
   'Best so far': 'Zasad najbolje',
@@ -492,8 +492,8 @@ const Map<String, String> croatian = {
   'No checkout!': 'Nema checkouta!',
   'Input a number between 2-170': 'Unesi broj između 2-170',
   'Play this segment again from the full time?': 'Igrati ovaj segment ponovo, od punog vremena?',
-  'Restart this segment from the full time? The hits so far are not kept.':
-      'Krenuti ovaj segment ispočetka, od punog vremena? Dosadašnji pogoci se ne spremaju.',
+  'Restart this segment from the full time? The time played so far still counts for today.':
+      'Krenuti ovaj segment ispočetka, od punog vremena? Dosad odigrano vrijeme i dalje se broji u današnje.',
   'Today': 'Danas',
   'day|days': 'dan|dana|dana',
   'Round': 'Kolo',
@@ -545,4 +545,6 @@ const Map<String, String> croatian = {
   '{who}: took the training of {when} out of the history': '{who}: trening {when} maknut iz povijesti',
   '{who}: changed the count of {member}': '{who}: promijenjen broj dolazaka za {member}',
   "Can't that week": 'Ne mogu taj tjedan',
+  'End the training?': 'Završiti trening?',
+  "Don't ask again": 'Ne pitaj više',
 };

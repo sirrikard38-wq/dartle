@@ -205,8 +205,9 @@ void main() {
     expect(links.substring(0, links.indexOf('\n    ]);')), contains("button(tr('End'), cls: 'cd-small cd-end'"));
     final end = screen.substring(screen.indexOf('void _end()'));
     final body = end.substring(0, end.indexOf('\n}'));
-    expect(body, contains('final ran = (_roundSeconds - _leftNow()).floor();'));
+    expect(body, contains('_keepPlayed();'));
     expect(body, contains('_step = _Step.done;'));
+    expect(screen, contains('final ran = (_roundSeconds - _leftNow()).floor();'));
     expect(screen, contains("text: tr('Best: {segment}, {rate} a minute'"));
     final archive = CountdownArchive()
       ..add('Riko', CountdownRound(label: 'T20', hits: 9, seconds: 120, at: DateTime(2026, 12, 6, 18)))
@@ -215,12 +216,12 @@ void main() {
   });
 
   test('"Restart" asks first, the clock standing; Yes or No, "Start in" 5 to 1 first', () {
-    final ask = screen.substring(screen.indexOf('void _askRestart()'));
+    final ask = screen.substring(screen.indexOf('void _ask(String what'));
     final body = ask.substring(0, ask.indexOf('\n}'));
     expect(body, contains('_freeze();'));
-    // However it closes (No, the X, the dark area, back): it goes on after "Start in".
-    expect(body, contains('onClose: () {\n        _beginStartIn();'));
-    expect(body, contains('closeModal();\n            _start(newTarget: false, startIn: true);'));
+    // However it closes but Yes (No, the dark area, back): it goes on after "Start in".
+    expect(body, contains('if (answered) return;\n        _beginStartIn();'));
+    expect(screen, contains('_keepPlayed();\n    _start(newTarget: false, startIn: true);'));
     final modal = File('lib/ui/modal.dart').readAsStringSync();
     expect(modal, contains('final then = _onClose;\n  _onClose = null;\n  then?.call();'));
   });
@@ -282,5 +283,25 @@ void main() {
   test('"End" stands out: white, black bold letters, as tall as the others', () {
     expect(css, contains('.cd-small.cd-end { background: var(--fg); border-color: var(--fg); color: #000; font-weight: 700; }'));
     expect(RegExp(r'\.cd-small\.cd-end \{[^}]*height').hasMatch(css), isFalse);
+  });
+
+  test('"End" asks first: Yes or No, no X; "Don\'t ask again" ticked, Restart or End at once', () {
+    expect(screen, contains("onPressed: (_) => _askEnd()"));
+    expect(screen, contains("_ask('end', tr('End'), tr('End the training?'), _end);"));
+    expect(screen, contains("'restart',"));
+    final ask = screen.substring(screen.indexOf('void _ask(String what'));
+    final body = ask.substring(0, ask.indexOf('\n}'));
+    expect(body, contains('if (_noAsk().contains(what)) return yes();'));
+    expect(body, contains('closable: false,'));
+    expect(body, contains("if (box.checked) _write(countdownNoAskKey, jsonEncode([..._noAsk(), what]));"));
+    expect(body, contains("tr(\"Don't ask again\")"));
+    final modal = File('lib/ui/modal.dart').readAsStringSync();
+    expect(modal, contains('if (closable) close,'));
+  });
+
+  test('a round left early (Restart, a new time or segment, End) still counts for today', () {
+    expect('_keepPlayed();'.allMatches(screen), hasLength(4));
+    expect(screen, isNot(contains('The hits so far are not kept')));
+    expect(screen, isNot(contains('The round now will not be kept')));
   });
 }
