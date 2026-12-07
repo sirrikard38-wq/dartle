@@ -287,10 +287,19 @@ class DartleApp {
     Future<void> back() async {
       if (leaving) return; // the dart is already on its way out
       leaving = true;
+      // Where it goes back from - decided now, not after the fade.
+      final (phase, page, overRound) = (_game.phase, _page, _overRound);
       await playDartFade(stage);
+      // Another way back (the phone's own swipe, at the same time as the
+      // app's) already went that one step: never a second step after it.
+      if (_game.phase != phase || _page != page || _overRound != overRound) {
+        leaving = false;
+        stage.classList.remove('fading');
+        return;
+      }
       // Over a round of Countdown ("New time", "New segment"): back to it.
-      if (_overRound) return countdownBack();
-      _showPage(ViewContext.backTarget(_game.phase, _page));
+      if (overRound) return countdownBack();
+      _showPage(ViewContext.backTarget(phase, page));
     }
 
     stage = buildDartStage(

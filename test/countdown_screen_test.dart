@@ -72,7 +72,8 @@ void main() {
     // The phone's back (and the Back dart) goes to the round, one step.
     final app = File('lib/ui/app.dart').readAsStringSync();
     expect(app, contains('MenuPage.countdown when countdownEditing => 2,'));
-    expect(RegExp(r'if \(_overRound\) return countdownBack\(\);').allMatches(app).length, 2);
+    expect(app, contains('if (_overRound) return countdownBack();')); // the phone's back
+    expect(app, contains('if (overRound) return countdownBack();')); // the Back dart
   });
 
   test('the page left (back, the menu, the app shut): the round stands and comes back with "Start in"', () {
@@ -251,5 +252,23 @@ void main() {
     expect(streak.hit(t.add(ms(5600))), isFalse);
     expect(screen, contains('playCountdownSignal(_streak.hit(DateTime.now()) ? CountdownSignal.allThree : CountdownSignal.hit);'));
     expect(screen, contains('playCountdownSignal(CountdownSignal.undo);\n            _streak.reset();'));
+  });
+
+  test('a press anywhere inside the ring pauses (or runs on): the small button is pressed', () {
+    final source = File('lib/ui/countdown_screen.dart').readAsStringSync();
+    expect(source, contains('_pausingDial(pause, ['));
+    final dial = source.substring(source.indexOf('web.HTMLElement _pausingDial('));
+    expect(dial, contains('if (dx * dx + dy * dy > (box.width / 2) * (box.width / 2)) return;'));
+    expect(dial, contains('pause.click();'));
+    expect(dial, contains('pause.contains(target as web.Node?)) return; // the button itself'));
+  });
+
+  test('two ways back at once (the phone swipe and the app swipe): one step, never two', () {
+    final app = File('lib/ui/app.dart').readAsStringSync();
+    final back = app.substring(app.indexOf('Future<void> back() async {'));
+    expect(back.indexOf('final (phase, page, overRound) = (_game.phase, _page, _overRound);'),
+        lessThan(back.indexOf('await playDartFade(stage);')));
+    expect(back, contains('if (_game.phase != phase || _page != page || _overRound != overRound) {'));
+    expect(back, contains('if (overRound) return countdownBack();'));
   });
 }

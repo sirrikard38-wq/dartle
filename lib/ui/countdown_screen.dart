@@ -588,11 +588,12 @@ web.HTMLElement _running() {
     _keepLive();
   }
 
+  final pause = _pauseButton();
   return el('div', cls: 'cd-page', children: [
     el('div', cls: 'cd-centre', children: [
       // The segment, as big as the time, above the ring.
       el('p', cls: 'cd-target', text: target.label, attrs: {'aria-label': tr('Aim at {segment}', {'segment': target.label})}),
-      el('div', cls: 'cd-dial', children: [
+      _pausingDial(pause, [
         svg('svg', cls: 'cd-ring', attrs: {'viewBox': '-75 -75 150 150', 'aria-hidden': 'true'}, children: [
           svg('circle', cls: 'cd-ring-back', attrs: {'r': '$_ringRadius'}),
           svg('g', cls: 'cd-dart', attrs: {'style': 'opacity: ${_dartFade(_left)}'}, children: [
@@ -619,7 +620,7 @@ web.HTMLElement _running() {
         // In the middle: the time, big, and under it play / pause.
         el('div', cls: 'cd-dial-centre', children: [
           el('span', cls: _clockClass(_left), text: CountdownClock.face(_left)),
-          _pauseButton(),
+          pause,
         ]),
       ]),
       el('div', cls: 'cd-middle', children: [
@@ -652,10 +653,26 @@ web.HTMLElement _running() {
   ]);
 }
 
+/// The ring with the time: a press anywhere inside the circle is a press of
+/// [pause] (the small play / pause under the time) - the round stops, or
+/// runs on. Outside the circle (the dial's corners) nothing.
+web.HTMLElement _pausingDial(web.HTMLButtonElement pause, List<web.Element> children) {
+  final dial = el('div', cls: 'cd-dial', children: children);
+  dial.onClick.listen((event) {
+    final target = event.target;
+    if (target != null && target.isA<web.Node>() && pause.contains(target as web.Node?)) return; // the button itself
+    final box = dial.getBoundingClientRect();
+    final dx = event.clientX - (box.left + box.width / 2), dy = event.clientY - (box.top + box.height / 2);
+    if (dx * dx + dy * dy > (box.width / 2) * (box.width / 2)) return;
+    pause.click();
+  });
+  return dial;
+}
+
 /// Under the time: a small "play" while the clock runs; pressed, it stops
 /// and shows "II" (paused) - pressed again, the clock runs on. Only the
 /// sign changes, in its place.
-web.HTMLElement _pauseButton() {
+web.HTMLButtonElement _pauseButton() {
   const play = 'M 8 5 L 19 12 L 8 19 Z', pause = 'M 7 5 V 19 M 17 5 V 19';
   final path = svg('path', attrs: {'d': _userPaused ? pause : play});
   late final web.HTMLButtonElement pressed;

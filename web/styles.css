@@ -2320,7 +2320,7 @@ body.money-pad-open { padding-bottom: 240px; }
   margin: 0; padding: 10px 0; font-size: calc(var(--dial) * 0.22); font-weight: 800; line-height: 1;
   font-variant-numeric: tabular-nums; color: var(--fg);
 }
-.cd-dial { position: relative; width: var(--dial); height: var(--dial); }
+.cd-dial { position: relative; width: var(--dial); height: var(--dial); border-radius: 50%; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .cd-ring { position: absolute; inset: 0; width: 100%; height: 100%; }
 .cd-ring-back { fill: none; stroke: var(--line); stroke-width: 4; }
 .cd-ring-time { fill: none; stroke: var(--fg); stroke-width: 4; stroke-linecap: round; transition: stroke-dasharray 100ms linear; }
