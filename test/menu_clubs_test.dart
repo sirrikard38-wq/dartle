@@ -54,4 +54,19 @@ void main() {
       expect(club, contains(part));
     }
   });
+
+  test("the club's name open: its + is an X that closes it; Change password asked first, the others told", () {
+    final club = File('lib/ui/club_screen.dart').readAsStringSync();
+    final head = club.substring(club.indexOf('web.HTMLElement clubHead('));
+    expect(head, contains('showRename(opening);\n        turn(opening);'));
+    expect(head, contains('open: _boxOpen == password || _renaming == password,'));
+    expect(head, contains('onToggle: (open) => !open && _renaming == password ? showRename(false) : showBox(open),'));
+    expect(head, contains("felgaAsk(tr('Change the password of the club?'), () async {"));
+    expect(head, contains("note: tr('It changes for every member of the club.')"));
+    expect(head, contains('if (p != null) planToldPasswordChanged(p.id, ctx.game.playerName);'));
+    // Room between the password, Change password and notifications.
+    final css = File('web/styles.css').readAsStringSync();
+    expect(css, contains('.menu-club-settings .felga-password { display: block; margin: 4px 0 10px; }'));
+    expect(css, contains('.menu-club-settings .felga-change-pass { margin: 0 0 10px; }'));
+  });
 }

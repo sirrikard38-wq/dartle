@@ -1778,6 +1778,21 @@ Future<String?> _changePassword(ViewContext ctx, String id, {String? to}) async 
   return next;
 }
 
+/// The club's password of the Plan [id] was changed on this phone (pressed
+/// in the club's box): the book says by whom, and the push job tells every
+/// other member once.
+void planToldPasswordChanged(String id, String player) {
+  final entry = planList().where((e) => e.id == id).firstOrNull;
+  if (entry == null) return;
+  final book = _bookOf(entry);
+  final mine = _mine(book, player);
+  if (mine == null) return;
+  book.passwordBy = PlanMark(mine.id, DateTime.now().millisecondsSinceEpoch);
+  _write(entry.storageKey, book.toJson());
+  if (_bookId == entry.id) _book = book;
+  _syncSoon();
+}
+
 /// [entry] off this phone: its place in the list, its book, its online
 /// bookkeeping (online it stays for the others).
 void _forget(PlanEntry entry) {

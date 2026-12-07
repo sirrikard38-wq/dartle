@@ -200,12 +200,24 @@ void yourRouteTests() {
     });
   });
 
-  test('Favorites screen: a number crossed out in red, pressed, says "No checkout!" over it', () {
+  test('Favorites screen: crossed out in red says "No checkout!", a grey one "No favorites!", over the number', () {
     final source = File('lib/ui/favorites_ui.dart').readAsStringSync();
-    final number = source.substring(source.indexOf('web.HTMLButtonElement _noCheckoutNumber('));
-    final body = number.substring(0, number.indexOf('\n}'));
-    expect(body, contains("cls: 'fav-number none'"));
-    expect(body, isNot(contains('disabled: true')));
-    expect(body, contains("ctx.toast(tr('No checkout!'), low: true, at: (x: x, y: box.top + box.height / 2, width: width));"));
+    expect(source, contains("_toastNumber(ctx, n, cls: 'fav-number none', ariaLabel: tr('{n}: no checkout', {'n': n}), says: tr('No checkout!'))"));
+    expect(source, contains("_toastNumber(ctx, n, cls: 'fav-number', ariaLabel: tr('{n}: no favorites', {'n': n}), says: tr('No favorites!'))"));
+    expect(source, isNot(contains('disabled: true')));
+    expect(source, contains('ctx.toast(says, low: true, at: (x: x, y: box.top + box.height / 2, width: width));'));
+  });
+
+  test('Favorites screen: under the title, how many numbers have a favorite and how many favorites in all', () {
+    final source = File('lib/ui/favorites_ui.dart').readAsStringSync();
+    expect(source.indexOf("el('p', cls: 'fav-count'"), greaterThan(source.indexOf("el('h2', text: tr('Favorites'))")));
+    expect(source, contains("trn(numbers, '{n} number saved', '{n} numbers saved')"));
+    expect(source, contains("trn(routes, '{n} favorite in total', '{n} favorites in total')"));
+  });
+
+  test('favorites are kept on the phone, not under the player name: a new name keeps them', () {
+    expect(Favorites.storageKey, 'dartle.favorites.v1');
+    final source = File('lib/src/favorites/favorites.dart').readAsStringSync();
+    expect(source, isNot(contains('playerName')));
   });
 }

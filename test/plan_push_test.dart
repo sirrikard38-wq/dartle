@@ -143,4 +143,31 @@ void main() {
     expect(File('tool/push.dart').readAsStringSync(),
         contains('final short = remindNow(now) ? planShortHanded(plan.book, plan.name, now)'));
   });
+
+  test('a club password changed: everyone else told who changed it, once - never the password', () {
+    final p = PlanBook(password: 'secret-new');
+    final ids = [for (final n in ['Riko', 'Tin', 'Ana']) (p.add(n, uid: n)..push = 't-$n').id];
+    expect(planPasswordChanges(p, 'Ekipa', DateTime(2026, 12, 7, 10, 30)).told, isEmpty);
+    // Changed by Riko at 10:00 in Croatia (09:00 UTC).
+    final at = DateTime.utc(2026, 12, 7, 9).millisecondsSinceEpoch;
+    p.passwordBy = PlanMark(ids[0], at);
+    final told = planPasswordChanges(p, 'Ekipa', DateTime(2026, 12, 7, 10, 30));
+    expect([for (final n in told.notices) n.token], ['t-Tin', 't-Ana']);
+    expect(told.notices.first.body, startsWith('Riko: šifra kluba je promijenjena.'));
+    expect(told.notices.first.body, isNot(contains('secret-new')));
+    expect(told.told, ['pw:$at']);
+    p.announced.addAll(told.told);
+    expect(planPasswordChanges(p, 'Ekipa', DateTime(2026, 12, 7, 11)).notices, isEmpty);
+    // Kept through the phone's book and a merge; more than a day old: nobody woken.
+    final again = PlanBook.fromJson(p.toJson())..announced.clear();
+    expect(again.passwordBy!.value, ids[0]);
+    final late = planPasswordChanges(again, 'Ekipa', DateTime(2026, 12, 8, 11));
+    expect(late.notices, isEmpty);
+    expect(late.told, ['pw:$at']);
+    final base = PlanBook();
+    expect(PlanBook.merged(base, again, base).passwordBy!.at, at);
+    final push = File('tool/push.dart').readAsStringSync();
+    expect(push, contains('...password.told,'));
+    expect(push, contains('...short.notices, ...password.notices]'));
+  });
 }

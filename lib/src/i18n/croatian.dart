@@ -510,4 +510,9 @@ const Map<String, String> croatian = {
   'Were you in the club on another phone?': 'Bio si u klubu na drugom mobitelu?',
   'Which name was yours?': 'Koje je ime bilo tvoje?',
   'You are {name} again': 'Opet si {name}',
+  '{n} number saved|{n} numbers saved': '{n} spremljen broj|{n} spremljena broja|{n} spremljenih brojeva',
+  '{n} favorite in total|{n} favorites in total': '{n} favorit ukupno|{n} favorita ukupno|{n} favorita ukupno',
+  'No favorites!': 'Nema favorita!',
+  'Change the password of the club?': 'Promijeniti šifru kluba?',
+  'It changes for every member of the club.': 'Mijenja se svim članovima kluba.',
 };

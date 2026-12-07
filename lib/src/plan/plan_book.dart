@@ -156,6 +156,7 @@ class PlanBook {
     List<PlanFood>? foods,
     Map<String, PlanMark>? noTraining,
     this.pollWeek,
+    this.passwordBy,
   })  : places = places ?? [],
         noTraining = noTraining ?? {},
         foods = foods ?? [],
@@ -215,6 +216,10 @@ class PlanBook {
   /// The Monday of the week a training is being agreed for (as a mark: the
   /// later choice of two phones wins); none, this week.
   PlanMark? pollWeek;
+
+  /// Who changed the club's password last (their member id) and when: the
+  /// push job tells everyone else once ([PlanBook.announced] `pw:<at>`).
+  PlanMark? passwordBy;
 
   /// The week the training is agreed for: next week, if that is what was
   /// picked; otherwise this one (an old pick of a week gone by too).
@@ -728,6 +733,7 @@ class PlanBook {
         if (places.isNotEmpty) 'places': [for (final p in places) {'id': p.id, 'name': p.name}],
         if (foods.isNotEmpty) 'foods': [for (final f in foods) {'id': f.id, 'match': f.match, 'name': f.name}],
         if (pollWeek != null) 'pollWeek': [pollWeek!.value, pollWeek!.at],
+        if (passwordBy != null) 'passwordBy': [passwordBy!.value, passwordBy!.at],
         if (noTraining.isNotEmpty)
           'noTraining': {for (final MapEntry(key: week, value: mark) in noTraining.entries) week: [mark.value, mark.at]},
       });
@@ -798,6 +804,10 @@ class PlanBook {
           [final value, final num at] => PlanMark('$value', at.toInt()),
           _ => null,
         },
+        passwordBy: switch (data['passwordBy']) {
+          [final value, final num at] => PlanMark('$value', at.toInt()),
+          _ => null,
+        },
         noTraining: {
           for (final MapEntry(key: week, value: mark) in (readAs<Map<String, Object?>>(data['noTraining']) ?? const {}).entries)
             if (mark case [final value, final num at]) week: PlanMark('$value', at.toInt()),
@@ -860,6 +870,8 @@ class PlanBook {
     });
     final week = mine.pollWeek;
     if (week != null && (out.pollWeek == null || week.at > out.pollWeek!.at)) out.pollWeek = week;
+    final by = mine.passwordBy;
+    if (by != null && (out.passwordBy == null || by.at > out.passwordBy!.at)) out.passwordBy = by;
     if (mine.password != base.password) out.password = mine.password;
     out.oneEach();
     return out;

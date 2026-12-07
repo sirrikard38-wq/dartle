@@ -103,23 +103,26 @@ Future<void> _run(http.Client client, String database, String testTo) async {
   }
 
   // Between 08:00 and 22:00: trainings agreed since, weeks called off and
-  // (Thursdays, from noon) matches short of players - each told once,
+  // (Thursdays, from noon) matches short of players, and a club password
+  // someone changed - each told once,
   // marked as told in the Plan online first.
   if (announceNow(now)) {
     for (final plan in plans) {
       final agreed = planAnnouncements(plan.book, plan.name, now);
       final off = planCancellations(plan.book, plan.name, now);
       final short = remindNow(now) ? planShortHanded(plan.book, plan.name, now) : (notices: <PlanNotice>[], told: <String>[]);
+      final password = planPasswordChanges(plan.book, plan.name, now);
       final told = [
         for (final term in agreed.terms)
           if (plan.book.slotOf(term) case final slot?) slot.id,
         ...off.told,
         ...short.told,
+        ...password.told,
       ];
       if (told.isEmpty) continue;
       if (!await _markTold(client, database, plan.key, told)) continue; // changed meanwhile: next time
       var sent = 0;
-      for (final notice in [...agreed.notices, ...off.notices, ...short.notices]) {
+      for (final notice in [...agreed.notices, ...off.notices, ...short.notices, ...password.notices]) {
         if (await _send(client, plan.key, notice)) sent++;
       }
       stdout.writeln('Plan ${plan.key.substring(0, 6)}…: ${told.length} told, $sent sent.');

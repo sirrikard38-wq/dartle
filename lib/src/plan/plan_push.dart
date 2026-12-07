@@ -148,3 +148,31 @@ const List<String> _days = ['ponedjeljak', 'utorak', 'srijeda', 'četvrtak', 'pe
 
 /// "u ponedjeljak", "u srijedu"...
 const List<String> _on = ['ponedjeljak', 'utorak', 'srijedu', 'četvrtak', 'petak', 'subotu', 'nedjelju'];
+
+/// The club's password changed ([PlanBook.passwordBy]) and nobody told yet:
+/// everyone else whose phone can be told hears who changed it - never the
+/// password itself (it would show on a locked screen). Older than a day:
+/// only marked, nobody woken. [told] goes in [PlanBook.announced] once sent.
+({List<PlanNotice> notices, List<String> told}) planPasswordChanges(PlanBook book, String planName, DateTime now) {
+  final by = book.passwordBy;
+  if (by == null) return (notices: const [], told: const []);
+  final id = 'pw:${by.at}';
+  if (book.announced.contains(id)) return (notices: const [], told: const []);
+  final when = zagrebTime(DateTime.fromMillisecondsSinceEpoch(by.at, isUtc: true));
+  if (now.difference(when) > const Duration(days: 1)) return (notices: const [], told: [id]);
+  final who = book.members.where((m) => m.id == by.value).firstOrNull?.name ?? 'Netko';
+  return (
+    notices: [
+      for (final member in book.listeners)
+        if (member.id != by.value)
+          if (member.push case final token?)
+            PlanNotice(
+              token: token,
+              title: 'Plan · $planName',
+              body: '$who: šifra kluba je promijenjena. Nova je u izborniku, pod + kod imena kluba. 🔑',
+              tag: id,
+            ),
+    ],
+    told: [id],
+  );
+}

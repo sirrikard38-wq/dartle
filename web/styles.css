@@ -732,6 +732,11 @@ h3 { font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; margi
 }
 .practice-result .fav-btn.on .fav-word { color: var(--white); }
 /* The Favorites screen: every number from 170 down to 2. */
+/* Under the title: how many numbers have a favorite, and how many favorites. */
+.fav-count {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 0 8px;
+  margin: -4px 0 8px; color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums;
+}
 .fav-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
   gap: 6px; width: 100%; max-width: 520px; margin: 8px 0 24px;
@@ -2480,8 +2485,8 @@ body.money-pad-open { padding-bottom: 240px; }
 .menu-club-box { display: flex; flex-direction: column; align-items: center; }
 .menu-club-settings { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0 0; }
 .menu-club-settings .menu-club-pass-word { margin: 0; }
-.menu-club-settings .felga-password { display: block; margin: 2px 0 0; }
-.menu-club-settings .felga-change-pass { margin: 0; }
+.menu-club-settings .felga-password { display: block; margin: 4px 0 10px; }
+.menu-club-settings .felga-change-pass { margin: 0 0 10px; }
 .menu-club-settings .plan-remind-line { display: flex; justify-content: center; }
 
 /* Countdown, "End": today's summary in the middle, "Again" at the foot. */

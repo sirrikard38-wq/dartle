@@ -442,14 +442,29 @@ web.HTMLElement clubHead(ViewContext ctx, {required String password, required St
     }
   }
 
+  // The + is an X while the name or the box is open; pressed, it closes it.
+  late final web.HTMLButtonElement plus;
+  void turn(bool open) {
+    plus.classList.toggle('open', open);
+    plus
+      ..setAttribute('aria-expanded', '$open')
+      ..setAttribute('aria-label', open ? tr('Close') : tr('Password and notifications'));
+  }
+
+  late final void Function(bool open, {bool slide}) showBox;
   final title = button(name,
       cls: 'menu-club-title',
       focusKey: 'club-name-$key',
       ariaLabel: tr('Change the name of the club {name}', {'name': name}),
-      onPressed: (_) => showRename(_renaming != password));
+      onPressed: (_) {
+        final opening = _renaming != password;
+        if (opening && _boxOpen == password) showBox(false);
+        showRename(opening);
+        turn(opening);
+      });
 
   final box = el('div', cls: 'menu-club-box');
-  void showBox(bool open, {bool slide = true}) {
+  showBox = (bool open, {bool slide = true}) {
     final old = box.firstElementChild;
     if (!open) {
       _boxOpen = null;
@@ -465,17 +480,21 @@ web.HTMLElement clubHead(ViewContext ctx, {required String password, required St
       ctx.toast(tr('Copied'));
     });
     var changing = false;
-    final change = button(tr('Change password'), cls: 'felga-change-pass', onPressed: (_) async {
+    // Asked first: the password changes for every member of the club.
+    final change = button(tr('Change password'), cls: 'felga-change-pass', onPressed: (_) {
       if (changing) return;
-      changing = true;
-      final p = plan();
-      final next = await clubChangePassword(ctx, planId: p?.id, felgaId: p == null ? felga()?.id : null);
-      changing = false;
-      if (next == null) return;
-      now = next;
-      _boxOpen = next;
-      shown.textContent = next;
-      ctx.toast(tr('Password changed'));
+      felgaAsk(tr('Change the password of the club?'), () async {
+        changing = true;
+        final p = plan();
+        final next = await clubChangePassword(ctx, planId: p?.id, felgaId: p == null ? felga()?.id : null);
+        changing = false;
+        if (next == null) return;
+        if (p != null) planToldPasswordChanged(p.id, ctx.game.playerName);
+        now = next;
+        _boxOpen = next;
+        shown.textContent = next;
+        ctx.toast(tr('Password changed'));
+      }, note: tr('It changes for every member of the club.'));
     });
     final p = plan();
     final f = felga();
@@ -526,15 +545,16 @@ web.HTMLElement clubHead(ViewContext ctx, {required String password, required St
       ..textContent = ''
       ..append(inner);
     if (slide) felgaSlideOpen(inner);
-  }
+  };
 
-  final plus = felgaTurningPlus(
+  plus = felgaTurningPlus(
     cls: 'felga-pass-plus menu-club-plus',
     focusKey: 'club-box-$key',
-    open: _boxOpen == password,
+    open: _boxOpen == password || _renaming == password,
     openLabel: tr('Close'),
     closedLabel: tr('Password and notifications'),
-    onToggle: showBox,
+    // Closing while the name is open closes the name.
+    onToggle: (open) => !open && _renaming == password ? showRename(false) : showBox(open),
   );
   if (_boxOpen == password) showBox(true, slide: false);
   if (_renaming == password) showRename(true, slide: false);

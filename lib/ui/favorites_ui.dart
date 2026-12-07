@@ -152,12 +152,24 @@ List<CheckoutRoute> favoritesFirst(
 
 /// Favorites: every number from 170 down to 2. Numbers with a favorite are
 /// white and open their favorites; those with no checkout, crossed out in
-/// red, say so; the others are grey and do nothing.
+/// red, say so; the grey ones say they have none.
 web.HTMLElement buildFavoritesScreen(ViewContext ctx) {
   final favorites = ctx.game.favorites;
+  // How many numbers have a favorite, and how many favorites there are.
+  var numbers = 0, routes = 0;
+  for (var n = CheckoutEngine.maxCheckout; n >= CheckoutEngine.minCheckout; n--) {
+    final count = favorites.routesFor(n).length;
+    if (count > 0) numbers++;
+    routes += count;
+  }
   return el('main', cls: 'screen favorites', children: [
     el('div', cls: 'play-area', children: [
       el('h2', text: tr('Favorites')),
+      el('p', cls: 'fav-count', children: [
+        el('span', text: trn(numbers, '{n} number saved', '{n} numbers saved')),
+        el('span', cls: 'fav-count-dot', text: '·'),
+        el('span', text: trn(routes, '{n} favorite in total', '{n} favorites in total')),
+      ]),
       el('p', cls: 'hint',
           text: tr('Mark a route with the dart in the "Also optimal" popup. '
               'Numbers with a favorite are white: press one to see them. '
@@ -173,11 +185,7 @@ web.HTMLElement buildFavoritesScreen(ViewContext ctx) {
                 ariaLabel: tr('{n}: show its favorites', {'n': n}),
                 onPressed: (_) => showFavoritesPopup(ctx, n))
           else
-            button('$n',
-                cls: 'fav-number',
-                disabled: true,
-                ariaLabel: tr('{n}: no favorites', {'n': n}),
-                onPressed: (_) {}),
+            _toastNumber(ctx, n, cls: 'fav-number', ariaLabel: tr('{n}: no favorites', {'n': n}), says: tr('No favorites!')),
       ]),
     ]),
   ]);
@@ -266,15 +274,20 @@ void showAllOptimal(ViewContext ctx, int target, List<CheckoutRoute> routes) {
 /// A number with no checkout in Favorites: crossed out in red, like a box
 /// that is already used; pressed, "No checkout!" over it, as "Added to
 /// favorites!" over a board (kept inside the screen at its edges).
-web.HTMLButtonElement _noCheckoutNumber(ViewContext ctx, int n) {
+web.HTMLButtonElement _noCheckoutNumber(ViewContext ctx, int n) =>
+    _toastNumber(ctx, n, cls: 'fav-number none', ariaLabel: tr('{n}: no checkout', {'n': n}), says: tr('No checkout!'));
+
+/// A number in Favorites that, pressed, says [says] over itself (kept inside
+/// the screen at its edges): "No checkout!", or "No favorites!" for a grey one.
+web.HTMLButtonElement _toastNumber(ViewContext ctx, int n,
+    {required String cls, required String ariaLabel, required String says}) {
   late final web.HTMLButtonElement b;
-  b = button('$n', cls: 'fav-number none', focusKey: 'fav-$n', ariaLabel: tr('{n}: no checkout', {'n': n}),
-      onPressed: (_) {
+  b = button('$n', cls: cls, focusKey: 'fav-$n', ariaLabel: ariaLabel, onPressed: (_) {
     final box = b.getBoundingClientRect();
     const width = 180.0;
     final half = width / 2 + 8;
     final x = (box.left + box.width / 2).clamp(half, math.max(half, web.window.innerWidth - half)).toDouble();
-    ctx.toast(tr('No checkout!'), low: true, at: (x: x, y: box.top + box.height / 2, width: width));
+    ctx.toast(says, low: true, at: (x: x, y: box.top + box.height / 2, width: width));
   });
   return b;
 }
