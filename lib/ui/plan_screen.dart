@@ -273,6 +273,11 @@ Future<ClubPart?> planFind(ViewContext ctx, String password) async {
   _write(_meKey, me);
   final online = found.felga;
   final at = found.at == planKind.key(password) ? null : found.at;
+  // On this phone already: under the club's older password (changed on
+  // another phone, not heard of here yet), or joined meanwhile. Never added
+  // once more.
+  PlanEntry? had() =>
+      planList().where((e) => e.password == password || (at != null && _copyOf(e).at == at)).firstOrNull;
   final book = PlanBook.fromJson(online.book);
   final mine = book.memberOf(me) != null;
   return (
@@ -280,7 +285,15 @@ Future<ClubPart?> planFind(ViewContext ctx, String password) async {
     taken: mine ? <String>[] : [for (final m in book.members) if (m.uid != null && m.uid != me) m.name],
     barred: const <String>{},
     mine: mine,
+    here: had() != null,
     join: (String? name) {
+      // Already here: it only takes this password (nothing in its log).
+      if (had() case final entry?) {
+        final now = PlanEntry(entry.id, entry.name, password);
+        if (entry.password != password) _saveList([for (final e in planList()) e.id == entry.id ? now : e]);
+        _sync(now, ctx.game.playerName);
+        return;
+      }
       if (!mine) {
         final member = name == null ? null : book.unsynced.where((m) => m.name == name).firstOrNull;
         final back = name == null ? null : book.members.where((m) => m.uid != null && m.name == name).firstOrNull;
@@ -321,6 +334,7 @@ bool _needsVote(PlanEntry entry, String player) {
 /// menu's one + adds one ([planNewPanel]).
 List<MenuClubItem> buildPlanButtons(ViewContext ctx) {
   _ctx = ctx;
+  planMendTwins(); // a club has one Plan
   final list = planList();
   final player = ctx.game.playerName;
   for (final entry in list) {
@@ -373,6 +387,51 @@ void planUnmake(PlanEntry entry) {
 /// [entry] online, so its password lets others in (unless it was undone).
 void planGoOnline(PlanEntry entry, String player) {
   if (planList().any((e) => e.id == entry.id)) _sync(entry, player);
+}
+
+/// A Plan on this phone twice ([twinsIn]: joined once more when the club's
+/// password changed on another phone): one of it goes. The one kept gets
+/// the newest password, and what a twin had that is not online yet; open,
+/// the one kept is. Online nothing changes. Before the menu's buttons are
+/// made.
+void planMendTwins() {
+  final list = planList();
+  if (list.length < 2) return;
+  final copies = [for (final e in list) _copyOf(e)];
+  final parts = twinsIn([for (final (i, e) in list.indexed) (password: e.password, at: copies[i].at, rev: copies[i].rev)]);
+  for (final part in parts) {
+    final kept = list[part.keep];
+    var book = copies[part.keep].book;
+    for (final t in part.twins) {
+      final twin = copies[t], base = twin.baseBook;
+      // Changed on this phone and not online yet: in the one kept.
+      if (twin.rev > 0 && base != null && twin.book != base) {
+        book = PlanBook.merged(PlanBook.fromJson(base), PlanBook.fromJson(twin.book), PlanBook.fromJson(book)).toJson();
+      }
+      var wasOpen = false;
+      try {
+        wasOpen = web.window.sessionStorage.getItem(_openKey) == list[t].id;
+      } on Object {
+        // The menu shows anyway.
+      }
+      _forget(list[t]);
+      _write(_placeOrderKey(list[t].id), null);
+      if (wasOpen) {
+        try {
+          web.window.sessionStorage.setItem(_openKey, kept.id);
+        } on Object {
+          // The menu shows anyway.
+        }
+      }
+    }
+    if (book != copies[part.keep].book) {
+      _write(kept.storageKey, book);
+      if (_bookId == kept.id) _book = null;
+    }
+    if (part.password != kept.password) {
+      _saveList([for (final e in planList()) e.id == kept.id ? PlanEntry(e.id, e.name, part.password) : e]);
+    }
+  }
 }
 
 // -------------------------------------------------------------------- page

@@ -209,6 +209,49 @@ Future<FelgaCopy> syncFelga(FelgaRemote remote, String key, FelgaCopy mine, {Sha
   return copy;
 }
 
+/// A club's part (its Plan, or its Felgalizacija) kept on this phone more
+/// than once - one online, under two entries: it was joined once more when
+/// the club's password had changed on another phone and this phone's Plan
+/// heard of it before its Felgalizacija did (up to 2026-12-07). Of
+/// [entries] (each with its password, its address online - null when not
+/// known yet - and [rev] of when it last matched the one online; 0: never
+/// online), each such part: the entry kept - the first that has been online
+/// (so it never goes up as a new one), else the first - its twins, which go,
+/// and the password it keeps: that of the one that matched the one online
+/// last (a newer password, when only a twin has heard of it yet). Two with
+/// one password at two addresses are two of their own: never one.
+List<({int keep, List<int> twins, String password})> twinsIn(List<({String password, String? at, int rev})> entries) {
+  // Each part by its first entry: the entries that are it.
+  final parts = <int, List<int>>{};
+  final firstOf = <int, int>{};
+  for (var i = 0; i < entries.length; i++) {
+    final b = entries[i];
+    for (var j = 0; j < i; j++) {
+      final a = entries[j];
+      if (firstOf.containsKey(j)) continue; // itself a twin: its first one is looked at
+      final sameAddress = a.at != null && a.at == b.at;
+      final samePassword = a.password.isNotEmpty && a.password == b.password && (a.at == null || b.at == null);
+      if (sameAddress || samePassword) {
+        firstOf[i] = j;
+        (parts[j] ??= [j]).add(i);
+        break;
+      }
+    }
+  }
+  return [
+    for (final first in parts.keys.toList()..sort())
+      () {
+        final all = parts[first]!;
+        final keep = all.firstWhere((i) => entries[i].rev > 0, orElse: () => first);
+        var newest = keep;
+        for (final i in all) {
+          if (entries[i].rev > entries[newest].rev) newest = i;
+        }
+        return (keep: keep, twins: [for (final i in all) if (i != keep) i], password: entries[newest].password);
+      }(),
+  ];
+}
+
 /// Where [password] leads: the Felgalizacija and its address; null when it
 /// leads nowhere (none has it, or it was changed). One from before addresses
 /// is at the place of the password itself.

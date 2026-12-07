@@ -314,9 +314,15 @@ Future<ClubPart?> felgaFind(ViewContext ctx, String password) async {
   final RemoteFelga online = found.felga;
   // One from before addresses (at the place of its password) moves when it goes online.
   final at = found.at == felgaKey(password) ? null : found.at;
+  // On this phone already: under the club's older password (changed on
+  // another phone, and this phone's Plan heard of it first, say), or joined
+  // meanwhile. Never added once more.
+  FelgaEntry? had() =>
+      felgaList().where((e) => e.password == password || (at != null && _copyOf(e).at == at)).firstOrNull;
   final book = FelgaLedger.fromJson(online.book);
   final mine = book.memberOf(me) != null;
   return (
+    here: had() != null,
     names: mine ? <String>[] : [for (final m in book.unsynced) m.name],
     taken: mine ? <String>[] : [for (final m in book.members) if (m.uid != null && m.uid != me) m.name],
     // Someone else's name, or one thrown out or gone: not taken in on its own.
@@ -328,6 +334,13 @@ Future<ClubPart?> felgaFind(ViewContext ctx, String password) async {
     },
     mine: mine,
     join: (String? name) {
+      // Already here: it only takes this password (nothing in its log).
+      if (had() case final entry?) {
+        final now = FelgaEntry(entry.id, entry.name, password);
+        if (entry.password != password) _saveList([for (final e in felgaList()) e.id == entry.id ? now : e]);
+        _sync(now);
+        return;
+      }
       final member = name == null ? null : book.unsynced.where((m) => m.name == name).firstOrNull;
       final String what;
       if (mine) {
@@ -1458,6 +1471,7 @@ web.HTMLButtonElement _turningPlus({
 /// the name its maker gave it, the two in the middle one under the other).
 /// The menu's one + adds one ([felgaNewPanel]).
 List<MenuClubItem> buildFelgaButtons(ViewContext ctx) {
+  felgaMendTwins(); // a club has one Felgalizacija
   final list = felgaList();
   // One this phone was taken out of (on another phone) leaves the menu; one
   // it left with no connection is left online now.
@@ -1507,6 +1521,45 @@ void felgaUnmake(FelgaEntry entry) {
 /// [entry] online, so its password lets others in (unless it was undone).
 void felgaGoOnline(FelgaEntry entry) {
   if (felgaList().any((e) => e.id == entry.id)) _sync(entry);
+}
+
+/// A Felgalizacija on this phone twice ([twinsIn]: joined once more when
+/// the club's password changed on another phone): one of it goes. The one
+/// kept gets the newest password, and what a twin had that is not online
+/// yet; open, the one kept is. Online nothing changes. Before the menu's
+/// buttons are made.
+void felgaMendTwins() {
+  final list = felgaList();
+  if (list.length < 2) return;
+  final copies = [for (final e in list) _copyOf(e)];
+  final parts = twinsIn([for (final (i, e) in list.indexed) (password: e.password, at: copies[i].at, rev: copies[i].rev)]);
+  for (final part in parts) {
+    final kept = list[part.keep];
+    var book = copies[part.keep].book;
+    for (final t in part.twins) {
+      final twin = copies[t], base = twin.baseBook;
+      // Changed on this phone and not online yet: in the one kept.
+      if (twin.rev > 0 && base != null && twin.book != base) {
+        book = FelgaLedger.merged(FelgaLedger.fromJson(base), FelgaLedger.fromJson(twin.book), FelgaLedger.fromJson(book))
+            .toJson();
+      }
+      try {
+        if (web.window.sessionStorage.getItem(_openKey) == list[t].id) {
+          web.window.sessionStorage.setItem(_openKey, kept.id);
+        }
+      } on Object {
+        // The menu shows anyway.
+      }
+      _drop(list[t]);
+    }
+    if (book != copies[part.keep].book) {
+      _write(kept.storageKey, book);
+      if (_ledgerId == kept.id) _ledger = null;
+    }
+    if (part.password != kept.password) {
+      _saveList([for (final e in felgaList()) e.id == kept.id ? FelgaEntry(e.id, e.name, part.password) : e]);
+    }
+  }
 }
 
 /// At the top: on the left "felga cost", the cost of a felga and a +

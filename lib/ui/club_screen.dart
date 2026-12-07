@@ -8,6 +8,7 @@ import 'dart_shot.dart';
 import 'dom.dart';
 import 'felga_screen.dart';
 import 'menu_add.dart';
+import 'modal.dart';
 import 'plan_screen.dart';
 import 'view_context.dart';
 
@@ -22,8 +23,17 @@ import 'view_context.dart';
 /// in as on its own - someone else's, thrown out, left ([clubFollowFelga]) -
 /// and its join (the name pressed, or null: the player as a new name). [taken]:
 /// the names of other phones - one pressed is someone back on a new phone,
-/// asked first; never picked on its own.
-typedef ClubPart = ({List<String> names, List<String> taken, bool mine, Set<String> barred, void Function(String? name) join});
+/// asked first; never picked on its own. [here]: this phone has it already,
+/// under the club's older password (changed on another phone, not heard of
+/// here yet) - its join only gives it the new one: never a second one.
+typedef ClubPart = ({
+  List<String> names,
+  List<String> taken,
+  bool mine,
+  bool here,
+  Set<String> barred,
+  void Function(String? name) join,
+});
 
 /// Whether [password] is a club's on this phone: a Plan and a Felgalizacija
 /// both have it.
@@ -226,6 +236,20 @@ Future<void> clubFollowFelga(ViewContext ctx, String planId, {required bool Func
     return;
   }
   if (felga == null || felgaList().any((e) => e.password == password)) return;
+  // This phone has it already, under the club's older password: it only
+  // takes the new one - nothing added, nothing said; the menu shows the
+  // club whole at once.
+  if (felga.here) {
+    felga.join(null);
+    if (onMenu()) ctx.rerender();
+    return;
+  }
+  // A question up (the club being joined, its names asked): the answer
+  // joins it - looked for again on the next menu, should there be none.
+  if (isModalOpen) {
+    _looked.remove(password);
+    return;
+  }
   final mine = {
     for (final n in [ctx.game.playerName, planMyName(plan, ctx.game.playerName) ?? ''])
       if (n.trim().isNotEmpty) n.trim().toLowerCase(),
@@ -275,8 +299,8 @@ Future<void> joinClub(ViewContext ctx, String password, {Future<void> Function(b
   // Left the menu while the club was looked for (or the dart flew): nothing
   // asked or said on the screen gone to.
   final here = ctx.here();
-  final hasPlan = planList().any((e) => e.password == password);
-  final hasFelga = felgaList().any((e) => e.password == password);
+  var hasPlan = planList().any((e) => e.password == password);
+  var hasFelga = felgaList().any((e) => e.password == password);
   if (hasPlan && hasFelga) {
     await aim?.call(true);
     if (!here()) return;
@@ -292,6 +316,18 @@ Future<void> joinClub(ViewContext ctx, String password, {Future<void> Function(b
     return;
   }
   if (!here()) return;
+  // On this phone already, under the club's older password (changed on
+  // another phone, not heard of here yet): it only takes the one typed.
+  if (plan != null && plan.here) {
+    plan.join(null);
+    plan = null;
+    hasPlan = true;
+  }
+  if (felga != null && felga.here) {
+    felga.join(null);
+    felga = null;
+    hasFelga = true;
+  }
   if (plan == null && felga == null) {
     if (hasPlan || hasFelga) {
       await aim?.call(true);
