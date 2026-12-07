@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:web/web.dart' as web;
 
 import '../dartle.dart';
+import 'dart_shot.dart';
 import 'dom.dart';
 import 'modal.dart';
 import 'sound.dart';
@@ -295,6 +296,7 @@ void _edit({required bool time}) {
   _freeze();
   _fillDrafts();
   _editing = time ? _Edit.time : _Edit.segment;
+  if (!time) _rolled = CountdownTarget.random(_random, not: _target, kinds: _kindsSet!);
   _askTime = time;
   _askKinds = !time;
   _ctx?.rerender();
@@ -372,6 +374,7 @@ List<web.Node> _setup(ViewContext ctx) {
           el('p', cls: 'label cd-label-time', text: tr('Time')),
           _timeWheels(),
         ],
+        if (_editing == _Edit.segment) ..._rollPart(),
         if (_askKinds) ...[
           el('p', cls: 'label cd-label-kinds', text: tr('Segments')),
           _kindPicker(),
@@ -388,6 +391,38 @@ List<web.Node> _setup(ViewContext ctx) {
         if (_editing != null) button(tr('Back'), cls: 'cd-link', focusKey: 'cd-back', onPressed: (_) => countdownBack()),
       ]),
     ]),
+  ];
+}
+
+/// In "Segment" over a round: a segment drawn at random (of the kinds
+/// picked under it), big at the top; under it the dart that starts a round
+/// on it, and under that "Reroll", another one in its place.
+CountdownTarget? _rolled;
+
+List<web.Node> _rollPart() {
+  final shown = el('p', cls: 'cd-target cd-rolled', text: _rolled!.label, attrs: {'aria-live': 'polite'});
+  late final web.HTMLElement stage;
+  var flying = false;
+  Future<void> go() async {
+    if (flying) return;
+    flying = true;
+    await playDartShot(stage);
+    _chosen = _rolled;
+    _kindsSet = {..._draftKinds};
+    _editing = null;
+    _keepPlayed();
+    _start(newTarget: true, startIn: true);
+  }
+
+  stage = buildDartStage(
+      label: tr('Confirm the segment'), focusKey: 'cd-roll-go', stageClass: 'cd-roll-dart', onPressed: go);
+  return [
+    shown,
+    stage,
+    button(tr('Reroll'), cls: 'cta secondary cd-reroll', focusKey: 'cd-reroll', onPressed: (_) {
+      _rolled = CountdownTarget.random(_random, not: _rolled, kinds: _draftKinds);
+      shown.textContent = _rolled!.label;
+    }),
   ];
 }
 

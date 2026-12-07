@@ -308,9 +308,25 @@ void main() {
     expect(modal, contains('if (closable) close,'));
   });
 
-  test('a round left early (Restart, a new time or segment, End) still counts for today', () {
-    expect('_keepPlayed();'.allMatches(screen), hasLength(4));
+  test('a round left early (Restart, a new time or segment, the Reroll dart, End) still counts for today', () {
+    expect('_keepPlayed();'.allMatches(screen), hasLength(5));
     expect(screen, isNot(contains('The hits so far are not kept')));
     expect(screen, isNot(contains('The round now will not be kept')));
+  });
+
+  test('"Segment" over a round: a segment drawn big, the dart under it starts it, "Reroll" draws another', () {
+    expect(screen, contains('if (!time) _rolled = CountdownTarget.random(_random, not: _target, kinds: _kindsSet!);'));
+    expect(screen, contains('if (_editing == _Edit.segment) ..._rollPart(),'));
+    final part = screen.substring(screen.indexOf('List<web.Node> _rollPart()'));
+    final body = part.substring(0, part.indexOf('\n}'));
+    expect(body, contains('await playDartShot(stage);'));
+    expect(body, contains('_chosen = _rolled;'));
+    expect(body, contains('_start(newTarget: true, startIn: true);'));
+    expect(body, contains('_rolled = CountdownTarget.random(_random, not: _rolled, kinds: _draftKinds);'));
+    // Drawn again in place: the page is not drawn anew, nothing moves.
+    expect(body, contains('shown.textContent = _rolled!.label;'));
+    expect(body.indexOf('shown,'), lessThan(body.indexOf('stage,')));
+    expect(body.indexOf('stage,'), lessThan(body.indexOf("tr('Reroll')")));
+    expect(css, contains('.cd-setup .cd-label-input { margin-bottom: 0; }'));
   });
 }
