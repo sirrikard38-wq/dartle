@@ -264,7 +264,9 @@ Future<void> _checkTakenOut(ViewContext ctx, bool Function() stillShown) async {
       // bytes asked, not the whole book).
       if (!copy.changed && await remote.revOf(place) == copy.rev) continue;
       final there = await remote.fetch(place);
-      if (there == null || there.isNote || !felgaTakenOut(copy.book, there.book, me)) continue;
+      // Against what was online when they last matched: a name this phone
+      // has just taken (joined, not online yet) is not one taken out of it.
+      if (there == null || there.isNote || !felgaTakenOut(copy.baseBook ?? copy.book, there.book, me)) continue;
       _drop(entry);
       ctx.toast(_takenOutText(entry));
       dropped = true;
@@ -331,12 +333,12 @@ Future<ClubPart?> felgaFind(ViewContext ctx, String password) async {
         what = 'back';
       } else if (member != null) {
         member.uid = me;
-        what = 'joinAs';
+        what = 'clubAs';
       } else if (name != null && book.moveTo(name, me)) {
         what = 'moved'; // back on a new phone
       } else {
         book.add(book.freeName(ctx.game.playerName), uid: me);
-        what = 'joinNew';
+        what = 'clubNew';
       }
       _myUid = me;
       _playerName = ctx.game.playerName;
@@ -1007,6 +1009,8 @@ String _logText(FelgaLogEntry entry) {
     'copy' => tr('{who}: copied the password', {'who': who}),
     'joinAs' => tr('{who}: joined as {member}', {'who': who, 'member': member}),
     'joinNew' => tr('{who}: joined as a new member', {'who': who}),
+    'clubAs' => tr('{who}: joined the club as {member}', {'who': who, 'member': member}),
+    'clubNew' => tr('{who}: joined the club as a new member', {'who': who}),
     'back' => tr('{who}: joined again', {'who': who}),
     'claim' => tr('{who}: linked to {member}', {'who': who, 'member': member}),
     'moved' => tr('{who}: is {member} again, on a new phone', {'who': who, 'member': member}),
@@ -1564,6 +1568,15 @@ void felgaRename(String id, String name) {
   if (_ledgerId == id) _ledger = null;
   unawaited(_sync(FelgaEntry(entry.id, name, entry.password)));
 }
+
+/// Where this phone's backup is kept in each Felgalizacija it has a member
+/// in ([me]: its account): the address and the member (see backupKey).
+List<(String, String)> felgaBackupPlaces(String me) => [
+      for (final entry in felgaList())
+        if (_copyOf(entry).at case final at?)
+          if (FelgaLedger.fromJson(_read(entry.storageKey)).memberOf(me) case final member?)
+            (at, 'felga:${member.name.trim().toLowerCase()}'),
+    ];
 
 /// The names in the Felgalizacija [id] that are not this phone's (the
 /// club's box in the menu: "Were you in the club on another phone?").

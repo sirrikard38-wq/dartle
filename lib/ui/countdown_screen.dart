@@ -232,6 +232,13 @@ void _saveSettings() => _write(
 
 CountdownArchive _archive() => CountdownArchive.fromJson(_read(countdownArchiveKey));
 
+/// The player renamed from [from] to [to]: their rounds (and bests) go with
+/// them, unless [to] played here already.
+void countdownRenamed(String from, String to) {
+  final archive = _archive();
+  if (archive.rename(from, to)) _write(countdownArchiveKey, archive.toJson());
+}
+
 String get _player => _ctx?.game.playerName ?? '';
 
 web.HTMLElement buildCountdownScreen(ViewContext ctx) {

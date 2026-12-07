@@ -40,6 +40,7 @@ export 'src/plan/plan_push.dart';
 export 'src/game/number_input.dart';
 export 'src/game/tutorial_session.dart';
 export 'src/i18n/i18n.dart';
+export 'src/online/backup.dart';
 export 'src/online/firebase.dart';
 export 'src/scoring/scoring_service.dart';
 export 'src/stats/attempt_record.dart';

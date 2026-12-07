@@ -1,6 +1,7 @@
 import 'package:web/web.dart' as web;
 
 import '../dartle.dart';
+import 'backup_sync.dart';
 import 'club_screen.dart';
 import 'countdown_screen.dart';
 import 'dom.dart';
@@ -18,6 +19,7 @@ import 'view_context.dart';
 /// new club's name, or its password). The X takes it away.
 web.HTMLElement buildMenuScreen(ViewContext ctx) {
   final game = ctx.game;
+  backupSoon(ctx); // favorites and Countdown rounds kept with the club
 
   // Each goes down and up (quickly) before its screen opens.
   late final web.HTMLButtonElement start, countdown, favorites;

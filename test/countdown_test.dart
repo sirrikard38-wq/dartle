@@ -105,6 +105,18 @@ void main() {
       expect(back.roundsOf('Marko').last.hits, 5);
     });
 
+    test('a renamed player takes the rounds along, unless the new name played here', () {
+      final archive = CountdownArchive()
+        ..add('Marko', round('S17', 5, 120))
+        ..add('Ivo', round('Bull', 1, 600, 5));
+      expect(archive.rename('Marko', 'Mare'), isTrue);
+      expect(archive.roundsOf('Mare'), hasLength(1));
+      expect(archive.roundsOf('Marko'), isEmpty);
+      expect(archive.rename('Mare', 'Ivo'), isFalse); // Ivo is another player
+      expect(archive.roundsOf('Mare'), hasLength(1));
+      expect(archive.rename('mare', 'Mare '), isFalse); // the same name
+    });
+
     test('a broken round is left out alone; nonsense is an empty archive', () {
       final back = CountdownArchive.fromJson(
           '{"players":{"marko":[{"s":"S1","h":2,"t":60,"at":0},{"s":"S2"},7]}}');

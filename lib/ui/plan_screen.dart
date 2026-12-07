@@ -1704,6 +1704,14 @@ void planRename(String id, String name) {
   unawaited(_sync(PlanEntry(entry.id, name, entry.password), _player.isEmpty ? (_ctx?.game.playerName ?? '') : _player));
 }
 
+/// Where this phone's backup is kept in each Plan it has a member in ([me]:
+/// its account): the Plan's address and the member (see backupKey).
+List<(String, String)> planBackupPlaces(String me) => [
+      for (final entry in planList())
+        if (_copyOf(entry).at case final at?)
+          if (PlanBook.fromJson(_read(entry.storageKey)).memberOf(me) case final member?) (at, 'plan:${member.id}'),
+    ];
+
 /// The names in the Plan [id] that are not this phone's (the club's box in
 /// the menu: "Were you in the club on another phone?").
 List<String> planOthers(String id) {

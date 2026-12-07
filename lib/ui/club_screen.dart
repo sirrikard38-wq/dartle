@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:web/web.dart' as web;
 
 import '../dartle.dart';
+import 'backup_sync.dart';
 import 'dart_shot.dart';
 import 'dom.dart';
 import 'felga_screen.dart';
@@ -304,6 +305,7 @@ Future<void> joinClub(ViewContext ctx, String password, {Future<void> Function(b
     menuAdd = MenuAdd.none;
     ctx.rerender();
     ctx.toast(tr('You joined the club'));
+    backupSoon(ctx, const Duration(milliseconds: 300)); // back on a new phone: their things come too
   }
 
   // A name of another phone pressed: someone back on a new phone - asked
@@ -513,6 +515,7 @@ web.HTMLElement clubHead(ViewContext ctx, {required String password, required St
                 if (f != null) await felgaMoveHere(f.id, name, player);
                 ctx.rerender();
                 ctx.toast(tr('You are {name} again', {'name': name}));
+                backupSoon(ctx, const Duration(milliseconds: 300));
               }
             ),
             (tr('No'), () {}),

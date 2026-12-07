@@ -515,4 +515,7 @@ const Map<String, String> croatian = {
   'No favorites!': 'Nema favorita!',
   'Change the password of the club?': 'Promijeniti šifru kluba?',
   'It changes for every member of the club.': 'Mijenja se svim članovima kluba.',
+  '{who}: joined the club as {member}': '{who}: ulazak u klub kao {member}',
+  '{who}: joined the club as a new member': '{who}: ulazak u klub kao novi član',
+  'Your favorites and Countdown results are back': 'Tvoji favoriti i Countdown rezultati su vraćeni',
 };

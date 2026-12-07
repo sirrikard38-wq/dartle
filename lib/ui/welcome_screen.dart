@@ -4,6 +4,7 @@ import 'dart:js_interop';
 import 'package:web/web.dart' as web;
 
 import '../dartle.dart';
+import 'countdown_screen.dart' show countdownRenamed;
 import 'dart_shot.dart';
 import 'dom.dart';
 import 'update_reload.dart';
@@ -40,6 +41,12 @@ web.HTMLElement buildWelcomeScreen(ViewContext ctx) {
     shooting = true;
     final name = input.value;
     await playDartShot(stage); // the dart sticks in the circle and wiggles ...
+    final next = name.trim();
+    if (!game.needsPlayerName) {
+      // The rounds go with the name.
+      countdownRenamed(game.playerName,
+          next.length > GameController.maxPlayerNameLength ? next.substring(0, GameController.maxPlayerNameLength) : next);
+    }
     game.setPlayerName(name); // saves in the background
     ctx.showPage(MenuPage.home); // ... and then the next screen
   }

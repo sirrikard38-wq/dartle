@@ -129,6 +129,19 @@ class CountdownArchive {
     if (list.length > kept) list.removeRange(0, list.length - kept);
   }
 
+  /// [from]'s rounds become [to]'s: the player of this phone renamed (or
+  /// back on a new phone with another name). Not when [to] has rounds of
+  /// its own - a name that played here already is another player. True when
+  /// any moved.
+  bool rename(String from, String to) {
+    final a = _key(from), b = _key(to);
+    if (a == b || (players[b]?.isNotEmpty ?? false)) return false;
+    final rounds = players.remove(a);
+    if (rounds == null || rounds.isEmpty) return false;
+    players[b] = rounds;
+    return true;
+  }
+
   /// [player]'s best round on the segment [label]: the most hits a minute,
   /// of rounds of at least [secondsForBest] with a hit; of two as good, the
   /// first. Each segment has its own.
