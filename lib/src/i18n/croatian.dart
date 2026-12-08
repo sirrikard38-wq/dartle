@@ -504,7 +504,7 @@ const Map<String, String> croatian = {
   'Are you {name}?': 'Jesi li ti {name}?',
   '{name} moves to this phone, and the log shows it.': '{name} prelazi na ovaj mobitel, a to će pisati u zapisu promjena.',
   '{who}: is {member} again, on a new phone': '{who}: opet je {member}, na novom mobitelu',
-  'Were you in the club on another phone?': 'Bio si u klubu na drugom mobitelu?',
+  'Which one are you?': 'Čiji si ti?', // the user's words (2026-12-08)
   'Which name was yours?': 'Koje je ime bilo tvoje?',
   'You are {name} again': 'Opet si {name}',
   '{n} number saved|{n} numbers saved': '{n} spremljen broj|{n} spremljena broja|{n} spremljenih brojeva',

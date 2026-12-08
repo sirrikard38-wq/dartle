@@ -2502,7 +2502,7 @@ body.money-pad-open { padding-bottom: 240px; }
 .menu-club-settings .felga-password { display: block; margin: 4px 0 10px; }
 .menu-club-settings .felga-change-pass { margin: 0 0 10px; }
 /* "Change club name" right under "Change password"; its line glides open
-   under it. "Were you in the club on another phone?" a little apart. */
+   under it. "Which one are you?" a little apart. */
 .menu-club-settings .menu-club-rename-word { margin: -6px 0 10px; }
 .menu-club-settings .menu-club-rename .felga-rename { padding: 0 0 10px; }
 .menu-club-settings .menu-club-back { margin-top: 14px; text-decoration: underline; }

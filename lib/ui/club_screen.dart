@@ -579,7 +579,7 @@ web.HTMLElement clubHead(ViewContext ctx, {required String password, required St
         );
     final back = others.isEmpty
         ? null
-        : button(tr('Were you in the club on another phone?'), cls: 'felga-pass-word menu-club-back', onPressed: (_) {
+        : button(tr('Which one are you?'), cls: 'felga-pass-word menu-club-back', onPressed: (_) {
             felgaChoose(
               tr('Which name was yours?'),
               [for (final n in others) (n, () => moveHere(n)), (tr('Close'), () {})],

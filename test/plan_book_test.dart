@@ -626,7 +626,7 @@ void main() {
     // The Felgalizacija that follows the Plan picks only from names nobody has.
     expect(club, contains('felga.names.where((n) => mine.contains(n.trim().toLowerCase())).firstOrNull'));
     // Already in as someone new: the club's box takes the old name back.
-    expect(club, contains("tr('Were you in the club on another phone?')"));
+    expect(club, contains("tr('Which one are you?')"));
     expect(club, contains('if (p != null) await planMoveHere(p.id, name, player);'));
     expect(club, contains('if (f != null) await felgaMoveHere(f.id, name, player);'));
     final felga = File('lib/ui/felga_screen.dart').readAsStringSync();

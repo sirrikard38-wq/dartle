@@ -1937,7 +1937,7 @@ List<(String, String)> planBackupPlaces(String me) => [
     ];
 
 /// The names in the Plan [id] that are not this phone's (the club's box in
-/// the menu: "Were you in the club on another phone?").
+/// the menu: "Which one are you?").
 List<String> planOthers(String id) {
   final entry = planList().where((e) => e.id == id).firstOrNull;
   if (entry == null) return const [];

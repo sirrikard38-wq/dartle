@@ -1649,7 +1649,7 @@ List<(String, String)> felgaBackupPlaces(String me) => [
     ];
 
 /// The names in the Felgalizacija [id] that are not this phone's (the
-/// club's box in the menu: "Were you in the club on another phone?").
+/// club's box in the menu: "Which one are you?").
 List<String> felgaOthers(String id) {
   final entry = felgaList().where((e) => e.id == id).firstOrNull;
   if (entry == null) return const [];
