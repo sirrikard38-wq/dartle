@@ -51,4 +51,13 @@ void main() {
     final sync = felga.substring(felga.indexOf('Future<void> _sync(FelgaEntry entry)'));
     expect(sync, contains('_flashes.add(_Flash(member, by, gold: by > 0 && member.points > others && member.points - 1 <= others));'));
   });
+
+  test('louder (2026-12-08): the boing 20% up, Countdown\'s sounds 10% up (not Practice\'s cheer)', () {
+    final sound = File('lib/ui/sound.dart').readAsStringSync();
+    expect(sound, contains('const double felgaBoingGain = 1.2;'));
+    expect(sound, contains('louder.gain.value = felgaBoingGain;'));
+    expect(sound, contains('..connect(louder)'));
+    expect(sound, contains('const double countdownLouder = 1.1;'));
+    expect(sound, contains('(hz, start, length, signal == CountdownSignal.cheer ? volume : volume * countdownLouder),'));
+  });
 }

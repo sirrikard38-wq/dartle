@@ -265,6 +265,11 @@ void playFelgaBoing() {
 
 const String felgaBoingPath = 'audio/felga-boing.mp3';
 
+/// How loud the boing is played: the clip's own level, 20% up (the user,
+/// 2026-12-08). Before the first tap (an audio element, which cannot go
+/// over its own level) it is as it is.
+const double felgaBoingGain = 1.2;
+
 /// The boing for a +1 pressed on another phone. No tap here starts it, and an
 /// iPhone lets sound start without a tap only from the page's sound context
 /// that the first tap woke (see [SoundService]), so it plays there; without
@@ -289,9 +294,13 @@ void _boingOnContext() {
       } on Object {
         // Already over.
       }
+      // 20% louder than the clip itself (2026-12-08); its loudest is far
+      // under full, so it never clips.
+      final louder = context.createGain()..connect(context.destination);
+      louder.gain.value = felgaBoingGain;
       _boingNow = context.createBufferSource()
         ..buffer = sound
-        ..connect(context.destination)
+        ..connect(louder)
         ..start();
     } on Object {
       _boingSound = null; // tried again with the next one
@@ -318,9 +327,18 @@ void _warmBoing() {
 /// The boing, read once for [_boingOnContext].
 Future<web.AudioBuffer>? _boingSound;
 
+/// How loud Countdown's sounds are against the levels in [_baseTonesOf]:
+/// 10% up (the user, 2026-12-08). Practice's cheer stays as it was.
+const double countdownLouder = 1.1;
+
 /// The tones of each Countdown signal: (pitch in Hz, start, length in
 /// seconds, volume 0 to 1). Tones at the same time sound together.
-List<(double, double, double, double)> _tonesOf(CountdownSignal signal) {
+List<(double, double, double, double)> _tonesOf(CountdownSignal signal) => [
+      for (final (hz, start, length, volume) in _baseTonesOf(signal))
+        (hz, start, length, signal == CountdownSignal.cheer ? volume : volume * countdownLouder),
+    ];
+
+List<(double, double, double, double)> _baseTonesOf(CountdownSignal signal) {
   // [count] short beeps of [hz], one each [every] seconds.
   List<(double, double, double, double)> run(double hz, int count, double every, double length) =>
       [for (var i = 0; i < count; i++) (hz, i * every, length, 0.3)];
