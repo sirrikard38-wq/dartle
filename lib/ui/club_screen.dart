@@ -451,11 +451,12 @@ Future<void> clubThrowOut(ViewContext ctx, String password,
 /// (by password): kept, so a menu drawn again shows them as they were.
 String? _boxOpen, _renaming;
 
-/// A club's name in the menu, over its Plan and its Felgalizacija. Pressed:
-/// a line for a new name glides open under it, the dart right of it (the
-/// dart or Enter gives both parts that name). The + right of it: the club's
-/// password glides open under it (pressed: copied), "Change password" under
-/// that, then "notifications" - this phone's, ticked while it gets them.
+/// A club's name in the menu, over its Plan and its Felgalizacija. The name
+/// and the + right of it both open its box (2026-12-08): the club's password
+/// (pressed: copied), "Change password" (asked first), "Change club name"
+/// (a line for the new name glides open under it; the dart or Enter gives
+/// both parts that name), "notifications" - this phone's, ticked while it
+/// gets them - and, a little apart, the names of other phones.
 web.HTMLElement clubHead(ViewContext ctx, {required String password, required String name}) {
   PlanEntry? plan() => planList().where((e) => e.password == password).firstOrNull;
   FelgaEntry? felga() => felgaList().where((e) => e.password == password).firstOrNull;
@@ -488,7 +489,7 @@ web.HTMLElement clubHead(ViewContext ctx, {required String password, required St
     line.fit();
     if (slide) {
       felgaSlideOpen(row);
-      line.input.focus();
+      line.input.focus(web.FocusOptions(preventScroll: true)); // the page stays where it is
     }
   }
 
@@ -502,26 +503,29 @@ web.HTMLElement clubHead(ViewContext ctx, {required String password, required St
   }
 
   late final void Function(bool open, {bool slide}) showBox;
+  // The name opens and closes the box, as the + does (2026-12-08).
   final title = button(name,
       cls: 'menu-club-title',
       focusKey: 'club-name-$key',
-      ariaLabel: tr('Change the name of the club {name}', {'name': name}),
+      attrs: {'aria-expanded': '${_boxOpen == password}'},
       onPressed: (_) {
-        final opening = _renaming != password;
-        if (opening && _boxOpen == password) showBox(false);
-        showRename(opening);
+        final opening = _boxOpen != password;
+        showBox(opening);
         turn(opening);
       });
 
   final box = el('div', cls: 'menu-club-box');
   showBox = (bool open, {bool slide = true}) {
     final old = box.firstElementChild;
+    title.setAttribute('aria-expanded', '$open');
     if (!open) {
       _boxOpen = null;
+      _renaming = null;
       if (old != null) felgaSlideShut(old as web.HTMLElement);
       return;
     }
     _boxOpen = password;
+    if (_renaming != password) renameBox.textContent = '';
     var now = password;
     late final web.HTMLButtonElement shown;
     shown = button(now, cls: 'felga-password', ariaLabel: tr('Copy the password'), onPressed: (_) {
@@ -583,10 +587,16 @@ web.HTMLElement clubHead(ViewContext ctx, {required String password, required St
               stacked: true,
             );
           });
+    // Under "Change password": "Change club name", a line for the new name
+    // gliding open right under it (pressed again: shut).
+    final renameWord = button(tr('Change club name'),
+        cls: 'felga-change-pass menu-club-rename-word', onPressed: (_) => showRename(_renaming != password));
     final inner = el('div', cls: 'menu-club-settings', children: [
       el('p', cls: 'label menu-club-pass-word', text: clubHas(password) ? tr('club password') : tr('password')),
       shown,
       change,
+      renameWord,
+      renameBox,
       if (notes != null) el('div', cls: 'plan-remind-line', children: [notes]),
       // A Plan not in a club yet, and a Felgalizacija on this phone is not
       // either: pressed, the Plan takes its password - one club.
@@ -603,18 +613,16 @@ web.HTMLElement clubHead(ViewContext ctx, {required String password, required St
   plus = felgaTurningPlus(
     cls: 'felga-pass-plus menu-club-plus',
     focusKey: 'club-box-$key',
-    open: _boxOpen == password || _renaming == password,
+    open: _boxOpen == password,
     openLabel: tr('Close'),
     closedLabel: tr('Password and notifications'),
-    // Closing while the name is open closes the name.
-    onToggle: (open) => !open && _renaming == password ? showRename(false) : showBox(open),
+    onToggle: (open) => showBox(open),
   );
   if (_boxOpen == password) showBox(true, slide: false);
-  if (_renaming == password) showRename(true, slide: false);
+  if (_boxOpen == password && _renaming == password) showRename(true, slide: false);
 
   return el('div', cls: 'menu-club-head', children: [
     el('div', cls: 'menu-club-row', children: [title, plus]),
-    renameBox,
     box,
   ]);
 }

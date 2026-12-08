@@ -55,18 +55,29 @@ void main() {
     }
   });
 
-  test("the club's name open: its + is an X that closes it; Change password asked first, the others told", () {
+  test("the club's name and its + both open the box (an X closes it); Change password asked first, the others told", () {
     final club = File('lib/ui/club_screen.dart').readAsStringSync();
     final head = club.substring(club.indexOf('web.HTMLElement clubHead('));
-    expect(head, contains('showRename(opening);\n        turn(opening);'));
-    expect(head, contains('open: _boxOpen == password || _renaming == password,'));
-    expect(head, contains('onToggle: (open) => !open && _renaming == password ? showRename(false) : showBox(open),'));
+    // The name opens and closes the box as the + does.
+    expect(head, contains('final opening = _boxOpen != password;\n        showBox(opening);\n        turn(opening);'));
+    expect(head, contains('open: _boxOpen == password,'));
+    expect(head, contains('onToggle: (open) => showBox(open),'));
     expect(head, contains("felgaAsk(tr('Change the password of the club?'), () async {"));
     expect(head, contains("note: tr('It changes for every member of the club.')"));
     expect(head, contains('if (p != null) planToldPasswordChanged(p.id, ctx.game.playerName);'));
+    // In the box, top to bottom: password, Change password, Change club name
+    // (its line right under it), notifications, then a little apart the names of other phones.
+    final order = ['      shown,\n', '      change,\n', '      renameWord,\n', '      renameBox,\n', '      if (notes != null)', '      if (back != null) back,'];
+    final at = [for (final o in order) head.indexOf(o)];
+    expect(at, everyElement(greaterThan(0)));
+    for (var i = 1; i < at.length; i++) {
+      expect(at[i], greaterThan(at[i - 1]), reason: order[i]);
+    }
+    expect(head, contains("button(tr('Change club name'),"));
     // Room between the password, Change password and notifications.
     final css = File('web/styles.css').readAsStringSync();
     expect(css, contains('.menu-club-settings .felga-password { display: block; margin: 4px 0 10px; }'));
     expect(css, contains('.menu-club-settings .felga-change-pass { margin: 0 0 10px; }'));
+    expect(css, contains('.menu-club-settings .menu-club-back { margin-top: 14px; text-decoration: underline; }'));
   });
 }

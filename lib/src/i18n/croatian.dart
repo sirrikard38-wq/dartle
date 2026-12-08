@@ -499,7 +499,6 @@ const Map<String, String> croatian = {
   'Coming': 'Dolaze',
   'Not coming': 'Ne dolaze',
   'A tie: no best day yet': 'Neriješeno: još nema najboljeg dana',
-  'Change the name of the club {name}': 'Promijeni ime kluba {name}',
   'New name of the club': 'Novo ime kluba',
   'Password and notifications': 'Šifra i obavijesti',
   'Are you {name}?': 'Jesi li ti {name}?',
@@ -556,4 +555,5 @@ const Map<String, String> croatian = {
   '{name} (late)': '{name} (kasni)',
   'Notifications cannot come to this app: use Dartle in Chrome.':
       'U ovu aplikaciju obavijesti ne mogu stići: koristi Dartle u Chromeu.',
+  'Change club name': 'Promijeni ime kluba',
 };
