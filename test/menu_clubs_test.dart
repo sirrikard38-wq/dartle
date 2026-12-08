@@ -24,7 +24,7 @@ void main() {
     // one, and this phone's notifications.
     expect(head, contains('felgaCopyText(now);\n      felgaNoteCopied(now);'));
     expect(head, contains("tr('Change password')"));
-    expect(head, contains('planNotifications(p, ctx.game.playerName)'));
+    expect(head, contains('planNotifications(p, ctx.game.playerName, ctx)'));
     // Never the password in the page's focus keys.
     expect(head, isNot(contains(r"'club-box-$password'")));
     // The name in the very middle, the + right by it.

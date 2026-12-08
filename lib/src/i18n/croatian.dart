@@ -459,8 +459,6 @@ const Map<String, String> croatian = {
   '{rate} a minute': '{rate} u minuti',
   'Next segment in': 'Idući segment za',
   'New best!': 'Novo najbolje!',
-  'Turn on notifications': 'Uključi obavijesti',
-  'Notifications are on.': 'Obavijesti su uključene.',
   'Notifications are blocked on this phone: allow them for Dartle in its settings.':
       'Obavijesti su na ovom mobitelu blokirane: dopusti ih za Dartle u postavkama mobitela.',
   'To get notifications on an iPhone, add Dartle to the Home Screen and open it from there.':
@@ -556,4 +554,6 @@ const Map<String, String> croatian = {
   '{who}: late to the training {when}': '{who}: kasni na trening {when}',
   '{who}: not late to the training {when} after all': '{who}: ipak ne kasni na trening {when}',
   '{name} (late)': '{name} (kasni)',
+  'Notifications cannot come to this app: use Dartle in Chrome.':
+      'U ovu aplikaciju obavijesti ne mogu stići: koristi Dartle u Chromeu.',
 };

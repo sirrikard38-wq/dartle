@@ -246,4 +246,21 @@ void main() {
     expect(push.indexOf("'getToken'.toJS, options", push.indexOf('if (renew) {')), lessThan(drop));
     expect(push.lastIndexOf("'getToken'.toJS, options"), greaterThan(drop));
   });
+
+  test('notifications are turned on in the club\'s box only (ticked = they really come); joining asks at once', () {
+    final plan = File('lib/ui/plan_screen.dart').readAsStringSync();
+    // No button in the Plan any more.
+    expect(plan, isNot(contains('_pushLine')));
+    expect(plan, isNot(contains("tr('Turn on notifications')")));
+    expect(File('web/styles.css').readAsStringSync(), isNot(contains('.plan-push')));
+    // The tick: on only while they come; ticked, asked inside the tap; can't, back with why.
+    expect(plan, contains("_check(tr('notifications'), !mine.quiet && pushState() == PushState.on, (on) {"));
+    expect(plan, contains('if (!on) return quiet(true);'));
+    expect(plan, contains("cannot(tr('Notifications cannot come to this app: use Dartle in Chrome.'));"));
+    expect(plan, contains('(check.querySelector(\'input\') as web.HTMLInputElement?)?.checked = false;'));
+    // Joining the club: asked in the last tap.
+    expect(File('lib/ui/club_screen.dart').readAsStringSync(),
+        contains('  void done() {\n    // Notifications asked for at once, still inside the last tap.\n    if (plan != null) planPushOnJoin(ctx.game.playerName);'));
+    expect(File('lib/ui/push.dart').readAsStringSync(), contains('_refreshed = Future.value(token);'));
+  });
 }

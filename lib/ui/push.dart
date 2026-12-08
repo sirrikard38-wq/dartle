@@ -95,6 +95,7 @@ Future<PushState> pushTurnOn() async {
     final token = await _firebaseToken();
     if (token == null || token.isEmpty) return PushState.off;
     _keep(token);
+    _refreshed = Future.value(token); // fresh: not asked again this opening
     return PushState.on;
   } on Object {
     return pushState();

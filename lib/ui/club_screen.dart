@@ -347,6 +347,8 @@ Future<void> joinClub(ViewContext ctx, String password, {Future<void> Function(b
   ];
 
   void done() {
+    // Notifications asked for at once, still inside the last tap.
+    if (plan != null) planPushOnJoin(ctx.game.playerName);
     menuAdd = MenuAdd.none;
     ctx.rerender();
     ctx.toast(tr('You joined the club'));
@@ -547,7 +549,7 @@ web.HTMLElement clubHead(ViewContext ctx, {required String password, required St
     });
     final p = plan();
     final f = felga();
-    final notes = p == null ? null : planNotifications(p, ctx.game.playerName);
+    final notes = p == null ? null : planNotifications(p, ctx.game.playerName, ctx);
     // Back on a new phone, joined as someone new: their old name is theirs
     // again (asked first; the log of the Felgalizacija says so).
     final others = <String>{if (p != null) ...planOthers(p.id), if (f != null) ...felgaOthers(f.id)}.toList();
