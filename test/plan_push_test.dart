@@ -234,4 +234,16 @@ void main() {
     expect(plan, contains('if (pushState() == PushState.on) _pushNow(_player);'));
     expect(plan, contains('if (token != null) planSetPush(token, player);'));
   });
+
+  test('once on each phone the address is made anew (Firebase hands back a dead one for up to a week)', () {
+    final push = File('lib/ui/push.dart').readAsStringSync();
+    expect(push, contains("const String pushRenewedKey = 'dartle.push-renewed.v1';"));
+    expect(push, contains('final token = await _firebaseToken(renew: renew);'));
+    expect(push, contains("if (renew) web.window.localStorage.setItem(pushRenewedKey, '1');"));
+    // Asked first (Firebase then knows the app's service worker), dropped, made anew.
+    final drop = push.indexOf("'deleteToken'.toJS");
+    expect(drop, greaterThan(push.indexOf("if (renew) {\n    try {")));
+    expect(push.indexOf("'getToken'.toJS, options", push.indexOf('if (renew) {')), lessThan(drop));
+    expect(push.lastIndexOf("'getToken'.toJS, options"), greaterThan(drop));
+  });
 }

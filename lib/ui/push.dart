@@ -106,15 +106,24 @@ Future<PushState> pushTurnOn() async {
 /// opened. An address can change - the phone's subscription renewed, say -
 /// and the old one then leads nowhere ("404 UNREGISTERED" to the daily job,
 /// 2026-12-08): the new one is kept. The one kept when it cannot be had.
+///
+/// Once on each phone the old address is dropped and a new one made: Firebase
+/// hands back the one it remembers for up to a week, even one that already
+/// leads nowhere.
 Future<String?> pushRefresh() => _refreshed ??= _refresh();
 Future<String?>? _refreshed;
+
+/// Set once this phone's address has been made anew (see [pushRefresh]).
+const String pushRenewedKey = 'dartle.push-renewed.v1';
 
 Future<String?> _refresh() async {
   if (_onThisComputer || pushState() != PushState.on) return pushToken();
   try {
-    final token = await _firebaseToken();
+    final renew = web.window.localStorage.getItem(pushRenewedKey) == null;
+    final token = await _firebaseToken(renew: renew);
     if (token == null || token.isEmpty) return pushToken();
     _keep(token);
+    if (renew) web.window.localStorage.setItem(pushRenewedKey, '1');
     return token;
   } on Object {
     return pushToken();
@@ -139,8 +148,9 @@ Future<void> _script(String src) {
 }
 
 /// The address Firebase gives this phone's push subscription (made on the
-/// service worker of the app).
-Future<String?> _firebaseToken() async {
+/// service worker of the app). [renew]: the one it has dropped first, so a
+/// new one is made.
+Future<String?> _firebaseToken({bool renew = false}) async {
   if (!globalContext.has('firebase')) {
     await _script('$_sdk/firebase-app-compat.js');
     await _script('$_sdk/firebase-messaging-compat.js');
@@ -160,6 +170,16 @@ Future<String?> _firebaseToken() async {
   final options = JSObject()
     ..setProperty('vapidKey'.toJS, pushVapidKey.toJS)
     ..setProperty('serviceWorkerRegistration'.toJS, registration);
+  if (renew) {
+    try {
+      // Asked first, so Firebase knows the app's service worker (else it
+      // looks for one of its own, which the app does not have).
+      await messaging.callMethod<JSPromise<JSString>>('getToken'.toJS, options).toDart;
+      await messaging.callMethod<JSPromise<JSAny?>>('deleteToken'.toJS).toDart;
+    } on Object {
+      // None to drop: a new one is made all the same.
+    }
+  }
   final token = await messaging.callMethod<JSPromise<JSString>>('getToken'.toJS, options).toDart;
   return token.toDart;
 }
