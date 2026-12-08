@@ -2507,16 +2507,26 @@ body.money-pad-open { padding-bottom: 240px; }
   letter-spacing: 0.12em; text-transform: uppercase; overflow-wrap: anywhere;
 }
 .menu-club-box { display: flex; flex-direction: column; align-items: center; }
-.menu-club-settings { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0 0; }
+/* One column as wide as the password, in the middle; every line under it
+   ends where the password ends (its last letter under the password's right
+   edge), a longer one reaching further left - its width never widens the
+   column (contain). Only the word "club password" stays in the middle. */
+.menu-club-settings { display: grid; grid-template-columns: max-content; justify-content: center; row-gap: 2px; padding: 8px 0 0; }
+.menu-club-settings > * { contain: inline-size; justify-self: stretch; display: flex; justify-content: flex-end; white-space: nowrap; }
+.menu-club-settings > .felga-password { contain: none; }
+.menu-club-settings > .menu-club-pass-word { justify-content: center; }
+/* The new name's line too: its dart ends under the password's edge. */
+.menu-club-settings > .menu-club-rename { align-items: flex-end; }
 .menu-club-settings .menu-club-pass-word { margin: 0; }
 .menu-club-settings .felga-password { display: block; margin: 4px 0 10px; }
 .menu-club-settings .felga-change-pass { margin: 0 0 10px; }
 /* "Change club name" right under "Change password"; its line glides open
    under it. "Which one are you?" a little apart. */
 .menu-club-settings .menu-club-rename-word { margin: -6px 0 10px; }
-.menu-club-settings .menu-club-rename .felga-rename { padding: 0 52px 10px; }
+.menu-club-settings .menu-club-rename .felga-rename { padding: 0 35px 10px 52px; } /* the dart drawn ends at the edge */
 .menu-club-settings .menu-club-back { margin-top: 14px; text-decoration: underline; }
-.menu-club-settings .plan-remind-line { display: flex; justify-content: center; }
+.menu-club-settings .plan-remind-line { display: flex; justify-content: flex-end; }
+.menu-club-settings .plan-remind-line .plan-check input { margin-right: 0; } /* its edge under the password's */
 
 /* Countdown, "End": today's summary in the middle, "Again" at the foot. */
 .cd-done .cd-centre p { margin: 0; }

@@ -1974,7 +1974,7 @@ web.HTMLElement? planNotifications(PlanEntry entry, String player, ViewContext c
   final mine = _mine(book, player);
   if (mine == null) return null;
   late final web.HTMLElement check;
-  check = _check(tr('notifications'), !mine.quiet && pushState() == PushState.on, (on) {
+  check = _check(tr('Notifications'), !mine.quiet && pushState() == PushState.on, (on) {
     void quiet(bool off) {
       final now = PlanBook.fromJson(_read(entry.storageKey));
       final me = _mine(now, player);

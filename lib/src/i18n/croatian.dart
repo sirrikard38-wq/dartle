@@ -329,7 +329,7 @@ const Map<String, String> croatian = {
   "Can't next week": 'Ne mogu idući tjedan',
   'No training this week': 'Nema treninga ovaj tjedan',
   'No training next week': 'Nema treninga idući tjedan',
-  'notifications': 'obavijesti',
+  'Notifications': 'Obavijesti',
   'No time yet: add one with the +.': 'Još nema vremena: dodaj ga na +.',
   'Add a time': 'Dodaj vrijeme',
   'Delete the time {time}': 'Obriši vrijeme {time}',

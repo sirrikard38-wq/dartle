@@ -256,7 +256,7 @@ void main() {
     expect(plan, isNot(contains("tr('Turn on notifications')")));
     expect(File('web/styles.css').readAsStringSync(), isNot(contains('.plan-push')));
     // The tick: on only while they come; ticked, asked inside the tap; can't, back with why.
-    expect(plan, contains("_check(tr('notifications'), !mine.quiet && pushState() == PushState.on, (on) {"));
+    expect(plan, contains("_check(tr('Notifications'), !mine.quiet && pushState() == PushState.on, (on) {"));
     expect(plan, contains('if (!on) return quiet(true);'));
     expect(plan, contains("cannot(tr('Notifications cannot come to this app: use Dartle in Chrome.'));"));
     expect(plan, contains('(check.querySelector(\'input\') as web.HTMLInputElement?)?.checked = false;'));
