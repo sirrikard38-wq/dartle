@@ -1767,7 +1767,9 @@ body.money-pad-open { padding-bottom: 240px; }
 .felga-top-area { align-self: stretch; display: flex; flex-direction: column; }
 .felga-top-area > .felga-top { align-self: stretch; }
 .felga-rename-box { display: flex; flex-direction: column; align-items: center; }
-.felga-rename { display: flex; justify-content: center; padding: 12px 0 4px; }
+/* Room each side for the dart (right of the line, 10px + 40px): inside the
+   row it glides open with the line, not popping in once the glide ends. */
+.felga-rename { display: flex; justify-content: center; padding: 12px 52px 4px; }
 .felga-rename .felga-name-input { text-transform: uppercase; letter-spacing: 0.08em; font-size: 1.1rem; font-weight: 400; }
 .felga-pass > .felga-pass-line + .felga-pass-line, .felga-pass-box + .felga-pass-line { margin-top: 2px; }
 
@@ -2005,7 +2007,9 @@ body.money-pad-open { padding-bottom: 240px; }
 /* History: a line for each training and match that was - its day, then
    Training / Match, an X on the right. */
 .plan-history { justify-content: flex-start; }
-.plan-history-day { font-weight: 700; }
+/* The day as wide as the longest ("Wednesday 28.08.", "Ponedjeljak 28.08."):
+   Training and Match start one under the other, first letter under first. */
+.plan-history-day { font-weight: 700; min-width: 8.7em; font-variant-numeric: tabular-nums; }
 .plan-history-kind {
   margin-right: auto; color: var(--muted); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700;
 }
@@ -2103,7 +2107,7 @@ body.money-pad-open { padding-bottom: 240px; }
    (a dot while who came is not confirmed); pressed, the time and the
    address, and who came (or the boxes to tick) glide open under it. */
 .plan-history-head {
-  flex: 1 1 auto; min-width: 0; min-height: 36px; display: flex; align-items: center; flex-wrap: wrap; gap: 2px 10px;
+  flex: 1 1 auto; min-width: 0; min-height: 36px; display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px;
   padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
 .plan-history-head .plan-history-kind { margin-right: 0; }
@@ -2148,7 +2152,13 @@ body.money-pad-open { padding-bottom: 240px; }
 /* First in When training?: the day, time and place picked most so far. */
 .plan-best { margin: 10px 0 2px; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 10px; text-align: center; }
 .plan-best .plan-best-title { margin: 0 0 2px; }
-.plan-best-line { margin: 0; font-size: 1.1rem; line-height: 1.35; font-weight: 700; color: var(--fg); overflow-wrap: anywhere; }
+/* Always room for two lines (one sits in their middle), more only when the
+   text needs it: This week and Next week are the same height, nothing under
+   the box goes up and down between them. */
+.plan-best-line {
+  margin: 0; font-size: 1.1rem; line-height: 1.35; font-weight: 700; color: var(--fg); overflow-wrap: anywhere;
+  min-height: calc(2 * 1.35em); display: flex; align-items: center; justify-content: center;
+}
 .plan-best-line.none { font-weight: 400; color: var(--muted); }
 .plan-picks { margin: 0; }
 .plan-pick { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; max-width: 100%; color: var(--fg); font: inherit; font-size: 0.9rem; cursor: pointer; }
@@ -2504,7 +2514,7 @@ body.money-pad-open { padding-bottom: 240px; }
 /* "Change club name" right under "Change password"; its line glides open
    under it. "Which one are you?" a little apart. */
 .menu-club-settings .menu-club-rename-word { margin: -6px 0 10px; }
-.menu-club-settings .menu-club-rename .felga-rename { padding: 0 0 10px; }
+.menu-club-settings .menu-club-rename .felga-rename { padding: 0 52px 10px; }
 .menu-club-settings .menu-club-back { margin-top: 14px; text-decoration: underline; }
 .menu-club-settings .plan-remind-line { display: flex; justify-content: center; }
 
