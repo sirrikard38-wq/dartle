@@ -227,11 +227,13 @@ void main() {
   test('the phone\'s address is looked at again each time the app is opened (an old one leads nowhere)', () {
     final push = File('lib/ui/push.dart').readAsStringSync();
     expect(push, contains('Future<String?> pushRefresh() => _refreshed ??= _refresh();'));
-    expect(push, contains('if (_onThisComputer || pushState() != PushState.on) return pushToken();'));
+    expect(push, contains('if (_onThisComputer || !pushAllowed) return pushToken();'));
+    // Allowed already (asked before, or in the phone's settings): on by themselves, no question.
+    expect(push, contains("(!_onThisComputer && _canPush && web.Notification.permission == 'granted');"));
     final plan = File('lib/ui/plan_screen.dart').readAsStringSync();
     // On the menu (the Plans' buttons) and in a Plan opened.
-    expect(plan, contains('if (list.isNotEmpty && pushState() == PushState.on) _pushNow(player);'));
-    expect(plan, contains('if (pushState() == PushState.on) _pushNow(_player);'));
+    expect(plan, contains('if (list.isNotEmpty && pushAllowed) _pushNow(player);'));
+    expect(plan, contains('if (pushAllowed) _pushNow(_player);'));
     expect(plan, contains('if (token != null) planSetPush(token, player);'));
   });
 

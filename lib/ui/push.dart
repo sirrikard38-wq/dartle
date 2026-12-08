@@ -117,8 +117,15 @@ Future<String?>? _refreshed;
 /// Set once this phone's address has been made anew (see [pushRefresh]).
 const String pushRenewedKey = 'dartle.push-renewed.v1';
 
+/// Allowed on this phone - asked before, or in its settings - so its address
+/// can be had without a question: notifications on by themselves, no tick
+/// needed (2026-12-08). Not on this computer, where they are tried by hand.
+bool get pushAllowed =>
+    pushState() == PushState.on ||
+    (!_onThisComputer && _canPush && web.Notification.permission == 'granted');
+
 Future<String?> _refresh() async {
-  if (_onThisComputer || pushState() != PushState.on) return pushToken();
+  if (_onThisComputer || !pushAllowed) return pushToken();
   try {
     final renew = web.window.localStorage.getItem(pushRenewedKey) == null;
     final token = await _firebaseToken(renew: renew);

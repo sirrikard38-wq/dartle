@@ -337,7 +337,7 @@ List<MenuClubItem> buildPlanButtons(ViewContext ctx) {
   planMendTwins(); // a club has one Plan
   final list = planList();
   final player = ctx.game.playerName;
-  if (list.isNotEmpty && pushState() == PushState.on) _pushNow(player);
+  if (list.isNotEmpty && pushAllowed) _pushNow(player);
   for (final entry in list) {
     // what the others voted, for the glow - and the club's Felgalizacija
     // when this phone has not got it
@@ -675,7 +675,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
   _player = ctx.game.playerName;
   // Told things on this phone: its address on its member here too (a Plan
   // joined since, say).
-  if (pushState() == PushState.on) _pushNow(_player);
+  if (pushAllowed) _pushNow(_player);
   // Its password as it is now (it changes), and whether it is a club's.
   String passwordNow() => planList().where((e) => e.id == entry.id).firstOrNull?.password ?? entry.password;
   bool inClub() => clubHas(passwordNow());
