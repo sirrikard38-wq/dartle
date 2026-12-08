@@ -101,6 +101,26 @@ Future<PushState> pushTurnOn() async {
   }
 }
 
+/// Notifications on here: this phone's address as Firebase has it now, asked
+/// quietly (allowed already, so nothing is asked) once each time the app is
+/// opened. An address can change - the phone's subscription renewed, say -
+/// and the old one then leads nowhere ("404 UNREGISTERED" to the daily job,
+/// 2026-12-08): the new one is kept. The one kept when it cannot be had.
+Future<String?> pushRefresh() => _refreshed ??= _refresh();
+Future<String?>? _refreshed;
+
+Future<String?> _refresh() async {
+  if (_onThisComputer || pushState() != PushState.on) return pushToken();
+  try {
+    final token = await _firebaseToken();
+    if (token == null || token.isEmpty) return pushToken();
+    _keep(token);
+    return token;
+  } on Object {
+    return pushToken();
+  }
+}
+
 void _keep(String token) {
   try {
     web.window.localStorage.setItem(pushTokenKey, token);

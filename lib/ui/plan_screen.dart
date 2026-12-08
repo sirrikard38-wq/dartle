@@ -337,6 +337,7 @@ List<MenuClubItem> buildPlanButtons(ViewContext ctx) {
   planMendTwins(); // a club has one Plan
   final list = planList();
   final player = ctx.game.playerName;
+  if (list.isNotEmpty && pushState() == PushState.on) _pushNow(player);
   for (final entry in list) {
     // what the others voted, for the glow - and the club's Felgalizacija
     // when this phone has not got it
@@ -674,7 +675,7 @@ web.HTMLElement buildPlanScreen(ViewContext ctx) {
   _player = ctx.game.playerName;
   // Told things on this phone: its address on its member here too (a Plan
   // joined since, say).
-  if (pushState() == PushState.on) Timer.run(() => planSetPush(pushToken()!, _player));
+  if (pushState() == PushState.on) _pushNow(_player);
   // Its password as it is now (it changes), and whether it is a club's.
   String passwordNow() => planList().where((e) => e.id == entry.id).firstOrNull?.password ?? entry.password;
   bool inClub() => clubHas(passwordNow());
@@ -2270,6 +2271,14 @@ bool planThrowOut(String password, {required String name, String? uid}) {
 }
 
 // ------------------------------------------------------------------ push
+
+/// This phone's push address as it is now (looked at once each time the app
+/// is opened: it can change) on its member in every Plan here.
+void _pushNow(String player) {
+  pushRefresh().then((token) {
+    if (token != null) planSetPush(token, player);
+  });
+}
 
 /// This phone's push address [token] on its member in every Plan here (where
 /// it is not already), each then synced: the daily job finds it there.
