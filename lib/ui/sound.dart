@@ -402,16 +402,54 @@ bool _onAndroid() {
   }
 }
 
-/// The Countdown clips made ready (read, not played) when Countdown opens
+/// The Countdown clips made ready when Countdown opens
 /// or a round starts, so the first beep is not late.
+///
+/// Called from a tap (Countdown opened, Start pressed), each clip is also
+/// played once there, muted, and stopped at once: a phone lets a clip be
+/// played later without a tap - by the clock: the start after "Start in",
+/// half time, a minute left, the end - only once a tap has played it
+/// (2026-12-11: the user heard none of those). The sound context is
+/// woken by the same tap.
 void prepareCountdownSounds() {
-  if (!_signalsAsClips) return;
+  if (!_signalsAsClips) {
+    if (!SoundService.mutedNow) SoundService._wake(const Duration(milliseconds: 200));
+    return;
+  }
   for (final signal in CountdownSignal.values) {
     try {
-      _signalPlayer(signal);
+      _unlock(signal, _signalPlayer(signal));
     } on Object {
       return; // No audio here: the clock still shows the time.
     }
+  }
+}
+
+/// The clips a tap has played (muted) already, and those being played so now.
+final Set<CountdownSignal> _unlocked = {}, _unlocking = {};
+
+/// The clips asked for while they were being played muted: heard at once
+/// when that is over.
+final Set<CountdownSignal> _wanted = {};
+
+void _unlock(CountdownSignal signal, web.HTMLAudioElement player) {
+  if (_unlocked.contains(signal) || _unlocking.contains(signal) || !player.paused) return;
+  _unlocking.add(signal);
+  player.muted = true;
+  void done(bool ok) {
+    _unlocking.remove(signal);
+    if (ok) _unlocked.add(signal);
+    player
+      ..pause()
+      ..currentTime = 0
+      ..muted = false;
+    if (_wanted.remove(signal)) _playSignalClip(signal);
+  }
+
+  try {
+    player.play().toDart.then((_) => done(true), onError: (Object _) => done(false));
+  } on Object {
+    done(false);
   }
 }
 
@@ -469,6 +507,11 @@ web.HTMLAudioElement _signalPlayer(CountdownSignal signal) => _signalPlayers[sig
       web.Blob([countdownSignalWav(signal).toJS].toJS, web.BlobPropertyBag(type: 'audio/wav')));
 
 void _playSignalClip(CountdownSignal signal) {
+  // Being played muted by a tap just now: heard as soon as that is over.
+  if (_unlocking.contains(signal)) {
+    _wanted.add(signal);
+    return;
+  }
   try {
     final player = _signalPlayer(signal);
     // Still sounding (two hits close together): from the start again.

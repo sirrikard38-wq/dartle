@@ -60,4 +60,18 @@ void main() {
     expect(sound, contains('const double countdownLouder = 1.1;'));
     expect(sound, contains('(hz, start, length, signal == CountdownSignal.cheer ? volume : volume * countdownLouder),'));
   });
+
+  test('Countdown clips are played once (muted) by a tap, so the clock may play them later (2026-12-11)', () {
+    final sound = File('lib/ui/sound.dart').readAsStringSync();
+    final prepare = sound.substring(sound.indexOf('void prepareCountdownSounds() {'));
+    expect(prepare, contains('_unlock(signal, _signalPlayer(signal));'));
+    expect(prepare, contains('SoundService._wake(const Duration(milliseconds: 200));'));
+    expect(sound, contains('player.muted = true;'));
+    // A signal asked for while its clip is being played muted: heard right after.
+    expect(sound, contains('if (_unlocking.contains(signal)) {\n    _wanted.add(signal);'));
+    expect(sound, contains('if (_wanted.remove(signal)) _playSignalClip(signal);'));
+    // Opening Countdown and starting a round (taps) make them ready.
+    final screen = File('lib/ui/countdown_screen.dart').readAsStringSync();
+    expect('prepareCountdownSounds();'.allMatches(screen).length, greaterThanOrEqualTo(3));
+  });
 }
